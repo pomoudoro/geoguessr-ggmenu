@@ -7,6 +7,7 @@
  */
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { normalizarIdioma } from "../../core/i18n.js";
 import { CacheResolver } from "../../resolver/cache.js";
 import { FileStorage } from "../../resolver/cache-file.js";
 import { Resolver } from "../../resolver/resolver.js";
@@ -18,7 +19,7 @@ import { GeoClipLocal, dirGeoClipPadrao, instalarGeoClip, removerGeoClip, status
 import { BuscadorOnde, ONDE_CHROME_PADRAO, ONDE_TIMEOUT_PADRAO_MS, escolherPortaOnde } from "./onde.js";
 import { CONFIG_REMOTA_PADRAO, URL_CONFIG_REMOTA_PADRAO, aplicarRotasRemotas, resolverConfigRemota, } from "./remote-config.js";
 import { API_RELEASE_PADRAO, aplicarAtualizacao, baixarAtualizacao, lerEstadoUpdates, lerVersaoPacote, rollbackAtualizacao, salvarEstadoUpdates, salvarPacoteBaixado, verificarAtualizacao, } from "./update.js";
-import { AUTO_PIN_BINDING, extrairEmoteChatWS, extrairEventoDueloWS, extrairMetaDaRodada, extrairPanoIdDeLocationHealth, extrairPanoIdsDeFrameWS, mesclarMetaRodada, montarExpressaoAplicarConfigAuto, montarExpressaoCliqueDom, montarExpressaoConsumirAutoPins, montarExpressaoConsultarAutoplay, montarExpressaoDescobrirSelfId, montarExpressaoVisibilidade, montarExpressaoEntregarAutoplay, montarExpressaoEntregarGameState, montarExpressaoEntregarIa, montarExpressaoEntregarOnde, montarExpressaoEntregarPalpite, montarExpressaoEntregarPistas, montarExpressaoEntregarPano, montarExpressaoEntregarResposta, montarExpressaoEntregarRespostaArmada, montarExpressaoEstadoPickerEmote, montarExpressaoInstalarAutoPin, montarExpressaoLerTimerRodada, montarExpressaoProntidaoAuto, montarExpressaoSlotsEmote, montarExpressaoSondaTela, montarExpressaoVerificarCore, normalizarPanoIdFlexivel, selecionarAlvos, } from "./parse.js";
+import { AUTO_PIN_BINDING, ONBOARDING_BINDING, extrairEmoteChatWS, extrairEventoDueloWS, extrairMetaDaRodada, extrairPanoIdDeLocationHealth, extrairPanoIdsDeFrameWS, mesclarMetaRodada, montarExpressaoAplicarConfigAuto, montarExpressaoCliqueDom, montarExpressaoConsumirAutoPins, montarExpressaoConsultarAutoplay, montarExpressaoDescobrirSelfId, montarExpressaoVisibilidade, montarExpressaoEntregarAutoplay, montarExpressaoEntregarGameState, montarExpressaoEntregarIa, montarExpressaoEntregarOnde, montarExpressaoEntregarOnboarding, montarExpressaoEntregarPalpite, montarExpressaoEntregarPistas, montarExpressaoEntregarPano, montarExpressaoEntregarResposta, montarExpressaoEntregarRespostaArmada, montarExpressaoEstadoPickerEmote, montarExpressaoInstalarAutoPin, montarExpressaoInstalarOnboarding, montarExpressaoLerTimerRodada, montarExpressaoProntidaoAuto, montarExpressaoSlotsEmote, montarExpressaoSondaTela, montarExpressaoVerificarCore, normalizarPanoIdFlexivel, selecionarAlvos, } from "./parse.js";
 import { EMOJI_GG, EMOJI_POR_HOTKEY, escolherSlotEmoji, normalizarConfigEmoji, normalizarEmote, planejarReacaoEmoji, podeEnviarEmojiAgora, } from "./emoji.js";
 import { normalizarSnapshotTela } from "../../core/tela.js";
 import { SondaModo } from "../../core/mode-probe.js";
@@ -347,7 +348,7 @@ class HostSteam {
         const pid = typeof opcoes.playerId === "string" ? opcoes.playerId.trim() : "";
         this.#playerId = pid !== "" ? pid : null;
         this.#streamerAtivo = opcoes.streamer === true;
-        this.#lang = opcoes.lang === "en" ? "en" : "pt";
+        this.#lang = normalizarIdioma(opcoes.lang) ?? "pt";
         const wurl = typeof opcoes.webhookUrl === "string" ? opcoes.webhookUrl.trim() : "";
         this.#webhookUrl = wurl !== "" && urlWebhookValida(wurl) ? wurl : null;
         this.#bridgePorta =
@@ -935,6 +936,38 @@ class HostSteam {
             estado,
         };
     }
+    /** Monta o payload do onboarding: deteccao de Steam/jogo + estado real de atualizacoes. */
+    #entradaOnboarding(detectado) {
+        const estado = lerEstadoUpdates(this.#dataDir);
+        const versao = estado.disponivel?.versao ?? null;
+        const entrada = { detectado, atualizacao: versao };
+        if (versao === null && estado.atualizadoEm !== null)
+            entrada.statusUpdate = "sem";
+        return entrada;
+    }
+    /** Entrega o estado do onboarding ao Core (Steam/jogo, atualizacao disponivel). */
+    async #entregarOnboardingNoCore(extra) {
+        try {
+            const entrada = { ...this.#entradaOnboarding(this.#sessaoAtual() !== null), ...(extra ?? {}) };
+            await this.#avaliar(montarExpressaoEntregarOnboarding(entrada), true);
+        }
+        catch {
+            /* onboarding e enriquecimento; nunca derruba o host */
+        }
+    }
+    /** Pedido do Core (botao "Verificar atualizacao" do onboarding): consulta e entrega o resultado. */
+    async #onboardingUpdatePedido() {
+        try {
+            const r = await this.#verificarUpdateHub();
+            if (r.ok === true)
+                await this.#entregarOnboardingNoCore();
+            else
+                await this.#entregarOnboardingNoCore({ atualizacao: null, statusUpdate: "erro" });
+        }
+        catch (erro) {
+            this.#log("error", { onde: "onboarding-update", motivo: mensagem(erro) });
+        }
+    }
     async #instalarUpdateHub() {
         if (this.#updateEmAndamento)
             return { ok: false, motivo: "em-andamento" };
@@ -986,6 +1019,7 @@ class HostSteam {
                 rollback: ap.rollback === true,
             });
             this.#regenerarDashboard();
+            await this.#entregarOnboardingNoCore();
             return {
                 ok: ap.ok,
                 atualizado: ap.ok,
@@ -1795,13 +1829,18 @@ class HostSteam {
         };
         try {
             if (!this.#bindingSessoes.has(sessao.sessionId)) {
-                const rb = await cdp.enviarBruto("Runtime.addBinding", { name: AUTO_PIN_BINDING }, sessao.sessionId, 3000);
-                if (rb.error !== undefined) {
-                    logErro({ onde: "Runtime.addBinding", motivo: rb.error.message ?? "erro" });
+                let algumBinding = false;
+                for (const nome of [AUTO_PIN_BINDING, ONBOARDING_BINDING]) {
+                    const rb = await cdp.enviarBruto("Runtime.addBinding", { name: nome }, sessao.sessionId, 3000);
+                    if (rb.error !== undefined) {
+                        logErro({ onde: "Runtime.addBinding", motivo: rb.error.message ?? "erro" });
+                    }
+                    else {
+                        algumBinding = true;
+                    }
                 }
-                else {
+                if (algumBinding)
                     this.#bindingSessoes.add(sessao.sessionId);
-                }
             }
             const arvore = await cdp.enviar("Page.getFrameTree", {}, sessao.sessionId);
             const ft = (arvore.frameTree ?? {});
@@ -1821,6 +1860,11 @@ class HostSteam {
             if (hook.error !== undefined || hook.result?.exceptionDetails !== undefined) {
                 logErro({ onde: "instalarAutoPin", motivo: hook.error?.message ?? "exceptionDetails" });
                 return null;
+            }
+            // Hook do onboarding e enriquecimento: falha nao impede a injecao do Core.
+            const hookOnb = await cdp.enviarBruto("Runtime.evaluate", { expression: montarExpressaoInstalarOnboarding(), contextId: ctx, returnByValue: true }, sessao.sessionId);
+            if (hookOnb.error !== undefined || hookOnb.result?.exceptionDetails !== undefined) {
+                logErro({ onde: "instalarOnboarding", motivo: hookOnb.error?.message ?? "exceptionDetails" });
             }
             const bundle = await cdp.enviarBruto("Runtime.evaluate", { expression: this.#coreTexto, contextId: ctx, returnByValue: false }, sessao.sessionId);
             if (bundle.error !== undefined || bundle.result?.exceptionDetails !== undefined) {
@@ -1871,6 +1915,17 @@ class HostSteam {
                         efetivo: cfgValor.cfg ?? null,
                     });
                 }
+            }
+            // Estado inicial do onboarding (Steam/jogo + atualizacao): avalia direto no
+            // contexto recem-criado (nao usar #avaliar aqui: invalidaria/recursaria em #garantirContexto).
+            try {
+                const onb = await cdp.enviarBruto("Runtime.evaluate", { expression: montarExpressaoEntregarOnboarding(this.#entradaOnboarding(true)), contextId: ctx, returnByValue: true }, sessao.sessionId);
+                if (onb.error !== undefined || onb.result?.exceptionDetails !== undefined) {
+                    logErro({ onde: "entregarOnboarding", motivo: onb.error?.message ?? "exceptionDetails" });
+                }
+            }
+            catch {
+                /* onboarding e enriquecimento */
             }
             this.#contextId = ctx;
             this.#log("core-injected", { sessao: sessao.sessionId.slice(0, 8), contextId: ctx, alvo: sessao.url });
@@ -2238,6 +2293,22 @@ class HostSteam {
                 return;
             if (method === "Runtime.bindingCalled") {
                 const nome = typeof params.name === "string" ? params.name : "";
+                if (nome === ONBOARDING_BINDING) {
+                    const payloadOnb = typeof params.payload === "string" ? params.payload : "";
+                    let pedidoOnb = null;
+                    try {
+                        pedidoOnb = JSON.parse(payloadOnb);
+                    }
+                    catch {
+                        pedidoOnb = null;
+                    }
+                    const acaoOnb = pedidoOnb !== null && typeof pedidoOnb === "object" && !Array.isArray(pedidoOnb)
+                        ? pedidoOnb.acao
+                        : null;
+                    if (acaoOnb === "update")
+                        void this.#onboardingUpdatePedido();
+                    return;
+                }
                 if (nome !== AUTO_PIN_BINDING)
                     return;
                 const payload = typeof params.payload === "string" ? params.payload : "";
@@ -4467,6 +4538,24 @@ class HostSteam {
             };
             emoji = { on: true, mode: "espelhar", chance: 50, cooldown_s: 20 };
         }
+        else if (patch.preset === "competitive") {
+            auto = { pin: true, submit: true, only_move: true, delay: 400, jitter: 120 };
+            humanConfig = normalizarHumanConfigHost({ ...HUMAN_CONFIG_PADRAO, perfil: "auto" });
+            humanAtivo = true;
+            playBase = {
+                ...playBase,
+                on: true,
+                mode: "competitive",
+                requeue: true,
+                max_hour: 3,
+                cooldown_s: 60,
+                max_loss: 3,
+                legit: false,
+                legit_mode: "vitorias",
+                legit_cada: 3,
+            };
+            emoji = { ...emoji, on: false };
+        }
         if (patch.auto !== undefined) {
             auto = {
                 pin: patch.auto.pin ?? auto.pin,
@@ -4527,8 +4616,11 @@ class HostSteam {
             return { ok: false, motivo: "encerrando" };
         if (acao === "remote-config-refresh")
             return await this.#atualizarConfigRemotaHub();
-        if (acao === "update-check")
-            return await this.#verificarUpdateHub();
+        if (acao === "update-check") {
+            const r = await this.#verificarUpdateHub();
+            await this.#entregarOnboardingNoCore();
+            return r;
+        }
         if (acao === "update-instalar")
             return await this.#instalarUpdateHub();
         if (acao === "update-rollback")

@@ -8,6 +8,7 @@ import {
   CAPACIDADE_HISTORICO,
   CHAVE_CONFIG,
   CHAVE_DICA,
+  CHAVE_ONBOARDING,
   CONFIG_PADRAO,
   CONTROLES,
   CONTROLES_BASICOS,
@@ -48,11 +49,13 @@ import {
   Historico,
   lerControle,
   marcarDicaVista,
+  marcarOnboardingVisto,
   montarDiagnostico,
   montarLinhasHud,
   montarPedidoAuto,
   normalizarLng,
   normalizarTecla,
+  onboardingPendente,
   podeDispararAuto,
   projetarMercator,
   reduzirOnde,
@@ -921,11 +924,11 @@ test("teclaConflita e aplicarPatch: rejeita colisão com F3/F4 e com a outra key
   assert.equal(trocados.cfg.kill, "RSHIFT");
 });
 
-test("PRESETS: Legit, Auto-pin e Autoplay solo espelham os iniciadores", () => {
-  assert.deepEqual(PRESETS.map((p) => p.id), ["legit", "auto-pin", "autoplay-solo"]);
-  assert.deepEqual(PRESETS.map((p) => p.rotulo), ["Legit", "Auto-pin", "Autoplay solo"]);
-  assert.deepEqual(PRESETS.map((p) => p.subtitulo), ["Jogo normal", "Marca + GUESS", "Fila Quickplay"]);
-  assert.equal(PRESETS.length, 3);
+test("PRESETS: Legit, Auto-pin, Autoplay solo e Competitivo (opt-in) espelham os iniciadores", () => {
+  assert.deepEqual(PRESETS.map((p) => p.id), ["legit", "auto-pin", "autoplay-solo", "competitive"]);
+  assert.deepEqual(PRESETS.map((p) => p.rotulo), ["Legit", "Auto-pin", "Autoplay solo", "Competitivo"]);
+  assert.deepEqual(PRESETS.map((p) => p.subtitulo), ["Jogo normal", "Marca + GUESS", "Fila Quickplay", "Ranqueado (opt-in)"]);
+  assert.equal(PRESETS.length, 4);
   assert.equal(detectarPreset(CONFIG_PADRAO), "legit");
 
   const cfgCustom = aplicarPatch(CONFIG_PADRAO, {
@@ -984,8 +987,48 @@ test("PRESETS: Legit, Auto-pin e Autoplay solo espelham os iniciadores", () => {
   assert.equal(aplicarPreset(comStreamer, "autoplay-solo").cfg.streamer, true);
   assert.equal(aplicarPreset(comStreamer, "legit").cfg.streamer, true);
 
+  // Competitive Solo/Team: opt-in por preset, fila ranqueada com humanizer e parada por derrotas.
+  const comp = aplicarPreset(solo, "competitive");
+  assert.equal(comp.auto.pin, true);
+  assert.equal(comp.auto.submit, true);
+  assert.equal(comp.auto.only_move, true);
+  assert.equal(comp.auto.delay, 400);
+  assert.equal(comp.auto.jitter, 120);
+  assert.equal(comp.human.on, true);
+  assert.equal(comp.human.perfil, "auto");
+  assert.equal(comp.human.offset, true);
+  assert.equal(comp.human.mouse, true);
+  assert.equal(comp.human.actions, true);
+  assert.equal(comp.human.max_daily, 30);
+  assert.equal(comp.human.range, "off");
+  assert.equal(comp.play.on, true);
+  assert.equal(comp.play.mode, "competitive");
+  assert.equal(comp.play.requeue, true);
+  assert.equal(comp.play.max_hour, 3);
+  assert.equal(comp.play.cooldown_s, 60);
+  assert.equal(comp.play.max_loss, 3);
+  assert.equal(comp.play.legit, false);
+  assert.equal(comp.play.legit_mode, "vitorias");
+  assert.equal(comp.play.legit_cada, 3);
+  assert.equal(comp.custom.on, false);
+  assert.equal(comp.diag.frames, false);
+  assert.equal(comp.cfg.hotkey, "F8");
+  assert.equal(comp.cfg.kill, "F10");
+  assert.equal(detectarPreset(comp), "competitive");
+  assert.equal(rotuloPreset("competitive"), "Competitivo");
+  const defCompetitivo = PRESETS.find((p) => p.id === "competitive");
+  assert.ok(defCompetitivo?.subtitulo.includes("opt-in"));
+  assert.match(defCompetitivo?.descricao ?? "", /assinatura/);
+  assert.match(defCompetitivo?.descricao ?? "", /Competitive Solo\/Team/);
+  // Sair do competitivo por outro preset desliga a fila ranqueada.
+  const voltaLegit = aplicarPreset(comp, "legit");
+  assert.equal(voltaLegit.play.on, false);
+  assert.equal(voltaLegit.play.mode, "solo");
+  assert.equal(voltaLegit.auto.pin, false);
+  assert.equal(voltaLegit.human.on, false);
+
   // Presets mantem o modo legit desligado no padrao e resetam o patch.
-  for (const p of [legit, auto, solo]) {
+  for (const p of [legit, auto, solo, comp]) {
     assert.equal(p.play.legit, false);
     assert.equal(p.play.legit_mode, "vitorias");
     assert.equal(p.play.legit_cada, 3);
@@ -1074,6 +1117,28 @@ test("BLOCOS_PAINEL, tooltips, Enviar palpite e dica do HUD", () => {
   } as unknown as StorageLike;
   assert.equal(dicaPendente(quebrado), true);
   assert.equal(marcarDicaVista(quebrado), false);
+
+  // Onboarding (A3): wizard de primeira execucao persistido separado da dica do HUD.
+  assert.equal(CHAVE_ONBOARDING, "gg_core_onboarding_v1");
+  assert.equal(onboardingPendente(storage), true);
+  assert.equal(marcarOnboardingVisto(storage), true);
+  assert.equal(onboardingPendente(storage), false);
+  assert.equal(marcarOnboardingVisto(storage), true);
+  assert.equal(onboardingPendente(null), true);
+  assert.equal(marcarOnboardingVisto(null), false);
+  assert.equal(onboardingPendente(quebrado), true);
+  // storage quebrado: setItem falha e leitura confirma que o wizard continua pendente.
+  const soLeitura = {
+    getItem() {
+      return null;
+    },
+    setItem() {
+      throw new Error("boom");
+    },
+    removeItem() {},
+  } as unknown as StorageLike;
+  assert.equal(marcarOnboardingVisto(soLeitura), false);
+  assert.equal(onboardingPendente(soLeitura), true);
 });
 
 test("sanitizarResumoAutoplay: shape do host validado e limitado", () => {

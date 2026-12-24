@@ -12,14 +12,190 @@ param(
   [switch]$NoMove,
   [switch]$NMPZ,
   [switch]$SomenteOverlay,
+  [switch]$SemTray,
+  [switch]$SemUpdate,
   [switch]$DryRun,
   [switch]$Help,
+  [switch]$TrayWorker,
   [Parameter(ValueFromRemainingArguments = $true)][string[]]$Extras = @()
 )
 
 $ErrorActionPreference = 'Stop'
 $Raiz = Split-Path -Parent $MyInvocation.MyCommand.Path
 try { [Console]::OutputEncoding = [System.Text.Encoding]::UTF8 } catch {}
+
+if ($TrayWorker) {
+  # Processo oculto da bandeja (tray), iniciado pelo iniciador para acompanhar o host.
+  $paiId = 0
+  if (-not [int]::TryParse([string]$env:GG_TRAY_PAI, [ref]$paiId) -or $paiId -le 0) { exit 0 }
+  $logsTray = [string]$env:GG_TRAY_LOGS
+  if ([string]::IsNullOrWhiteSpace($logsTray)) { $logsTray = Join-Path $Raiz 'data\logs' }
+  $atualTray = [string]$env:GG_TRAY_ATUALIZACAO
+  $notify = $null
+  try {
+    Add-Type -AssemblyName System.Windows.Forms
+    Add-Type -AssemblyName System.Drawing
+    $notify = New-Object System.Windows.Forms.NotifyIcon
+    $notify.Icon = [System.Drawing.SystemIcons]::Application
+    $notify.Text = 'GeoGuessr Menu - host ativo'
+    $menu = New-Object System.Windows.Forms.ContextMenuStrip
+
+    $itemPainel = New-Object System.Windows.Forms.ToolStripMenuItem('Abrir painel (HTML)')
+    $itemPainel.Add_Click({
+      try {
+        $p = Join-Path $script:Raiz 'data\dashboard.html'
+        if (Test-Path $p) { Start-Process -FilePath $p | Out-Null }
+      } catch {}
+    })
+    [void]$menu.Items.Add($itemPainel)
+
+    $itemLogs = New-Object System.Windows.Forms.ToolStripMenuItem('Abrir pasta de logs')
+    $itemLogs.Add_Click({
+      try {
+        $d = [string]$script:logsTray
+        if (-not [string]::IsNullOrWhiteSpace($d) -and (Test-Path $d)) { Start-Process -FilePath 'explorer.exe' -ArgumentList @($d) | Out-Null }
+      } catch {}
+    })
+    [void]$menu.Items.Add($itemLogs)
+
+    $itemExt = New-Object System.Windows.Forms.ToolStripMenuItem('Abrir helper da extensao')
+    $itemExt.Add_Click({
+      try {
+        $b = Join-Path $script:Raiz 'extensao.bat'
+        if (Test-Path $b) { Start-Process -FilePath $b | Out-Null }
+      } catch {}
+    })
+    [void]$menu.Items.Add($itemExt)
+
+    [void]$menu.Items.Add((New-Object System.Windows.Forms.ToolStripSeparator))
+
+    $itemSair = New-Object System.Windows.Forms.ToolStripMenuItem('Encerrar host')
+    $itemSair.Add_Click({
+      try {
+        if ($script:notify) { $script:notify.Visible = $false }
+        Start-Process -FilePath (Join-Path $env:SystemRoot 'System32\taskkill.exe') -ArgumentList @('/PID', "$script:paiId", '/T', '/F') -WindowStyle Hidden | Out-Null
+      } catch {}
+    })
+    [void]$menu.Items.Add($itemSair)
+
+    $notify.ContextMenuStrip = $menu
+    $notify.Add_DoubleClick({
+      try {
+        $p = Join-Path $script:Raiz 'data\dashboard.html'
+        if (Test-Path $p) { Start-Process -FilePath $p | Out-Null }
+      } catch {}
+    })
+    $notify.Visible = $true
+    $dica = 'Host ativo. No jogo: RShift painel | F7 pausa | F9 kill switch.'
+    if (-not [string]::IsNullOrWhiteSpace($atualTray)) { $dica += " Atualizacao v$atualTray disponivel." }
+    try { $notify.ShowBalloonTip(4000, 'GeoGuessr Menu', $dica, [System.Windows.Forms.ToolTipIcon]::Info) } catch {}
+    while (Get-Process -Id $paiId -ErrorAction SilentlyContinue) {
+      [System.Windows.Forms.Application]::DoEvents()
+      Start-Sleep -Milliseconds 200
+    }
+  } catch {
+    # bandeja indisponivel: o host segue normalmente no console
+  } finally {
+    if ($notify) {
+      try { $notify.Visible = $false } catch {}
+      try { $notify.Dispose() } catch {}
+    }
+  }
+  exit 0
+}
+
+function Get-SteamDir {
+  $cands = New-Object System.Collections.ArrayList
+  foreach ($reg in @(
+    @{ Path = 'HKCU:\Software\Valve\Steam'; Prop = 'SteamPath' },
+    @{ Path = 'HKLM:\SOFTWARE\WOW6432Node\Valve\Steam'; Prop = 'InstallPath' },
+    @{ Path = 'HKLM:\SOFTWARE\Valve\Steam'; Prop = 'InstallPath' }
+  )) {
+    try {
+      $p = Get-ItemProperty -Path $reg.Path -ErrorAction SilentlyContinue
+      if ($p) {
+        $prop = $p.PSObject.Properties[$reg.Prop]
+        if ($prop -and -not [string]::IsNullOrWhiteSpace([string]$prop.Value)) { [void]$cands.Add([string]$prop.Value) }
+      }
+    } catch {}
+  }
+  $pf86 = [string]${env:ProgramFiles(x86)}
+  $pf = [string]$env:ProgramFiles
+  if ($pf86) { [void]$cands.Add((Join-Path $pf86 'Steam')) }
+  if ($pf) { [void]$cands.Add((Join-Path $pf 'Steam')) }
+  foreach ($c in $cands) {
+    try {
+      if ($c -and (Test-Path (Join-Path $c 'steam.exe'))) { return (Resolve-Path $c).Path }
+    } catch {}
+  }
+  foreach ($c in $cands) {
+    try { if ($c -and (Test-Path $c)) { return $c } } catch {}
+  }
+  return ''
+}
+
+function Get-SteamLibraries([string]$steamDir) {
+  $libs = New-Object System.Collections.ArrayList
+  if ([string]::IsNullOrWhiteSpace($steamDir)) { return @() }
+  [void]$libs.Add($steamDir)
+  $vf = Join-Path $steamDir 'steamapps\libraryfolders.vdf'
+  if (Test-Path $vf) {
+    try {
+      $txt = Get-Content $vf -Raw -Encoding UTF8
+      foreach ($m in [regex]::Matches($txt, '"path"\s+"([^"]+)"')) {
+        $p = $m.Groups[1].Value -replace '\\\\', '\'
+        if ($p -and -not $libs.Contains($p)) { [void]$libs.Add($p) }
+      }
+      foreach ($m in [regex]::Matches($txt, '"\d+"\s+"([A-Za-z]:\\\\[^"]+)"')) {
+        $p = $m.Groups[1].Value -replace '\\\\', '\'
+        if ($p -and -not $libs.Contains($p)) { [void]$libs.Add($p) }
+      }
+    } catch {}
+  }
+  return @($libs)
+}
+
+function Find-GeoGuessrExe([string]$steamDir) {
+  foreach ($lib in @(Get-SteamLibraries $steamDir)) {
+    if ([string]::IsNullOrWhiteSpace($lib)) { continue }
+    $exe = Join-Path $lib 'steamapps\common\GeoGuessr Duels\GeoGuessr.exe'
+    if (Test-Path $exe) { return $exe }
+  }
+  return ''
+}
+
+function Test-SteamRodando {
+  return (@(Get-Process steam -ErrorAction SilentlyContinue).Count -gt 0)
+}
+
+function Test-VersaoMaior([string]$nova, [string]$atual) {
+  if ([string]::IsNullOrWhiteSpace($nova)) { return $false }
+  if ([string]::IsNullOrWhiteSpace($atual)) { return $true }
+  try { return ([version]$nova -gt [version]$atual) } catch { return $false }
+}
+
+function Get-AvisoUpdate([string]$atual, [string]$raiz, [bool]$online) {
+  $res = @{ versao = ''; fonte = '' }
+  try {
+    $estadoPath = Join-Path $raiz 'data\updates\estado.json'
+    if (Test-Path $estadoPath) {
+      $e = Get-Content $estadoPath -Raw -Encoding UTF8 | ConvertFrom-Json
+      if ($e.disponivel -and $e.disponivel.versao) {
+        $v = [string]$e.disponivel.versao
+        if (Test-VersaoMaior $v $atual) { $res.versao = $v; $res.fonte = 'cache' }
+      }
+    }
+  } catch {}
+  if ($online -and -not $res.versao) {
+    try {
+      [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+      $r = Invoke-RestMethod -Uri 'https://api.github.com/repos/pomoudoro/geoguessr-ggmenu/releases/latest' -Headers @{ 'User-Agent' = 'ggmenu-launcher' } -TimeoutSec 2
+      $tag = ([string]$r.tag_name) -replace '^[vV]', ''
+      if ((Test-VersaoMaior $tag $atual)) { $res.versao = $tag; $res.fonte = 'github' }
+    } catch {}
+  }
+  return $res
+}
 
 if ($Help) {
   Write-Host 'Uso: iniciar-steam.ps1 [opcoes]'
@@ -36,6 +212,8 @@ if ($Help) {
   Write-Host '  -NoMove           adapta para rodadas No Move: desliga only_move e usa humanizer perfil nomove (implica Auto-pin)'
   Write-Host '  -NMPZ             adapta para rodadas NMPZ: desliga only_move e usa humanizer perfil nmpz (implica Auto-pin)'
   Write-Host '  -SomenteOverlay   alias do perfil padrao Legit (compatibilidade; nao arma auto-pin/human)'
+  Write-Host '  -SemTray          nao mostra o icone da bandeja durante a sessao'
+  Write-Host '  -SemUpdate        nao consulta atualizacao no GitHub ao iniciar (menos rede)'
   Write-Host '  -DryRun           mostra o plano e o comando do host sem abrir o jogo'
   Write-Host '  -Help             mostra esta ajuda'
   Write-Host '  ...               flags extras sao repassadas ao host (ex.: --probe --autoplay-cooldown-s 10)'
@@ -117,15 +295,25 @@ if (-not (Test-Path $cli)) {
   exit 1
 }
 
-# Caminho do jogo
+# Deteccao automatica de Steam e do jogo (registry + libraryfolders.vdf + caminhos padrao)
+$steamDir = Get-SteamDir
+$steamExe = if ($steamDir) { Join-Path $steamDir 'steam.exe' } else { '' }
 $JogoExe = $Jogo
+$jogoAuto = $false
 if ([string]::IsNullOrWhiteSpace($JogoExe)) {
-  $cands = @(
-    (Join-Path ${env:ProgramFiles(x86)} 'Steam\steamapps\common\GeoGuessr Duels\GeoGuessr.exe'),
-    (Join-Path $env:ProgramFiles 'Steam\steamapps\common\GeoGuessr Duels\GeoGuessr.exe')
-  )
-  foreach ($c in $cands) { if (Test-Path $c) { $JogoExe = $c; break } }
-  if ([string]::IsNullOrWhiteSpace($JogoExe)) { $JogoExe = $cands[0] }
+  $achado = Find-GeoGuessrExe $steamDir
+  if ($achado) {
+    $JogoExe = $achado
+    $jogoAuto = $true
+  } else {
+    $cands = @()
+    $pf86 = [string]${env:ProgramFiles(x86)}
+    $pf = [string]$env:ProgramFiles
+    if ($pf86) { $cands += (Join-Path $pf86 'Steam\steamapps\common\GeoGuessr Duels\GeoGuessr.exe') }
+    if ($pf) { $cands += (Join-Path $pf 'Steam\steamapps\common\GeoGuessr Duels\GeoGuessr.exe') }
+    foreach ($c in $cands) { if (Test-Path $c) { $JogoExe = $c; break } }
+    if ([string]::IsNullOrWhiteSpace($JogoExe) -and $cands.Count -gt 0) { $JogoExe = $cands[0] }
+  }
 } elseif (Test-Path $JogoExe -PathType Container) {
   $JogoExe = Join-Path $JogoExe 'GeoGuessr.exe'
 }
@@ -159,6 +347,18 @@ if ($perfilAuto) {
 }
 if ($DuracaoMs -gt 0) { $hostArgs += @('--duration-ms', "$DuracaoMs") }
 if ($Extras.Count -gt 0) { $hostArgs += $Extras }
+
+# Aviso de atualizacao (cache local + consulta leve ao GitHub; nunca bloqueia nem falha)
+$versaoAtual = ''
+try {
+  $pkgPath = Join-Path $Raiz 'package.json'
+  if (Test-Path $pkgPath) { $versaoAtual = [string]((Get-Content $pkgPath -Raw -Encoding UTF8 | ConvertFrom-Json).version) }
+} catch {}
+$consultaOnline = (-not $SemUpdate) -and (-not $DryRun) -and (-not $env:GG_NO_UPDATE)
+$avisoUpdate = Get-AvisoUpdate -Atual $versaoAtual -Raiz $Raiz -Online $consultaOnline
+if ($avisoUpdate.versao) {
+  Write-Host "[aviso] atualizacao disponivel: v$($avisoUpdate.versao) (instalada v$versaoAtual) - github.com/pomoudoro/geoguessr-ggmenu/releases/latest" -ForegroundColor Yellow
+}
 
 if (-not $DryRun) {
   if ($perfilAuto) {
@@ -205,7 +405,10 @@ $cdpOk = Test-Cdp $Porta
 if ($DryRun) {
   Write-Host "[dry-run] raiz: $Raiz"
   Write-Host "[dry-run] node: $nv ($node) | porta CDP: $Porta | CDP ativo agora: $cdpOk"
-  Write-Host "[dry-run] jogo: $JogoExe (existe: $(Test-Path $JogoExe))"
+  if ($steamDir) { Write-Host "[dry-run] steam: $steamDir (rodando: $(if (Test-SteamRodando) { 'sim' } else { 'nao' }))" } else { Write-Host '[dry-run] steam: nao detectado' }
+  Write-Host "[dry-run] jogo (auto: $jogoAuto): $JogoExe (existe: $(Test-Path $JogoExe))"
+  if ($avisoUpdate.versao) { Write-Host "[dry-run] update: v$($avisoUpdate.versao) disponivel (fonte: $($avisoUpdate.fonte))" } else { Write-Host '[dry-run] update: nenhuma atualizacao conhecida' }
+  Write-Host "[dry-run] tray: $(if ($SemTray -or -not [Environment]::UserInteractive -or $env:GG_NO_TRAY) { 'desligado' } else { 'ligado (icone na bandeja)' })"
   $seed = Get-Random -Minimum 100000 -Maximum 999999999
   if (-not $cdpOk) {
     Write-Host "[dry-run] abriria o jogo com: --remote-debugging-port=$Porta --disable-backgrounding-occluded-windows --disable-renderer-backgrounding --js-flags=--random-seed=$seed (SteamAppId=3478870 SteamGameId=3478870)"
@@ -227,6 +430,19 @@ if (-not $cdpOk) {
     Write-Host "[erro] GeoGuessr.exe nao encontrado em: $JogoExe" -ForegroundColor Red
     Write-Host '       Informe o caminho: iniciar-steam.bat -Jogo "D:\...\GeoGuessr.exe"' -ForegroundColor Red
     exit 2
+  }
+  if (-not (Test-SteamRodando)) {
+    if ($steamExe -and (Test-Path $steamExe)) {
+      Write-Host 'Steam nao esta aberto; iniciando Steam...'
+      try { Start-Process -FilePath $steamExe -ArgumentList '-silent' | Out-Null } catch { try { Start-Process -FilePath $steamExe | Out-Null } catch {} }
+      for ($i = 0; $i -lt 30; $i++) {
+        Start-Sleep -Milliseconds 500
+        if (Test-SteamRodando) { break }
+      }
+      if (-not (Test-SteamRodando)) { Write-Host '[aviso] Steam ainda nao apareceu; seguindo com o jogo (inicie o Steam se o login falhar).' -ForegroundColor Yellow }
+    } else {
+      Write-Host '[aviso] Steam nao detectado; abra o Steam antes de jogar se o jogo pedir login.' -ForegroundColor Yellow
+    }
   }
   $env:SteamAppId = '3478870'
   $env:SteamGameId = '3478870'
@@ -252,5 +468,25 @@ if (-not $cdpOk) {
   }
 }
 
+$trayProc = $null
+if (-not $SemTray -and [Environment]::UserInteractive -and -not $env:GG_NO_TRAY) {
+  try {
+    $psExe = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
+    if (Test-Path $psExe) {
+      $env:GG_TRAY_PAI = "$PID"
+      $env:GG_TRAY_LOGS = Join-Path $Raiz 'data\logs'
+      $env:GG_TRAY_ATUALIZACAO = [string]$avisoUpdate.versao
+      $trayProc = Start-Process -FilePath $psExe -ArgumentList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-File', "`"$PSCommandPath`"", '-TrayWorker') -WindowStyle Hidden -PassThru
+      Remove-Item -Path Env:GG_TRAY_PAI, Env:GG_TRAY_LOGS, Env:GG_TRAY_ATUALIZACAO -ErrorAction SilentlyContinue
+    }
+  } catch {
+    $trayProc = $null
+  }
+}
 & $node @hostArgs
-exit $LASTEXITCODE
+$codigoHost = $LASTEXITCODE
+if ($trayProc) {
+  try { if (-not $trayProc.HasExited) { [void]$trayProc.WaitForExit(1500) } } catch {}
+  try { if (-not $trayProc.HasExited) { $trayProc.Kill() } } catch {}
+}
+exit $codigoHost

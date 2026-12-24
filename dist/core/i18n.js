@@ -6,13 +6,16 @@
  * PT-BR sem alteracao. As funcoes `*Lang`/`t` daqui resolvem o texto no idioma
  * escolhido (`cfg.lang`, default `"pt"`).
  */
-export const IDIOMAS = ["pt", "en"];
+import { DETALHES_CONTROLES_DE, ROTULOS_CONTROLES_DE, ROTULOS_OPCOES_DE, TEXTOS_DE, TOOLTIPS_CONTROLES_DE, } from "./i18n-de.js";
+import { DETALHES_CONTROLES_ES, ROTULOS_CONTROLES_ES, ROTULOS_OPCOES_ES, TEXTOS_ES, TOOLTIPS_CONTROLES_ES, } from "./i18n-es.js";
+import { DETALHES_CONTROLES_FR, ROTULOS_CONTROLES_FR, ROTULOS_OPCOES_FR, TEXTOS_FR, TOOLTIPS_CONTROLES_FR, } from "./i18n-fr.js";
+export const IDIOMAS = ["pt", "en", "es", "fr", "de"];
 export const IDIOMA_PADRAO = "pt";
 export function normalizarIdioma(v) {
     if (typeof v !== "string")
         return null;
     const t = v.trim().toLowerCase();
-    return t === "pt" || t === "en" ? t : null;
+    return t === "pt" || t === "en" || t === "es" || t === "fr" || t === "de" ? t : null;
 }
 /** Dicionario de textos da UI/HUD/estado/diagnostico. */
 const TEXTOS = {
@@ -386,11 +389,64 @@ const TEXTOS = {
         "Auto-pin + humanizer, fila Quickplay solo (6/h, cooldown 10 s, para após 3 derrotas) e emojis CUSTOM.",
         "Auto-pin + humanizer, solo Quickplay queue (6/h, 10 s cooldown, stops after 3 losses) and CUSTOM emojis.",
     ],
+    "preset.competitive.rotulo": ["Competitivo", "Competitive"],
+    "preset.competitive.subtitulo": ["Ranqueado (opt-in)", "Ranked (opt-in)"],
+    "preset.competitive.descricao": [
+        "Competitive Solo/Team: auto-pin + humanizer, fila ranqueada com requeue (3/h, cooldown 60 s, para após 3 derrotas). Exige assinatura e confirmação.",
+        "Competitive Solo/Team: auto-pin + humanizer, ranked queue with requeue (3/h, 60 s cooldown, stops after 3 losses). Requires subscription and confirmation.",
+    ],
+    // onboarding (A3)
+    "ui.resolver": ["Resolver", "Resolver"],
+    "ui.panoRodada": ["{pano} · rodada {rodada}/{total}", "{pano} · round {rodada}/{total}"],
+    "onb.titulo": ["Primeiros passos", "Getting started"],
+    "onb.passo": ["{atual}/{total}", "{atual}/{total}"],
+    "onb.pular": ["Pular", "Skip"],
+    "onb.anterior": ["Voltar", "Back"],
+    "onb.proximo": ["Próximo", "Next"],
+    "onb.concluir": ["Começar", "Start"],
+    "onb.fechar": ["Fechar", "Close"],
+    "onb.cartao1.titulo": ["Bem-vindo ao GeoGuessr Menu", "Welcome to GeoGuessr Menu"],
+    "onb.cartao1.texto": [
+        "{hotkey} abre e fecha o menu · F7 pausa o autoplay · {kill} desliga tudo na hora. Funciona com o jogo aberto pela Steam.",
+        "{hotkey} opens and closes the menu · F7 pauses autoplay · {kill} kills everything instantly. Works with the game launched from Steam.",
+    ],
+    "onb.cartao2.titulo": ["Steam e jogo", "Steam and game"],
+    "onb.cartao2.texto": [
+        "Os iniciadores detectam Steam e jogo automaticamente; use iniciar-steam.bat, -Auto ou -AutoPin, ou confira antes com iniciar-steam.ps1 -DryRun. Se o jogo estiver em outra pasta, passe -Jogo <exe>.",
+        "The launchers detect Steam and the game automatically; use iniciar-steam.bat, -Auto or -AutoPin, or check first with iniciar-steam.ps1 -DryRun. If the game is elsewhere, pass -Jogo <exe>.",
+    ],
+    "onb.cartao2.detectado": ["Steam e jogo detectados automaticamente.", "Steam and game detected automatically."],
+    "onb.cartao2.naoDetectado": [
+        "Steam ou jogo não detectados: use -Jogo <exe> ou instale o jogo pela Steam.",
+        "Steam or game not detected: use -Jogo <exe> or install the game through Steam.",
+    ],
+    "onb.cartao3.titulo": ["Extensão e atualizações", "Extension and updates"],
+    "onb.cartao3.texto": [
+        "Para jogar no navegador (Daily web e clones OpenGuessr, WorldGuessr, FreeGuessr e Geotastic), abra extensao.bat e carregue extension\\dist no Chrome/Edge em modo desenvolvedor. O host avisa quando há versão nova.",
+        "To play in the browser (web Daily and OpenGuessr, WorldGuessr, FreeGuessr and Geotastic clones), run extensao.bat and load extension\\dist in Chrome/Edge developer mode. The host notifies when a new version is out.",
+    ],
+    "onb.cartao3.extensao": ["Copiar pasta da extensão", "Copy extension folder"],
+    "onb.cartao3.update": ["Verificar atualização", "Check for update"],
+    "onb.cartao3.updateDisponivel": ["Atualização disponível: {versao}", "Update available: {versao}"],
+    "onb.cartao3.semAtualizacao": ["Sem atualização pendente (ou verifique no dashboard/hub).", "No pending update (or check in the dashboard/hub)."],
+    "onb.cartao3.updateErro": ["Não foi possível verificar agora (sem host ou sem rede).", "Could not check right now (no host or offline)."],
+};
+/** Dicionarios completos ES/FR/DE (PT/EN continuam nas tuplas de `TEXTOS`). */
+const TEXTOS_OUTROS = {
+    es: TEXTOS_ES,
+    fr: TEXTOS_FR,
+    de: TEXTOS_DE,
 };
 /** Traduz uma chave do dicionario com interpolacao `{nome}`. */
 export function t(lang, chave, vars) {
     const par = TEXTOS[chave];
-    let s = lang === "en" ? par[1] : par[0];
+    let s;
+    if (lang === "pt")
+        s = par[0];
+    else if (lang === "en")
+        s = par[1];
+    else
+        s = TEXTOS_OUTROS[lang][chave];
     if (vars) {
         for (const [k, v] of Object.entries(vars)) {
             s = s.split(`{${k}}`).join(String(v));
@@ -537,64 +593,95 @@ export const ROTULOS_OPCOES_EN = {
     "play.legit_mode": { vitorias: "Wins", partidas: "Matches" },
     "custom.mode": { espelhar: "Mirror opponent", gg: "GG", aleatorio: "Random" },
 };
+const CATALOGOS_OUTROS = {
+    es: {
+        rotulos: ROTULOS_CONTROLES_ES,
+        detalhes: DETALHES_CONTROLES_ES,
+        tooltips: TOOLTIPS_CONTROLES_ES,
+        opcoes: ROTULOS_OPCOES_ES,
+    },
+    fr: {
+        rotulos: ROTULOS_CONTROLES_FR,
+        detalhes: DETALHES_CONTROLES_FR,
+        tooltips: TOOLTIPS_CONTROLES_FR,
+        opcoes: ROTULOS_OPCOES_FR,
+    },
+    de: {
+        rotulos: ROTULOS_CONTROLES_DE,
+        detalhes: DETALHES_CONTROLES_DE,
+        tooltips: TOOLTIPS_CONTROLES_DE,
+        opcoes: ROTULOS_OPCOES_DE,
+    },
+};
 export function rotuloControleLang(id, lang, padraoPt) {
-    return lang === "en" ? (ROTULOS_CONTROLES_EN[id] ?? padraoPt) : padraoPt;
+    if (lang === "pt")
+        return padraoPt;
+    if (lang === "en")
+        return ROTULOS_CONTROLES_EN[id] ?? padraoPt;
+    return CATALOGOS_OUTROS[lang].rotulos[id] ?? padraoPt;
 }
 export function detalheControleLang(id, lang, padraoPt) {
-    if (lang !== "en")
+    if (lang === "pt")
         return padraoPt;
-    return DETALHES_CONTROLES_EN[id] ?? padraoPt;
+    if (lang === "en")
+        return DETALHES_CONTROLES_EN[id] ?? padraoPt;
+    return CATALOGOS_OUTROS[lang].detalhes[id] ?? padraoPt;
 }
 export function dicaControleLang(id, lang, padraoPt) {
-    return lang === "en" ? (TOOLTIPS_CONTROLES_EN[id] ?? padraoPt) : padraoPt;
+    if (lang === "pt")
+        return padraoPt;
+    if (lang === "en")
+        return TOOLTIPS_CONTROLES_EN[id] ?? padraoPt;
+    return CATALOGOS_OUTROS[lang].tooltips[id] ?? padraoPt;
 }
 export function rotuloOpcaoLang(id, valor, lang, padraoPt) {
-    if (lang !== "en")
+    if (lang === "pt")
         return padraoPt;
-    return ROTULOS_OPCOES_EN[id]?.[valor] ?? padraoPt;
+    if (lang === "en")
+        return ROTULOS_OPCOES_EN[id]?.[valor] ?? padraoPt;
+    return CATALOGOS_OUTROS[lang].opcoes[id]?.[valor] ?? padraoPt;
 }
 /** Nome/subtitulo/descricao do preset no idioma pedido. */
 export function presetTextoLang(id, campo, lang, padraoPt) {
-    if (lang !== "en")
+    if (lang === "pt")
         return padraoPt;
     if (campo === "rotulo") {
-        // Rotulos dos presets sao nomes proprios e ficam iguais em EN.
+        // Os tres primeiros rotulos sao nomes proprios e ficam iguais em EN.
+        if (id === "competitive")
+            return t(lang, "preset.competitive.rotulo");
         return padraoPt;
     }
-    if (id === "legit")
-        return t("en", campo === "subtitulo" ? "preset.legit.subtitulo" : "preset.legit.descricao");
-    if (id === "auto-pin")
-        return t("en", campo === "subtitulo" ? "preset.auto-pin.subtitulo" : "preset.auto-pin.descricao");
-    return t("en", campo === "subtitulo" ? "preset.autoplay-solo.subtitulo" : "preset.autoplay-solo.descricao");
+    const chave = `preset.${id}.${campo === "subtitulo" ? "subtitulo" : "descricao"}`;
+    return chave in TEXTOS ? t(lang, chave) : padraoPt;
 }
 /** Nota de uma aba no idioma pedido. */
 export function notaLang(aba, lang, padraoPt) {
-    if (lang !== "en")
+    if (lang === "pt")
         return padraoPt;
     const chave = `nota.${aba}`;
-    return chave in TEXTOS ? t("en", chave) : padraoPt;
+    return chave in TEXTOS ? t(lang, chave) : padraoPt;
 }
 /** Intro (titulo/descricao) de uma aba no idioma pedido. */
 export function introLang(aba, lang, padrao) {
-    if (lang !== "en")
+    if (lang === "pt")
         return padrao;
     const kt = `intro.${aba}.titulo`;
     const kd = `intro.${aba}.descricao`;
     if (!(kt in TEXTOS) || !(kd in TEXTOS))
         return padrao;
-    return { titulo: t("en", kt), descricao: t("en", kd) };
+    return { titulo: t(lang, kt), descricao: t(lang, kd) };
 }
 /** Rotulo de aba (curto, barra de abas) no idioma pedido. */
 export function rotuloAbaLang(aba, lang, padraoPt) {
-    if (lang !== "en")
+    if (lang === "pt")
         return padraoPt;
     const chave = `tab.${aba}`;
-    return chave in TEXTOS ? t("en", chave) : padraoPt;
+    return chave in TEXTOS ? t(lang, chave) : padraoPt;
 }
 /** Rotulo da aba na lista `ABAS` (maiusculo). */
 export function rotuloAbaCoreLang(aba, lang, padraoPt) {
-    if (lang !== "en")
+    if (lang === "pt")
         return padraoPt;
     const chave = `aba.${aba}`;
-    return chave in TEXTOS ? t("en", chave) : padraoPt;
+    return chave in TEXTOS ? t(lang, chave) : padraoPt;
 }

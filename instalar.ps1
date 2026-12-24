@@ -14,11 +14,69 @@ function Write-Ok([string]$msg) { Write-Host "[ok] $msg" -ForegroundColor Green 
 function Write-Aviso([string]$msg) { Write-Host "[aviso] $msg" -ForegroundColor Yellow }
 function Write-Erro([string]$msg) { Write-Host "[erro] $msg" -ForegroundColor Red }
 
+function Get-SteamDir {
+  $cands = New-Object System.Collections.ArrayList
+  foreach ($reg in @(
+    @{ Path = 'HKCU:\Software\Valve\Steam'; Prop = 'SteamPath' },
+    @{ Path = 'HKLM:\SOFTWARE\WOW6432Node\Valve\Steam'; Prop = 'InstallPath' },
+    @{ Path = 'HKLM:\SOFTWARE\Valve\Steam'; Prop = 'InstallPath' }
+  )) {
+    try {
+      $p = Get-ItemProperty -Path $reg.Path -ErrorAction SilentlyContinue
+      if ($p) {
+        $prop = $p.PSObject.Properties[$reg.Prop]
+        if ($prop -and -not [string]::IsNullOrWhiteSpace([string]$prop.Value)) { [void]$cands.Add([string]$prop.Value) }
+      }
+    } catch {}
+  }
+  $pf86 = [string]${env:ProgramFiles(x86)}
+  $pf = [string]$env:ProgramFiles
+  if ($pf86) { [void]$cands.Add((Join-Path $pf86 'Steam')) }
+  if ($pf) { [void]$cands.Add((Join-Path $pf 'Steam')) }
+  foreach ($c in $cands) {
+    try { if ($c -and (Test-Path (Join-Path $c 'steam.exe'))) { return (Resolve-Path $c).Path } } catch {}
+  }
+  foreach ($c in $cands) {
+    try { if ($c -and (Test-Path $c)) { return $c } } catch {}
+  }
+  return ''
+}
+
+function Get-SteamLibraries([string]$steamDir) {
+  $libs = New-Object System.Collections.ArrayList
+  if ([string]::IsNullOrWhiteSpace($steamDir)) { return @() }
+  [void]$libs.Add($steamDir)
+  $vf = Join-Path $steamDir 'steamapps\libraryfolders.vdf'
+  if (Test-Path $vf) {
+    try {
+      $txt = Get-Content $vf -Raw -Encoding UTF8
+      foreach ($m in [regex]::Matches($txt, '"path"\s+"([^"]+)"')) {
+        $p = $m.Groups[1].Value -replace '\\\\', '\'
+        if ($p -and -not $libs.Contains($p)) { [void]$libs.Add($p) }
+      }
+      foreach ($m in [regex]::Matches($txt, '"\d+"\s+"([A-Za-z]:\\\\[^"]+)"')) {
+        $p = $m.Groups[1].Value -replace '\\\\', '\'
+        if ($p -and -not $libs.Contains($p)) { [void]$libs.Add($p) }
+      }
+    } catch {}
+  }
+  return @($libs)
+}
+
+function Find-GeoGuessrExe([string]$steamDir) {
+  foreach ($lib in @(Get-SteamLibraries $steamDir)) {
+    if ([string]::IsNullOrWhiteSpace($lib)) { continue }
+    $exe = Join-Path $lib 'steamapps\common\GeoGuessr Duels\GeoGuessr.exe'
+    if (Test-Path $exe) { return $exe }
+  }
+  return ''
+}
+
 if ($Help) {
   Write-Host 'Uso: instalar.ps1 [-Verificar] [-Atalhos] [-Extensao] [-SemPausa]'
   Write-Host '  -Verificar  valida ambiente e arquivos sem pausa e sem abrir nada'
   Write-Host '  -Atalhos    cria atalhos na Area de Trabalho (Legit, Auto-pin, Autoplay, Autoplay legit e Extensao)'
-  Write-Host '  -Extensao   abre a pasta extension\dist e a pagina de extensoes do navegador'
+  Write-Host '  -Extensao   helper da extensao: valida hashes, abre extension\dist, copia o caminho e abre a pagina de extensoes'
   Write-Host '  -SemPausa   nao aguarda Enter ao final'
   exit 0
 }
@@ -51,6 +109,21 @@ if (-not $nodeExe) {
   }
 }
 
+# 1b. Autodeteccao de Steam e do jogo (informativo; nao falha se ausente)
+$steamDir = Get-SteamDir
+if ($steamDir) {
+  $steamAberto = @(Get-Process steam -ErrorAction SilentlyContinue).Count -gt 0
+  Write-Ok "Steam detectado: $steamDir (processo: $(if ($steamAberto) { 'aberto' } else { 'fechado' }))"
+} else {
+  Write-Aviso 'Steam nao detectado nos caminhos padrao; o iniciador procura em registry/libraryfolders.vdf e aceita -Jogo <exe>'
+}
+$jogoDetectado = Find-GeoGuessrExe $steamDir
+if ($jogoDetectado) {
+  Write-Ok "GeoGuessr Duels detectado: $jogoDetectado"
+} else {
+  Write-Aviso 'GeoGuessr Duels nao detectado automaticamente; informe com iniciar-steam.bat -Jogo "<caminho>\GeoGuessr.exe"'
+}
+
 # 2. Arquivos essenciais
 $essenciais = @(
   'dist\core\core.js',
@@ -66,6 +139,7 @@ $essenciais = @(
   'iniciar-steam-auto.bat',
   'iniciar-steam-auto-legit.bat',
   'iniciar-steam-team.bat',
+  'iniciar-steam-daily.bat',
   'iniciar-steam-nomove.bat',
   'iniciar-steam-nmpz.bat',
   'README.md'
@@ -180,10 +254,22 @@ if ($Atalhos) {
   }
 }
 
+# 6b. Aviso de atualizacao (estado local salvo pelo host; sem rede aqui)
+try {
+  $estadoUpd = Join-Path $Raiz 'data\updates\estado.json'
+  if (Test-Path $estadoUpd) {
+    $eu = Get-Content $estadoUpd -Raw -Encoding UTF8 | ConvertFrom-Json
+    if ($eu.disponivel -and $eu.disponivel.versao) {
+      Write-Aviso "atualizacao disponivel: v$([string]$eu.disponivel.versao) (veja o painel/hub local ou github.com/pomoudoro/geoguessr-ggmenu/releases/latest)"
+    }
+  }
+} catch {}
+
 # 7. Modo extensao: abre pasta e pagina de extensoes do navegador
 if ($Extensao) {
   $pastaExt = Join-Path $Raiz 'extension\dist'
   try { Start-Process explorer.exe $pastaExt } catch {}
+  try { Set-Clipboard -Value $pastaExt } catch {}
   $edge = Join-Path ${env:ProgramFiles(x86)} 'Microsoft\Edge\Application\msedge.exe'
   $chrome = Join-Path $env:ProgramFiles 'Google\Chrome\Application\chrome.exe'
   if (Test-Path $edge) {
@@ -191,15 +277,18 @@ if ($Extensao) {
     Write-Host ""
     Write-Host "No Edge: ative 'Modo desenvolvedor' e clique em 'Carregar sem compactacao' apontando para:"
     Write-Host "  $pastaExt"
+    Write-Host '  (caminho copiado para a area de transferencia)'
   } elseif (Test-Path $chrome) {
     try { Start-Process $chrome 'chrome://extensions' } catch {}
     Write-Host ""
     Write-Host "No Chrome: ative 'Modo do desenvolvedor' e clique em 'Carregar sem compactacao' apontando para:"
     Write-Host "  $pastaExt"
+    Write-Host '  (caminho copiado para a area de transferencia)'
   } else {
     Write-Host ""
     Write-Host "Abra edge://extensions (ou chrome://extensions), ative o modo desenvolvedor e carregue sem compactacao:"
     Write-Host "  $pastaExt"
+    Write-Host '  (caminho copiado para a area de transferencia)'
   }
 }
 

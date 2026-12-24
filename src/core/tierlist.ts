@@ -548,9 +548,9 @@ export function normalizarBusca(texto: string): string {
     .trim();
 }
 
-/** Texto de um campo bilingue no idioma pedido. */
+/** Texto de um campo bilingue no idioma pedido (dados PT/EN; ES/FR/DE usam EN). */
 export function textoMeta(campo: TextoBilingue, lang: Idioma): string {
-  return lang === "en" ? campo.en : campo.pt;
+  return lang === "pt" ? campo.pt : campo.en;
 }
 
 /** Nome do pais no idioma pedido. */

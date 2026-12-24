@@ -103,6 +103,99 @@
     }
     return null;
   }
+  var CHAVES_PANO_URL = /* @__PURE__ */ new Set([
+    "panoid",
+    "pano_id",
+    "pano",
+    "panoramaid",
+    "panorama_id",
+    "panorama"
+  ]);
+  var CHAVES_PANO_JSON = /* @__PURE__ */ new Set([
+    "panoid",
+    "pano_id",
+    "panoramaid",
+    "panorama_id",
+    "pano",
+    "panorama"
+  ]);
+  var MAX_TEXTO_PANO = 524288;
+  var REGEX_URL_TEXTO = /https?:\/\/[^\s"'<>\\]+/g;
+  var REGEX_PARAM_PANO = /(?:^|[?&])(?:panoid|pano_id|pano|panoramaid|panorama_id|panorama)=([A-Za-z0-9_%-]{1,160})/gi;
+  function extrairPanoIdDeUrl(url) {
+    if (typeof url !== "string" || url === "" || url.length > 4096) return null;
+    let u;
+    try {
+      u = new URL(url, "https://gg.invalid/");
+    } catch {
+      return null;
+    }
+    let temK = false;
+    let valorP = null;
+    for (const [chave, valor] of u.searchParams) {
+      const k = chave.toLowerCase();
+      if (k === "k") {
+        temK = true;
+        continue;
+      }
+      if (k === "p") {
+        if (valorP === null) valorP = valor;
+        continue;
+      }
+      if (!CHAVES_PANO_URL.has(k)) continue;
+      const pano = normalizarPanoIdFlexivel(valor);
+      if (pano !== null) return pano;
+    }
+    if (temK && valorP !== null) return normalizarPanoIdFlexivel(valorP);
+    return null;
+  }
+  function extrairPanoIdsDeTexto(texto, limite = 4) {
+    const saida = [];
+    const max = typeof limite === "number" && Number.isFinite(limite) && limite > 0 ? Math.min(8, Math.trunc(limite)) : 4;
+    if (typeof texto !== "string" || texto === "") return saida;
+    const recorte = texto.length > MAX_TEXTO_PANO ? texto.slice(0, MAX_TEXTO_PANO) : texto;
+    const vistos2 = /* @__PURE__ */ new Set();
+    const adicionar = (pano) => {
+      if (pano === null || vistos2.has(pano) || saida.length >= max) return;
+      vistos2.add(pano);
+      saida.push(pano);
+    };
+    for (const id of extrairPanoIdsDeFrameWS(recorte)) {
+      adicionar(id);
+      if (saida.length >= max) return saida;
+    }
+    let json;
+    let parseou = false;
+    try {
+      json = JSON.parse(recorte);
+      parseou = true;
+    } catch {
+      parseou = false;
+    }
+    if (parseou) {
+      caminhar(json, (chave, v) => {
+        if (chave === null || typeof v !== "string") return;
+        if (!CHAVES_PANO_JSON.has(chave.toLowerCase())) return;
+        adicionar(decodificarValorPanoId(v));
+      });
+      if (saida.length >= max) return saida;
+    }
+    for (const m of recorte.matchAll(REGEX_URL_TEXTO)) {
+      const url = (m[0] ?? "").replace(/\\u0026/gi, "&").replace(/&amp;/gi, "&").replace(/\\\//g, "/");
+      adicionar(extrairPanoIdDeUrl(url));
+      if (saida.length >= max) return saida;
+    }
+    for (const m of recorte.matchAll(REGEX_PARAM_PANO)) {
+      let valor = m[1] ?? "";
+      try {
+        valor = decodeURIComponent(valor);
+      } catch {
+      }
+      adicionar(normalizarPanoIdFlexivel(valor));
+      if (saida.length >= max) return saida;
+    }
+    return saida;
+  }
   function extrairMetaDaRodada(texto) {
     const meta = {};
     if (typeof texto !== "string" || texto === "") return meta;
@@ -208,6 +301,150 @@
     } catch {
     }
   }
+  var CLONE_HOSTS = [
+    /(^|\.)openguessr\.com$/i,
+    /(^|\.)worldguessr\.com$/i,
+    /(^|\.)freeguessr\.com$/i,
+    /(^|\.)guesswhereyouare\.(?:com|info)$/i,
+    /(^|\.)geotastic\.net$/i
+  ];
+  var REGEX_URL_API_JOGO = /(?:\/api\/|\/game|\/round|\/location|\/panorama|\/streetview|\/pano|\/duel|\/match|\/challenge|\/daily|\/multiplayer|getPanorama)/i;
+  function ehClone() {
+    try {
+      const host = location.hostname;
+      return CLONE_HOSTS.some((re) => re.test(host));
+    } catch {
+      return false;
+    }
+  }
+  function urlCandidataPano(url) {
+    return typeof url === "string" && url.length > 8 && url.length <= 2048 && /panoid|pano_id|panorama|[?&]p=/i.test(url);
+  }
+  function observarUrlPano(url, origem) {
+    try {
+      if (!urlCandidataPano(url)) return;
+      const panoId = extrairPanoIdDeUrl(url);
+      if (panoId !== null) anunciar([{ panoId, origem }]);
+    } catch {
+    }
+  }
+  function observarCorpoGenerico(url, texto, origem) {
+    try {
+      if (!ehClone()) return;
+      if (typeof url !== "string" || !REGEX_URL_API_JOGO.test(url)) return;
+      if (typeof texto !== "string" || texto === "" || texto.length > 7e5) return;
+      const ids = extrairPanoIdsDeTexto(texto, 2);
+      if (ids.length === 0) return;
+      const eventos = [];
+      for (const panoId of ids) eventos.push({ panoId, origem });
+      anunciar(eventos);
+    } catch {
+    }
+  }
+  var ultimoRecursoIdx = 0;
+  function observarElementoPano(el, origem) {
+    try {
+      if (el === null || el.nodeType !== 1) return;
+      const tag = el.tagName;
+      if (tag !== "IFRAME" && tag !== "IMG" && tag !== "EMBED" && tag !== "SOURCE" && tag !== "OBJECT") return;
+      const bruto = tag === "OBJECT" ? el.getAttribute("data") : el.getAttribute("src");
+      if (typeof bruto === "string" && bruto !== "") observarUrlPano(bruto, origem);
+    } catch {
+    }
+  }
+  function varrerRecursos(origem) {
+    try {
+      if (typeof performance === "undefined" || typeof performance.getEntriesByType !== "function") return;
+      const entradas = performance.getEntriesByType("resource");
+      const total = entradas.length;
+      if (total < ultimoRecursoIdx) ultimoRecursoIdx = 0;
+      const inicio = Math.max(ultimoRecursoIdx, total - 400);
+      for (let i = inicio; i < total; i++) {
+        const nome = entradas[i]?.name;
+        if (typeof nome !== "string" || nome === "") continue;
+        if (!/panoid|streetviewpixels|panorama|[?&]p=/i.test(nome)) continue;
+        const panoId = extrairPanoIdDeUrl(nome);
+        if (panoId !== null) anunciar([{ panoId, origem }]);
+      }
+      ultimoRecursoIdx = total;
+    } catch {
+    }
+  }
+  function varrerPagina() {
+    try {
+      if (!ehClone()) return;
+      try {
+        observarUrlPano(location.href, "url");
+      } catch {
+      }
+      varrerRecursos("resource");
+      const candidatos = document.querySelectorAll("iframe[src],img[src],embed[src],object[data]");
+      const lim = Math.min(candidatos.length, 120);
+      for (let i = 0; i < lim; i++) {
+        const el = candidatos[i];
+        if (el !== void 0) observarElementoPano(el, "dom");
+      }
+    } catch {
+    }
+  }
+  function instalarObservadorDom() {
+    try {
+      if (typeof MutationObserver !== "function") return;
+      const iniciar = () => {
+        try {
+          const raiz = document.documentElement;
+          if (raiz === null) return;
+          const obs = new MutationObserver((mutacoes) => {
+            try {
+              for (const m of mutacoes) {
+                if (m.type === "attributes") {
+                  observarElementoPano(m.target, "dom");
+                } else if (m.type === "childList") {
+                  for (const no of m.addedNodes) {
+                    if (no.nodeType !== 1) continue;
+                    const el = no;
+                    observarElementoPano(el, "dom");
+                    let filhos = null;
+                    try {
+                      filhos = el.querySelectorAll("iframe[src],img[src],embed[src],object[data]");
+                    } catch {
+                      filhos = null;
+                    }
+                    if (filhos === null) continue;
+                    const lim = Math.min(filhos.length, 40);
+                    for (let i = 0; i < lim; i++) {
+                      const f = filhos[i];
+                      if (f !== void 0) observarElementoPano(f, "dom");
+                    }
+                  }
+                }
+              }
+            } catch {
+            }
+          });
+          obs.observe(raiz, {
+            childList: true,
+            subtree: true,
+            attributes: true,
+            attributeFilter: ["src", "data"]
+          });
+        } catch {
+        }
+      };
+      if (document.documentElement !== null) iniciar();
+      else document.addEventListener("DOMContentLoaded", iniciar, { once: true });
+    } catch {
+    }
+  }
+  function instalarAdaptadoresClones() {
+    try {
+      if (!ehClone()) return;
+      instalarObservadorDom();
+      varrerPagina();
+      window.setInterval(varrerPagina, 3e3);
+    } catch {
+    }
+  }
   function instalarWebSocket() {
     try {
       const Orig = window.WebSocket;
@@ -219,8 +456,14 @@
             try {
               const dados = ev.data;
               if (typeof dados !== "string" || dados === "" || dados.length > MAX_FRAME_CHARS) return;
-              if (!/pano/i.test(dados)) return;
-              const ids = extrairPanoIdsDeFrameWS(dados);
+              let ids = [];
+              if (ehClone()) {
+                if (!/pano|streetview|panoram|[?&]p=/i.test(dados)) return;
+                ids = extrairPanoIdsDeTexto(dados, 4);
+              } else {
+                if (!/pano/i.test(dados)) return;
+                ids = extrairPanoIdsDeFrameWS(dados);
+              }
               if (ids.length === 0) return;
               const meta = metaLimpa(extrairMetaDaRodada(dados));
               const eventos = [];
@@ -269,10 +512,35 @@
               }
             }
           }
+          observarUrlPano(url, "fetch-url");
         } catch {
         }
         const alvo = this === void 0 || this === null ? window : this;
-        return orig.apply(alvo, args);
+        const promessa = orig.apply(alvo, args);
+        try {
+          const input = args[0];
+          const url = typeof input === "string" ? input : input instanceof URL ? input.href : input !== null && typeof input === "object" && typeof input.url === "string" ? input.url : "";
+          if (ehClone() && REGEX_URL_API_JOGO.test(url)) {
+            void promessa.then(
+              (resp) => {
+                try {
+                  if (resp === null || resp === void 0 || typeof resp.clone !== "function") return;
+                  const tipo = resp.headers && typeof resp.headers.get === "function" ? resp.headers.get("content-type") ?? "" : "";
+                  if (tipo !== "" && !/json|text|javascript|xml/i.test(tipo)) return;
+                  const copia = resp.clone();
+                  void copia.text().then(
+                    (texto) => observarCorpoGenerico(url, texto, "fetch-resposta"),
+                    () => void 0
+                  );
+                } catch {
+                }
+              },
+              () => void 0
+            );
+          }
+        } catch {
+        }
+        return promessa;
       };
       window.fetch = hook;
     } catch {
@@ -296,6 +564,7 @@
       proto.send = function(corpo) {
         try {
           const url = typeof this.__ggUrl === "string" ? this.__ggUrl : "";
+          observarUrlPano(url, "xhr-url");
           if (/location-health\/loaded/i.test(url)) {
             if (corpo !== void 0 && corpo !== null) processarCorpoHealth(url, corpo, "xhr");
             try {
@@ -309,6 +578,23 @@
                         const panoId = extrairPanoDeCorpo(texto);
                         if (panoId !== null) anunciar([{ panoId, origem: "xhr-resposta" }]);
                       }
+                    }
+                  } catch {
+                  }
+                },
+                { once: true }
+              );
+            } catch {
+            }
+          } else if (ehClone() && REGEX_URL_API_JOGO.test(url)) {
+            try {
+              this.addEventListener(
+                "load",
+                () => {
+                  try {
+                    if (this.responseType === "" || this.responseType === "text") {
+                      const texto = this.responseText;
+                      if (typeof texto === "string" && texto !== "") observarCorpoGenerico(url, texto, "xhr-resposta");
                     }
                   } catch {
                   }
@@ -344,4 +630,5 @@
   instalarFetch();
   instalarXhr();
   instalarListenerHello();
+  instalarAdaptadoresClones();
 })();

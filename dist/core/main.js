@@ -6,7 +6,7 @@
  * página. Kill switch (F9) em ≤100 ms: timers, listeners e host removidos;
  * chamadas posteriores viram no-op.
  */
-import { CONFIG_PADRAO, IDS_CONTROLES, STEAM_APPID, VERSAO_CORE, aplicarKill, aplicarPatch, aplicarPreset, calcularAtrasoMs, carregarConfig, clonarConfig, clonarEstado, criarEstado, decidirAutoPano, dicaPendente, entradaHistorico, haversineM, marcarDicaVista, MemoryStorageCore, montarDiagnostico, montarPedidoAuto, podeDispararAuto, reduzirIa, reduzirOnde, reduzirPalpite, reduzirPano, reduzirPistas, reduzirResposta, sanitizarIa, registrarAuto, registrarErroInterno, registrarFrame, registrarPin, respostaAceitavel, resumoAsar, resumoVersoes, salvarConfig, sanitizarOnde, sanitizarPalpite, sanitizarPano, sanitizarResposta, sanitizarResumoAutoplay, StoreCore, teclaDoEvento, textoDicaHud, Historico, } from "./nucleo.js";
+import { CONFIG_PADRAO, IDS_CONTROLES, STEAM_APPID, VERSAO_CORE, aplicarKill, aplicarPatch, aplicarPreset, calcularAtrasoMs, carregarConfig, clonarConfig, clonarEstado, criarEstado, decidirAutoPano, dicaPendente, entradaHistorico, haversineM, marcarDicaVista, marcarOnboardingVisto, MemoryStorageCore, montarDiagnostico, onboardingPendente, montarPedidoAuto, podeDispararAuto, reduzirIa, reduzirOnde, reduzirPalpite, reduzirPano, reduzirPistas, reduzirResposta, sanitizarIa, registrarAuto, registrarErroInterno, registrarFrame, registrarPin, respostaAceitavel, resumoAsar, resumoVersoes, salvarConfig, sanitizarOnde, sanitizarPalpite, sanitizarPano, sanitizarResposta, sanitizarResumoAutoplay, StoreCore, teclaDoEvento, textoDicaHud, Historico, } from "./nucleo.js";
 import { analisarPistas, resumoPistas } from "./pistas.js";
 import { baixarTexto, criarUi, } from "./ui.js";
 import { extrairGameStateV2, mesclarGameStateV2, resumoGameStateV2, } from "./gamestate.js";
@@ -65,6 +65,10 @@ export function iniciarCore() {
     let pausadoPlay = false;
     let resumoAutoplayHost = null;
     let dicaHudPendente = dicaPendente(storage);
+    let onboardingVisto = !onboardingPendente(storage);
+    let onboardingDetectado = null;
+    let onboardingAtualizacao = null;
+    let onboardingStatusUpdate = null;
     // Personalidade estavel por sessao: pequenos fatores de reacao/mouse/camera.
     const personalidade = criarPersonalidadeSessao();
     function logar(mensagem, ...dados) {
@@ -90,6 +94,12 @@ export function iniciarCore() {
                 pausadoAutoplay: pausadoPlay,
                 resumoAutoplay: resumoAutoplayHost,
                 dicaHud: dicaHudPendente && store.estado.ativo && !store.estado.morto ? textoDicaHud(config) : null,
+                onboarding: {
+                    pendente: !onboardingVisto,
+                    detectado: onboardingDetectado,
+                    atualizacao: onboardingAtualizacao,
+                    statusUpdate: onboardingStatusUpdate,
+                },
             };
             ui?.atualizar(store.estado, config, extras);
         }
@@ -765,6 +775,27 @@ export function iniciarCore() {
         }
         return pausadoPlay;
     }
+    function entregarOnboarding(entrada) {
+        try {
+            if (!entrada || typeof entrada !== "object")
+                return;
+            const e = entrada;
+            if (typeof e.detectado === "boolean")
+                onboardingDetectado = e.detectado;
+            if (e.atualizacao === null || e.atualizacao === "") {
+                onboardingAtualizacao = null;
+            }
+            else if (typeof e.atualizacao === "string" && e.atualizacao.trim() !== "" && e.atualizacao.length <= 40) {
+                onboardingAtualizacao = e.atualizacao.trim();
+            }
+            if (e.statusUpdate === "sem" || e.statusUpdate === "erro" || e.statusUpdate === null)
+                onboardingStatusUpdate = e.statusUpdate;
+            render();
+        }
+        catch (erro) {
+            contarErroInterno("entregarOnboarding", erro);
+        }
+    }
     function entregarAutoplay(entrada) {
         try {
             const atual = store.estado;
@@ -890,6 +921,41 @@ export function iniciarCore() {
             dicaHudPendente = false;
             marcarDicaVista(storage);
         },
+        onboardingConcluido() {
+            onboardingVisto = true;
+            marcarOnboardingVisto(storage);
+            render();
+        },
+        onboardingAcao(acao) {
+            try {
+                if (acao === "extensao") {
+                    const texto = "extension\\dist — carregue em chrome://extensions (modo desenvolvedor) ou rode extensao.bat";
+                    const nav = globalThis.navigator;
+                    const w = nav?.clipboard?.writeText;
+                    if (typeof w === "function")
+                        void w.call(nav?.clipboard, texto);
+                }
+                else if (acao === "update") {
+                    onboardingStatusUpdate = null;
+                    const pedir = globalThis.__ggOnboardingHost;
+                    let pediu = false;
+                    if (typeof pedir === "function") {
+                        try {
+                            pediu = pedir("update") === true;
+                        }
+                        catch {
+                            pediu = false;
+                        }
+                    }
+                    if (!pediu)
+                        onboardingStatusUpdate = "erro";
+                    render();
+                }
+            }
+            catch (erro) {
+                contarErroInterno("onboardingAcao", erro);
+            }
+        },
     };
     if (doc) {
         try {
@@ -898,6 +964,12 @@ export function iniciarCore() {
                 frames: 0,
                 historico: [],
                 dicaHud: dicaHudPendente && store.estado.ativo && !store.estado.morto ? textoDicaHud(config) : null,
+                onboarding: {
+                    pendente: !onboardingVisto,
+                    detectado: onboardingDetectado,
+                    atualizacao: onboardingAtualizacao,
+                    statusUpdate: onboardingStatusUpdate,
+                },
             });
             listener = (evento) => {
                 try {
@@ -1047,6 +1119,7 @@ export function iniciarCore() {
             return pausadoPlay;
         },
         alternarPausaAutoplay,
+        entregarOnboarding,
     };
     alvo.__GG_CORE__ = api;
     return api;

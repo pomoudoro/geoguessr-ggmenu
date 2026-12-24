@@ -143,6 +143,139 @@ export function extrairPanoIdDeLocationHealth(texto) {
     }
     return null;
 }
+/** Chaves (lowercase) de query string que carregam panoId em URLs de Street View/clones. */
+const CHAVES_PANO_URL = new Set([
+    "panoid",
+    "pano_id",
+    "pano",
+    "panoramaid",
+    "panorama_id",
+    "panorama",
+]);
+/** Chaves (lowercase) de campo JSON que carregam panoId em clones (OpenGuessr/WorldGuessr/Geotastic/FreeGuessr). */
+const CHAVES_PANO_JSON = new Set([
+    "panoid",
+    "pano_id",
+    "panoramaid",
+    "panorama_id",
+    "pano",
+    "panorama",
+]);
+/** Limite de texto analisado por `extrairPanoIdsDeTexto` (frames/corpos grandes são recortados). */
+const MAX_TEXTO_PANO = 524_288;
+const REGEX_URL_TEXTO = /https?:\/\/[^\s"'<>\\]+/g;
+const REGEX_PARAM_PANO = /(?:^|[?&])(?:panoid|pano_id|pano|panoramaid|panorama_id|panorama)=([A-Za-z0-9_%-]{1,160})/gi;
+/**
+ * Extrai um panoId canônico de uma URL (absoluta ou relativa).
+ *
+ * Cobre: tiles `streetviewpixels-pa.googleapis.com/...?panoid=<id>` (OpenGuessr),
+ * embeds `maps/embed/v1/streetview?...&panoramaId=<id>` / `map_action=pano&pano=<id>`
+ * (OpenGuessr/Geotastic), `getPanoramaDownloadLinks.php?panoId=<id>` (Geotastic)
+ * e o wrapper de iframe do FreeGuessr (`?k=<apiKey>&p=<panoId>&l=lat,lng`).
+ *
+ * No wrapper, `k` só identifica o formato — o valor da API key nunca é lido
+ * nem copiado; `p` só é aceito quando `k` também está presente.
+ */
+export function extrairPanoIdDeUrl(url) {
+    if (typeof url !== "string" || url === "" || url.length > 4096)
+        return null;
+    let u;
+    try {
+        u = new URL(url, "https://gg.invalid/");
+    }
+    catch {
+        return null;
+    }
+    let temK = false;
+    let valorP = null;
+    for (const [chave, valor] of u.searchParams) {
+        const k = chave.toLowerCase();
+        if (k === "k") {
+            temK = true;
+            continue;
+        }
+        if (k === "p") {
+            if (valorP === null)
+                valorP = valor;
+            continue;
+        }
+        if (!CHAVES_PANO_URL.has(k))
+            continue;
+        const pano = normalizarPanoIdFlexivel(valor);
+        if (pano !== null)
+            return pano;
+    }
+    if (temK && valorP !== null)
+        return normalizarPanoIdFlexivel(valorP);
+    return null;
+}
+/**
+ * Extrai panoIds distintos de um texto genérico (frame WS, corpo de
+ * fetch/XHR, JSON serializado) — usado pelos adapters de clones no main hook.
+ *
+ * Ordem: campos JSON conhecidos/hex-44 (`extrairPanoIdsDeFrameWS`), campos
+ * JSON de pano em qualquer caixa, URLs absolutas no texto e pares
+ * `panoid=`/`panoramaId=`/`pano=` mesmo sem URL completa. Tudo passa por
+ * `normalizePanoId`/`normalizarPanoIdFlexivel`, então só sai panoId canônico.
+ */
+export function extrairPanoIdsDeTexto(texto, limite = 4) {
+    const saida = [];
+    const max = typeof limite === "number" && Number.isFinite(limite) && limite > 0 ? Math.min(8, Math.trunc(limite)) : 4;
+    if (typeof texto !== "string" || texto === "")
+        return saida;
+    const recorte = texto.length > MAX_TEXTO_PANO ? texto.slice(0, MAX_TEXTO_PANO) : texto;
+    const vistos = new Set();
+    const adicionar = (pano) => {
+        if (pano === null || vistos.has(pano) || saida.length >= max)
+            return;
+        vistos.add(pano);
+        saida.push(pano);
+    };
+    for (const id of extrairPanoIdsDeFrameWS(recorte)) {
+        adicionar(id);
+        if (saida.length >= max)
+            return saida;
+    }
+    let json;
+    let parseou = false;
+    try {
+        json = JSON.parse(recorte);
+        parseou = true;
+    }
+    catch {
+        parseou = false;
+    }
+    if (parseou) {
+        caminhar(json, (chave, v) => {
+            if (chave === null || typeof v !== "string")
+                return;
+            if (!CHAVES_PANO_JSON.has(chave.toLowerCase()))
+                return;
+            adicionar(decodificarValorPanoId(v));
+        });
+        if (saida.length >= max)
+            return saida;
+    }
+    for (const m of recorte.matchAll(REGEX_URL_TEXTO)) {
+        const url = (m[0] ?? "").replace(/\\u0026/gi, "&").replace(/&amp;/gi, "&").replace(/\\\//g, "/");
+        adicionar(extrairPanoIdDeUrl(url));
+        if (saida.length >= max)
+            return saida;
+    }
+    for (const m of recorte.matchAll(REGEX_PARAM_PANO)) {
+        let valor = m[1] ?? "";
+        try {
+            valor = decodeURIComponent(valor);
+        }
+        catch {
+            /* mantém o valor bruto */
+        }
+        adicionar(normalizarPanoIdFlexivel(valor));
+        if (saida.length >= max)
+            return saida;
+    }
+    return saida;
+}
 /**
  * Funde metadados de rodada first-wins: copia `atual` e preenche apenas os
  * campos ausentes (`undefined`) com valores definidos de `nova` — nunca
@@ -447,6 +580,21 @@ export function montarExpressaoEntregarGameState(frame) {
 /** Expressão que entrega o resumo do Autoplay do host ao Core (cabeçalho/diagnóstico). */
 export function montarExpressaoEntregarAutoplay(resumo) {
     return `(() => { const core = window.__GG_CORE__; return core && typeof core.entregarAutoplay === "function" ? core.entregarAutoplay(${jsonParaExpressao(resumo)}) : null; })()`;
+}
+/** Nome do binding CDP que avisa o host quando o Core pede uma ação do onboarding. */
+export const ONBOARDING_BINDING = "__ggOnboardingHostNotify";
+/** Expressão que entrega o estado do onboarding (Steam/jogo, atualização) ao Core. */
+export function montarExpressaoEntregarOnboarding(entrada) {
+    return `(() => { const core = window.__GG_CORE__; return core && typeof core.entregarOnboarding === "function" ? core.entregarOnboarding(${jsonParaExpressao(entrada)}) : null; })()`;
+}
+/**
+ * Expressão que instala `globalThis.__ggOnboardingHost(acao)` para o Core
+ * pedir ações ao host (ex.: `"update"`). Com o binding CDP presente o pedido
+ * vira `Runtime.bindingCalled`; sem binding devolve `false` (sem fila local).
+ */
+export function montarExpressaoInstalarOnboarding(binding = ONBOARDING_BINDING) {
+    const nome = binding.replace(/[^A-Za-z0-9_$]/g, "") || ONBOARDING_BINDING;
+    return `(() => { globalThis.__ggOnboardingHost = (acao) => { try { if (acao !== "update" && acao !== "extensao") return false; const avisar = globalThis[${JSON.stringify(nome)}]; if (typeof avisar === "function") { avisar(JSON.stringify({ acao, ts: Date.now() })); return true; } } catch {} return false; }; return true; })()`;
 }
 /** Expressão que consulta pausa (F7) e GameState resumido no Core. */
 export function montarExpressaoConsultarAutoplay() {

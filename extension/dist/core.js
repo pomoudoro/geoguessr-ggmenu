@@ -8,11 +8,1194 @@
   var __privateAdd = (obj, member, value) => member.has(obj) ? __typeError("Cannot add the same private member more than once") : member instanceof WeakSet ? member.add(obj) : member.set(obj, value);
   var __privateSet = (obj, member, value, setter) => (__accessCheck(obj, member, "write to private field"), setter ? setter.call(obj, value) : member.set(obj, value), value);
 
+  // src/core/i18n-de.ts
+  var TEXTOS_DE = {
+    // genericos
+    "ui.avancado": "Erweitert",
+    "ui.avancadoTitle": "Zeigt alle Steuerungen sowie die Tabs Diagnose und Einstellungen",
+    "ui.modo": "Modus",
+    "ui.presetsAria": "Presets",
+    "ui.abasAria": "Bereiche",
+    "ui.abaAvancada": "Erweiterter Tab",
+    "ui.dicaBadge": "TIPP",
+    "ui.copiar": "Kopieren",
+    "ui.copiado": "Kopiert",
+    "ui.falhou": "Fehlgeschlagen",
+    "ui.copiarCoordTitle": "Aufgel\xF6ste Koordinate kopieren",
+    "ui.semCoordTitle": "Keine aufgel\xF6ste Koordinate",
+    "ui.ultimaResolucao": "Letzte Aufl\xF6sung",
+    "ui.aguardandoPano": "Warte auf Pano\u2026",
+    "ui.falhaResolver": "Aufl\xF6sung fehlgeschlagen",
+    "ui.oculto": "verborgen",
+    "ui.pais": "Land",
+    "ui.onde": "WO",
+    "ui.confianca": "Vertrauen",
+    "ui.palpite": "Sch\xE4tzung",
+    "ui.distancia": "Distanz",
+    "ui.latencia": "Latenz",
+    "ui.pano": "Pano",
+    "ui.pistasTitulo": "Hinweise (lokales OCR)",
+    "ui.pistasVazio": "Kein OCR in dieser Runde (Host: --ocr oder --ia)",
+    "ui.pistasPaises": "Wahrscheinliche L\xE4nder",
+    "ui.pistasIdiomas": "Sprachen",
+    "ui.pistasPlacas": "Kennzeichen",
+    "ui.pistasTlds": "Domains",
+    "ui.pistasTelefones": "Telefonnummern",
+    "ui.pistasTexto": "OCR-Text",
+    "ui.pistasSemPistas": "keine Text-Hinweise",
+    "ui.pistasMotivos": "Gr\xFCnde",
+    "ui.iaTitulo": "Lokale KI (GeoCLIP)",
+    "ui.iaVazio": "Optionales KI-Paket nicht installiert \xB7 im lokalen Hub herunterladen (1 Klick, ~210 MB)",
+    "ui.iaErro": "KI fehlgeschlagen: {erro}",
+    "ui.iaModelo": "Modell {v}",
+    "ui.iaTempo": "{ms} ms",
+    "ui.iaCandidato": "{lat}, {lng} \xB7 {pct}%",
+    "ui.semCoordenada": "keine Koordinate",
+    "ui.real": "echt",
+    "ui.palpiteLower": "Sch\xE4tzung",
+    "ui.legenda": "echt {real} \xB7 Sch\xE4tzung {palpite}",
+    "ui.distLine": "Sch\xE4tzung \u2192 echt {dist}",
+    "ui.autoOffBanner": "Auto-pin aus \xB7 automatisches GUESS aus",
+    "ui.ultimaAcao": "Letzte Aktion: {acao} \u2014 {motivo}",
+    "ui.autoResumo": "Auto-pin {pin} \xB7 automatisches GUESS {guess} \xB7 nur bei Bewegung: {move}",
+    "ui.on": "an",
+    "ui.off": "aus",
+    "ui.sim": "ja",
+    "ui.nao": "nein",
+    "ui.autoplayOff": "Autoplay aus",
+    "ui.autoplayOn": "Autoplay an \xB7 Modus {modo}",
+    "ui.modoSolo": "solo",
+    "ui.modoTeam": "team (2v2)",
+    "ui.modoDaily": "daily",
+    "ui.modoCompetitive": "competitive (Rangliste)",
+    "ui.requeue": "requeue {v}",
+    "ui.maxHora": "max {n}/h",
+    "ui.cooldown": "Cooldown {n}s",
+    "ui.paraDerrotas": "Stopp nach {n} Niederlagen",
+    "ui.semParadaDerrotas": "kein Niederlagenlimit",
+    "ui.legitResumo": "legit: gibt 1 alle {n} {unidade}{sufixo} ab",
+    "ui.vitorias": "Siege",
+    "ui.partidas": "Partien",
+    "ui.ignoradoTeam": " (im Team ignoriert)",
+    "ui.ignoradoDaily": " (im Daily ignoriert)",
+    "ui.ignoradoCompetitive": " (im Competitive ignoriert)",
+    "ui.ciclo": "Zyklus {atual}/{total} \xB7 abgegeben {cedidas}",
+    "ui.proximaCedida": "n\xE4chste Abgabe",
+    "ui.pausadoF7": "PAUSIERT (F7)",
+    "ui.hostNaoConectado": "Host nicht verbunden (nutze -Auto oder --autoplay)",
+    "ui.hostFase": "Host: {fase}{motivo}",
+    "ui.statPartidas": "Partien",
+    "ui.statVitorias": "Siege",
+    "ui.statDerrotas": "Niederlagen",
+    "ui.statEmpates": "Unentschieden",
+    "ui.statWinrate": "Winrate",
+    "ui.statUltimaHora": "Letzte Stunde",
+    "ui.statSequencia": "Niederlagenserie",
+    "ui.statCliques": "Klicks",
+    "ui.partidaAtual": "Aktuelle Partie",
+    "ui.partidaAguardando": "Partie: warte auf Daten\u2026",
+    "ui.partidaLinha": "Modus: {modo} \xB7 {movimento} \xB7 Runde {rodada}/{total} \xB7 Multiplikator {mult} \xB7 Code {codigo}",
+    "ui.customOff": "Chat-Emojis aus",
+    "ui.customOn": "Chat-Emojis an \xB7 Modus {modo} \xB7 Chance {chance}% \xB7 Cooldown {cooldown}s",
+    "ui.humanNota": "Der Humanizer wirkt nur mit aktiviertem Humanizer; der Testtreiber (400\u2013520 ms) bleibt unver\xE4ndert.",
+    "ui.rangeResumo": "Range {range} \xB7 Score {min}\u2013{max}",
+    "ui.estadoCore": "Core-Zustand",
+    "ui.copiarDiag": "Diagnose kopieren",
+    "ui.copiarDiagTitle": "Kopiert Version, effektive Konfiguration, Autoplay-Zustand und letzte Fehler",
+    "ui.inspecao": "Selektor-Inspektion",
+    "ui.inspecaoVazia": "Inspektion: \u2014",
+    "ui.historicoRecente": "Letzter Verlauf",
+    "ui.historicoVazio": "Verlauf leer",
+    "ui.cfgNota": "Tastenk\xFCrzel aufnehmen: klicken und Taste dr\xFCcken.",
+    "ui.cfgNotaLonga": "{hotkey} \xF6ffnet/schlie\xDFt das Panel \xB7 {kill} Kill-Switch \xB7 F3 schaltet Pano-Resolver um \xB7 F4 schaltet HUD um \xB7 F7 pausiert/setzt Autoplay fort. Tastenk\xFCrzel aufnehmen: klicken und Taste dr\xFCcken.",
+    "ui.hint": "{hotkey} Men\xFC \xB7 F7 Pause \xB7 {kill} aus",
+    "ui.killBtn": "Kill-Switch ({tecla})",
+    "ui.fecharBtn": "Panel schlie\xDFen ({tecla})",
+    "ui.pausar": "Pausieren",
+    "ui.retomar": "Fortsetzen",
+    "ui.pausaTitle": "F7: Autoplay pausieren",
+    "ui.retomaTitle": "F7: Autoplay fortsetzen",
+    "ui.pressione": "dr\xFCcken\u2026",
+    "ui.subtitulo": "keyless \xB7 ohne API",
+    "ui.tituloTitle": "GeoGuessr Menu \xB7 keyless, ohne API-Schl\xFCssel",
+    "ui.statusTitle": "Echter Zustand von Core und Autoplay",
+    "ui.presetCustom": "Benutzerdefiniert: Automatisierung oder Emojis weichen von den Presets ab \u2014 w\xE4hle oben eine Karte oder passe die Steuerungen an.",
+    "ui.rotuloPersonalizado": "Benutzerdefiniert",
+    "ui.idiomaTitle": "Sprache des Panels",
+    "ui.idiomaAria": "Sprache",
+    "ui.panoRodada": "{pano} \xB7 Runde {rodada}/{total}",
+    // estado do cabecalho
+    "status.paradoKill": "Gestoppt: Kill-Switch",
+    "status.parado": "Gestoppt: {motivo}",
+    "status.pausado": "Pausiert (F7)",
+    "status.ok": "Pano aufgel\xF6st",
+    "status.erro": "Fehler beim Pano",
+    "status.resolvendo": "Pano wird aufgel\xF6st",
+    "status.aguardando": "Warte auf Pano",
+    // HUD
+    "hud.linha1": "PANO {pano} \xB7 RUNDE {rodada}/{total} \xB7 LAND {pais}",
+    "hud.off": "locator off \xB7 F3 an \xB7 F4 HUD",
+    "hud.aguardando": "warte auf Pano",
+    "hud.pistasOcrBase": "OCR {v}",
+    "hud.pistasIa": "KI {pct}%",
+    "hud.resolvendo": "l\xF6se {pano} auf\u2026",
+    "hud.erro": "FEHLER {erro} \xB7 {latencia}",
+    "hud.conf": "conf {v}",
+    "hud.onde": "WO {onde}",
+    "hud.cacheHit": "Cache-Treffer",
+    "hud.dica": "{hotkey} Panel \xB7 F7 Pause \xB7 {kill} aus",
+    "hud.contadores": "Events {eventos} \xB7 Panos {panos} \xB7 ok {ok} \xB7 Fehler {erro} \xB7 Auto-pins {autoPins} \xB7 interne Fehler {errosInternos}",
+    "fmt.autoPin": "auto-pin",
+    // diagnostico (texto copiavel)
+    "diag.titulo": "GeoGuessr Menu - Diagnose",
+    "diag.gerado": "erstellt: {ts}",
+    "diag.versao": "Version: Core {v} (API {v})",
+    "diag.versoesApp": "App-Versionen: {v}",
+    "diag.asar": "asar: {v} \xB7 Steam AppID {id}",
+    "diag.estado": "Zustand: Status={status} aktiv={ativo} gesperrt={morto} Pano={pano} Runde={rodada}/{total} Modus={modo}",
+    "diag.contadores": "Z\xE4hler: {v}",
+    "diag.ultimaAcao": "letzte Auto-Aktion: {acao} ({motivo}) um {ts}",
+    "diag.configEfetiva": "effektive Konfiguration:",
+    "diag.autoplay": "Autoplay:",
+    "diag.playOn": "  play.on={on} \xB7 pausiert (F7)={pausado}",
+    "diag.hostSemResumo": "  Host: keine Zusammenfassung (Host nicht mit --autoplay gestartet oder wartet auf den 1. Tick)",
+    "diag.hostResumo": "  Host: Phase={fase} pausiert={pausado} Stoppgrund={motivo} Partien={partidas} Siege={vitorias} Niederlagen={derrotas} Unentschieden={empates} Niederlagenserie={seq} letzteStunde={hora} Klicks={cliques}",
+    "diag.legit": "  legit: on={on} Modus={modo} alle={cada} SiegeZyklus={vc} PartienZyklus={pc} abgegeben={ced} abgebend={cedendo}",
+    "diag.ultimosErros": "letzte Fehler ({n} im Verlauf):",
+    "diag.nenhum": "  (keine)",
+    "diag.erroLinha": "  - {ts} \xB7 Fehler={erro} \xB7 Auto={auto} \xB7 Grund={motivo} \xB7 Pano={pano} \xB7 Runde={rodada}",
+    "diagui.status": "Status {status} \xB7 aktiv {ativo} \xB7 gesperrt {morto}",
+    "diagui.pano": "Pano {pano} \xB7 Runde {rodada}/{total} \xB7 Modus {modo}",
+    "diagui.resposta": "Antwort {v}",
+    "diagui.respostaOk": "ok {coord} \xB7 {fonte} \xB7 {latencia} \xB7 conf {conf}",
+    "diagui.respostaErro": "Fehler {erro}",
+    "diagui.auto": "Auto {v}",
+    "diagui.pistas": "Hinweise {v}",
+    "diagui.ia": "Lokale KI {v}",
+    "diagui.frames": "Frames {frames} \xB7 diag.frames {estado}",
+    "diagui.versoes": "Versionen exe {exe} \xB7 Paket {pacote} \xB7 ipc {ipc}",
+    // abas
+    "tab.locator": "Orten",
+    "tab.mapa": "Karte",
+    "tab.auto": "Auto",
+    "tab.human": "Humanizer",
+    "tab.play": "Autoplay",
+    "tab.custom": "Emojis",
+    "tab.meta": "Meta",
+    "tab.diag": "Diagnose",
+    "tab.cfg": "Einstellungen",
+    "aba.locator": "LOCATOR",
+    "aba.mapa": "KARTE",
+    "aba.auto": "AUTO",
+    "aba.human": "HUMAN",
+    "aba.play": "PLAY",
+    "aba.custom": "CUSTOM",
+    "aba.meta": "META",
+    "aba.diag": "DIAG",
+    "aba.cfg": "CFG",
+    "intro.locator.titulo": "Pano orten",
+    "intro.locator.descricao": "L\xF6st das Pano \xFCber die keyless-Route auf und zeigt Koordinate, Land und Quelle.",
+    "intro.mapa.titulo": "Lokale Karte",
+    "intro.mapa.descricao": "Vergleicht echten Ort und Sch\xE4tzung in Web Mercator, ohne externe Kacheln.",
+    "intro.auto.titulo": "Auto-pin und GUESS",
+    "intro.auto.descricao": "Setzt die aufgel\xF6ste Sch\xE4tzung und klickt, falls aktiviert, GUESS f\xFCr dich. In Legit aus.",
+    "intro.human.titulo": "Humanizer",
+    "intro.human.descricao": "Humanisiert Timing, Offset, Score-Range, Maus und Gesten; realistische Sitzung mit Zeitfenster, Erm\xFCdung, Pausen und Limits \u2014 wirkt nur mit aktivem Auto-pin/GUESS. In Legit aus.",
+    "intro.play.titulo": "Autoplay Quickplay und Daily",
+    "intro.play.descricao": "Tritt der Solo- oder Team-Warteschlange bei, spielt das kostenlose Daily Challenge und wiederholt mit Schutzregeln. In Legit aus.",
+    "intro.custom.titulo": "Chat-Emojis",
+    "intro.custom.descricao": "Reagiert w\xE4hrend der Partie auf Emojis des Gegners. In Legit aus.",
+    "intro.meta.titulo": "Meta: L\xE4nder und Hinweise",
+    "intro.meta.descricao": "S/A/B/C-Tier-Liste mit Kennzeichen, Fahrseite, Landschaft, Pollern und Fahrbahnlinien; lokale Suche auf Portugiesisch und Englisch.",
+    "intro.diag.titulo": "Diagnose",
+    "intro.diag.descricao": "Versionen, Core-Zustand, Logs, Selektor-Inspektion und Verlauf.",
+    "intro.cfg.titulo": "Einstellungen",
+    "intro.cfg.descricao": "Tastenk\xFCrzel, Kill-Switch, Streamer-Modus und Zur\xFCcksetzen der Einstellungen.",
+    "nota.locator": "einzige keyless-Quelle (GetMetadata, ohne API-Schl\xFCssel); Cache und Herkunftsindikator",
+    "nota.mapa": "lokale Web-Mercator-Projektion; Haversine-Distanz; keine Kacheln/Netzwerk",
+    "nota.auto": "Standardm\xE4\xDFig aus; only_move erfordert Move-Modus; serverseitige Pr\xFCfung",
+    "nota.human": "Profile move/nomove/nmpz: Offset 20-400 m + seltener Ausrei\xDFer, Timing 1.5-6 s, B\xE9zier-Maus, Pan/Zoom/Drag; Score-Range und realistische Sitzung (Zeitfenster, Erm\xFCdung, Pausen, Tages-/Niederlagenlimit)",
+    "nota.play": "Quickplay solo/team: Warteschlange, Ready-Check, Requeue mit Cooldown, Stundenlimit und Stopp nach Niederlagen; Legit-Modus gibt 1 Partie pro Zyklus ab (N Siege oder N Partien); F7 pausiert",
+    "nota.custom": "Emojis im Partie-Chat: Gegner spiegeln, GG senden oder zuf\xE4llig; nie bei Hektik/Notfall",
+    "nota.meta": "lokale Lerndaten (ohne Netzwerk); S/A/B/C-Tiers sind schnelle Referenz, keine absolute Regel",
+    "nota.diag": "4 gemessene Versionen; asar sha256; Verlauf als JSONL exportieren",
+    "nota.cfg": "Einstellungen in localStorage gg_core_cfg_v1; RShift Panel, F9 Kill; Streamer blendet HUD/Panel aus",
+    // meta / tierlist
+    "meta.buscaPlaceholder": "Land, Kennzeichen, Hinweis suchen\u2026",
+    "meta.buscaAria": "Tier-Liste durchsuchen",
+    "meta.todos": "Alle",
+    "meta.vazio": "Kein Land gefunden.",
+    "meta.contagem": "{n} von {total} Land/L\xE4ndern",
+    "meta.continente": "Kontinent",
+    "meta.placas": "Kennzeichen",
+    "meta.direcao": "Fahrseite",
+    "meta.paisagem": "Landschaft",
+    "meta.bollards": "Poller / Pfosten",
+    "meta.linhas": "Fahrbahnlinien",
+    "meta.dica": "Goldener Hinweis",
+    "meta.direita": "Rechts",
+    "meta.esquerda": "Links",
+    "meta.filtroTier": "Nach Tier filtern",
+    // presets
+    "preset.legit.subtitulo": "Normales Spiel",
+    "preset.legit.descricao": "Standardprofil: Overlay, HUD und Minimap an; du setzt und best\xE4tigst die Sch\xE4tzung. Kein Auto-pin, Humanizer, Autoplay oder Emojis.",
+    "preset.auto-pin.subtitulo": "Setzt + GUESS",
+    "preset.auto-pin.descricao": "Overlay + Auto-pin: das HUD l\xF6st das Pano auf, setzt die Sch\xE4tzung und klickt GUESS f\xFCr dich (Humanizer auto, kein Autoplay oder Emojis).",
+    "preset.autoplay-solo.subtitulo": "Quickplay-Warteschlange",
+    "preset.autoplay-solo.descricao": "Auto-pin + Humanizer, Solo-Quickplay-Warteschlange (6/h, 10 s Cooldown, Stopp nach 3 Niederlagen) und CUSTOM-Emojis.",
+    "preset.competitive.rotulo": "Competitive",
+    "preset.competitive.subtitulo": "Rangliste (Opt-in)",
+    "preset.competitive.descricao": "Competitive Solo/Team: Auto-pin + Humanizer, Ranglisten-Warteschlange mit Requeue (3/h, 60 s Cooldown, Stopp nach 3 Niederlagen). Erfordert Abo und Best\xE4tigung.",
+    // onboarding (A3)
+    "ui.resolver": "Aufl\xF6sen",
+    "onb.titulo": "Erste Schritte",
+    "onb.passo": "{atual}/{total}",
+    "onb.pular": "\xDCberspringen",
+    "onb.anterior": "Zur\xFCck",
+    "onb.proximo": "Weiter",
+    "onb.concluir": "Los geht's",
+    "onb.fechar": "Schlie\xDFen",
+    "onb.cartao1.titulo": "Willkommen bei GeoGuessr Menu",
+    "onb.cartao1.texto": "{hotkey} \xF6ffnet und schlie\xDFt das Men\xFC \xB7 F7 pausiert das Autoplay \xB7 {kill} schaltet alles sofort aus. Funktioniert mit dem \xFCber Steam gestarteten Spiel.",
+    "onb.cartao2.titulo": "Steam und Spiel",
+    "onb.cartao2.texto": "Die Starter erkennen Steam und das Spiel automatisch; nutze iniciar-steam.bat, -Auto oder -AutoPin oder pr\xFCfe vorab mit iniciar-steam.ps1 -DryRun. Liegt das Spiel woanders, gib -Jogo <exe> an.",
+    "onb.cartao2.detectado": "Steam und Spiel automatisch erkannt.",
+    "onb.cartao2.naoDetectado": "Steam oder Spiel nicht erkannt: nutze -Jogo <exe> oder installiere das Spiel \xFCber Steam.",
+    "onb.cartao3.titulo": "Erweiterung und Updates",
+    "onb.cartao3.texto": "F\xFCrs Spielen im Browser (Daily Web sowie OpenGuessr, WorldGuessr, FreeGuessr und Geotastic) \xF6ffne extensao.bat und lade extension\\dist in Chrome/Edge im Entwicklermodus. Der Host meldet, wenn eine neue Version verf\xFCgbar ist.",
+    "onb.cartao3.extensao": "Erweiterungsordner kopieren",
+    "onb.cartao3.update": "Nach Update suchen",
+    "onb.cartao3.updateDisponivel": "Update verf\xFCgbar: {versao}",
+    "onb.cartao3.semAtualizacao": "Kein ausstehendes Update (oder im Dashboard/Hub pr\xFCfen).",
+    "onb.cartao3.updateErro": "Pr\xFCfung gerade nicht m\xF6glich (kein Host oder offline)."
+  };
+  var ROTULOS_CONTROLES_DE = {
+    "loc.on": "Pano aufl\xF6sen",
+    "loc.source": "Quelle",
+    "loc.cache": "Cache pro panoId",
+    "loc.ttl": "TTL",
+    "loc.confirm": "Pano best\xE4tigen",
+    "loc.hud": "Pano-HUD",
+    "loc.decimals": "Nachkommastellen",
+    "loc.country": "Land",
+    "map.marker": "Markierung",
+    "map.line": "Sch\xE4tzungslinie",
+    "map.dist": "Distanz",
+    "map.zoom": "Zoom",
+    "map.style": "Stil",
+    "auto.pin": "Sch\xE4tzung setzen",
+    "auto.submit": "Sch\xE4tzung senden",
+    "auto.only_move": "Nur Bewegung",
+    "auto.delay": "Verz\xF6gerung",
+    "auto.jitter": "Jitter",
+    "human.on": "Humanizer",
+    "human.perfil": "Profil",
+    "human.offset": "R\xE4umlicher Offset",
+    "human.mouse": "B\xE9zier-Maus",
+    "human.actions": "Pan/Zoom/Drag",
+    "human.max_daily": "Max Partien/Tag",
+    "human.range": "Score-Range",
+    "human.range_min": "Range min",
+    "human.range_max": "Range max",
+    "human.janela_inicio": "Fensterbeginn",
+    "human.janela_fim": "Fensterende",
+    "human.fadiga_apos": "Erm\xFCdung nach",
+    "human.max_derrotas": "Stopp nach Niederlagen",
+    "human.pausa_min": "Pause min",
+    "human.pausa_max": "Pause max",
+    "human.pausa_longa_min": "Lange Pause min",
+    "human.pausa_longa_max": "Lange Pause max",
+    "human.pausa_longa_apos": "Lange Pause alle",
+    "play.on": "Autoplay Quickplay",
+    "play.mode": "Modus",
+    "play.requeue": "Requeue nach Partie",
+    "play.max_hour": "Max Partien/Stunde",
+    "play.cooldown_s": "Cooldown",
+    "play.max_loss": "Stopp nach Niederlagen",
+    "play.legit": "Legit-Modus",
+    "play.legit_mode": "Legit nach",
+    "play.legit_cada": "Abgeben alle",
+    "custom.on": "Im Chat reagieren",
+    "custom.mode": "Modus",
+    "custom.chance": "Chance",
+    "custom.cooldown_s": "Cooldown",
+    "diag.frames": "Netzwerk-Frames",
+    "diag.export": "Log exportieren",
+    "diag.sel": "Selektoren pr\xFCfen",
+    "diag.version": "App-Version",
+    "cfg.hotkey": "Men\xFC-Tastenk\xFCrzel",
+    "cfg.kill": "Kill-Switch-Tastenk\xFCrzel",
+    "cfg.stealth": "Ausnahmen unterdr\xFCcken",
+    "cfg.streamer": "Streamer-Modus",
+    "cfg.reset": "Einstellungen zur\xFCcksetzen"
+  };
+  var DETALHES_CONTROLES_DE = {
+    "auto.submit": "klickt GUESS automatisch"
+  };
+  var TOOLTIPS_CONTROLES_DE = {
+    "loc.on": "L\xF6st die panoId der Runde automatisch \xFCber die keyless-Route auf (F3 schaltet um).",
+    "loc.source": "Aufl\xF6sungsquelle: keyless-rpc ist die einzige Netzwerkquelle (GetMetadata ohne API-Schl\xFCssel); manual und cache sind lokale Indikatoren.",
+    "loc.cache": "Speichert die aufgel\xF6ste Koordinate pro panoId im lokalen Cache und nutzt sie innerhalb der TTL erneut.",
+    "loc.ttl": "G\xFCltigkeitsdauer des Caches pro panoId in Stunden (1-168).",
+    "loc.confirm": "Best\xE4tigt das Pano im HUD, sobald eine Koordinate aufgel\xF6st ist.",
+    "loc.hud": "Zeigt oder versteckt das Pano-HUD oben links (F4).",
+    "loc.decimals": "Nachkommastellen der Koordinaten (4, 5 oder 6).",
+    "loc.country": "Zeigt Land und WO-Label (falls verf\xFCgbar) im HUD und in der Zusammenfassung.",
+    "map.marker": "Zeichnet Echt- und Sch\xE4tzungsmarkierungen auf der Minimap.",
+    "map.line": "Verbindet Echt und Sch\xE4tzung mit einer gestrichelten Linie auf der Minimap.",
+    "map.dist": "Zeigt die Haversine-Distanz zwischen Sch\xE4tzung und echtem Ort auf der Minimap.",
+    "map.zoom": "Minimap-Zoom (1 = Kontinent, 6 = Stadtblock).",
+    "map.style": "Markierungsstil: pin, circle oder crosshair.",
+    "auto.pin": "Setzt die Sch\xE4tzung mit der aufgel\xF6sten Koordinate auf die Karte, sobald die Antwort eintrifft.",
+    "auto.submit": "Sch\xE4tzung senden: klickt nach dem Setzen automatisch GUESS (aus = nur setzen).",
+    "auto.only_move": "Wirkt nur in Move-Runden; aus erlaubt Wirken in No Move und NMPZ.",
+    "auto.delay": "Basisverz\xF6gerung vor dem Setzen der Sch\xE4tzung in Millisekunden (50-3000).",
+    "auto.jitter": "Zuf\xE4llige Abweichung zus\xE4tzlich zur Verz\xF6gerung in Millisekunden (0-500).",
+    "human.on": "Aktiviert den Humanizer: menschliches Timing, r\xE4umlicher Offset, B\xE9zier-Maus und Pan/Zoom.",
+    "human.perfil": "Humanizer-Profil: auto w\xE4hlt nach Rundentyp; move/nomove/nmpz erzwingen den Modus.",
+    "human.offset": "Verschiebt die Sch\xE4tzung in Metern (nie 0 m) je nach Profil, mit seltenem Ausrei\xDFer.",
+    "human.mouse": "Bewegt die Maus auf einer B\xE9zier-Kurve mit Overshoot und Mikropausen.",
+    "human.actions": "F\xFChrt Pan/Zoom/Drag in Street View je nach Rundentyp aus.",
+    "human.max_daily": "Maximale Partien pro Tag mit aktivem Humanizer (1-200).",
+    "human.range": "Plausible Score-Range pro Runde: off (Profil-Offset), alto (4300-4800), medio (2800-4300), baixo (1000-2800) oder custom; der Zielscore wird zu einer Distanz auf der Karte.",
+    "human.range_min": "Mindestscore der benutzerdefinierten Range (0-5000, Schritt 50). Ein Regler zieht den anderen nach, damit min <= max bleibt, und stellt Range auf custom.",
+    "human.range_max": "H\xF6chstscore der benutzerdefinierten Range (0-5000, Schritt 50). Ein Regler zieht den anderen nach, damit min <= max bleibt, und stellt Range auf custom.",
+    "human.janela_inicio": "Beginn des erlaubten Zeitfensters in UTC-Stunden (0-24); bei Ende <= Beginn ist das Fenster aus (24 h).",
+    "human.janela_fim": "Ende des erlaubten Zeitfensters in UTC-Stunden (0-24); au\xDFerhalb pausiert die Sitzung.",
+    "human.fadiga_apos": "Nach N Partien am Tag wachsen die Pausen zwischen Partien bis auf das 1.5-Fache (0 deaktiviert).",
+    "human.max_derrotas": "Die Sitzung stoppt nach N Niederlagen in Folge (1-10).",
+    "human.pausa_min": "Minimale Pause zwischen Partien in Sekunden (0-600).",
+    "human.pausa_max": "Maximale Pause zwischen Partien in Sekunden (0-600).",
+    "human.pausa_longa_min": "Minimale lange Pause alle N Partien in Sekunden (0-1800).",
+    "human.pausa_longa_max": "Maximale lange Pause alle N Partien in Sekunden (0-1800).",
+    "human.pausa_longa_apos": "Alle N Partien f\xFCgt die Sitzung eine lange Pause ein (1-50).",
+    "play.on": "Aktiviert Autoplay Quickplay im Core; der Host muss mit --autoplay (-Auto) gestartet werden, damit die Warteschlange l\xE4uft.",
+    "play.mode": "Warteschlangenmodus: solo (Quickplay solo), team (Team Duels 2v2), daily (kostenloses Daily Challenge, einmal pro Tag) oder competitive (Ranglisten-Duels, Opt-in, 3 Duels mit PLAY NEXT DUEL).",
+    "play.requeue": "Wartet nach dem Ergebnisbildschirm den Cooldown ab und klickt Play again.",
+    "play.max_hour": "Limit der in der letzten Stunde beendeten Partien; erreicht stoppt es mit limite-hora.",
+    "play.cooldown_s": "Wartezeit in Sekunden nach einem neuen Ergebnisbildschirm vor dem n\xE4chsten Einreihen.",
+    "play.max_loss": "Stoppt nach N Niederlagen in Folge (0 deaktiviert).",
+    "play.legit": "Legit-Modus (nur Quickplay solo): gibt 1 Partie pro Zyklus mit falschen Sch\xE4tzungen ab (1500-4500 km vom Ziel), Humanizer, Maus und GUESS bleiben normal. Kein Effekt im Team.",
+    "play.legit_mode": "Z\xE4hlweise des Legit-Zyklus: nach Siegen (gibt nach N Siegen ab) oder nach Partien (gibt in der N-ten Partie ab).",
+    "play.legit_cada": "Gr\xF6\xDFe des Legit-Zyklus: N Siege oder N Partien bis zur Abgabe einer Partie (1-20).",
+    "custom.on": "Reagiert mit Emojis im Partie-Chat (Tab CUSTOM); standardm\xE4\xDFig aus, aktiviert durch Preset Autoplay solo und -Auto.",
+    "custom.mode": "Emoji-Auswahl: mirror (dasselbe wie der Gegner), gg (immer :gg:) oder zuf\xE4llig aus den verf\xFCgbaren Slots.",
+    "custom.chance": "Wahrscheinlichkeit, auf jede Gegnernachricht zu reagieren, in Prozent (0-100).",
+    "custom.cooldown_s": "Mindestwartezeit zwischen Chat-Reaktionen in Sekunden (5-120).",
+    "diag.frames": "Zeichnet empfangene Netzwerk-Frames in der Diagnose auf (technischer Einsatz).",
+    "diag.export": "L\xE4dt den Verlauf als JSONL herunter (oder kopiert ihn in die Zwischenablage).",
+    "diag.sel": "Listet Buttons, Canvas und data-testid der Seite in der Diagnose auf.",
+    "diag.version": "Zeigt die 4 gemessenen App-Versionen und den app.asar-sha256.",
+    "cfg.hotkey": "Tastenk\xFCrzel zum \xD6ffnen und Schlie\xDFen des Panels (Standard RShift).",
+    "cfg.kill": "Kill-Switch-K\xFCrzel: entfernt das Overlay und stoppt den Core (Standard F9).",
+    "cfg.stealth": "Schreibt Core-Logs nicht in die Konsole, wenn aktiviert.",
+    "cfg.streamer": "Streamer-Modus: blendet HUD und Panel aus und leert den Bildschirm f\xFCrs Streaming (Host nutzt --streamer).",
+    "cfg.reset": "Setzt alle Einstellungen auf die Standardwerte zur\xFCck und speichert in localStorage."
+  };
+  var ROTULOS_OPCOES_DE = {
+    "loc.source": { "keyless-rpc": "Keyless (automatisch)", manual: "Manuell", cache: "Nur Cache" },
+    "map.style": { pin: "Pin", circle: "Kreis", crosshair: "Fadenkreuz" },
+    "human.perfil": { auto: "Automatisch", move: "Move", nomove: "No Move", nmpz: "NMPZ" },
+    "human.range": { off: "Aus", alto: "Hoch (4300-4800)", medio: "Mittel (2800-4300)", baixo: "Niedrig (1000-2800)", custom: "Benutzerdefiniert" },
+    "play.mode": { solo: "Solo", team: "Team (2v2)", daily: "Daily", competitive: "Competitive" },
+    "play.legit_mode": { vitorias: "Siege", partidas: "Partien" },
+    "custom.mode": { espelhar: "Gegner spiegeln", gg: "GG", aleatorio: "Zuf\xE4llig" }
+  };
+
+  // src/core/i18n-es.ts
+  var TEXTOS_ES = {
+    // genericos
+    "ui.avancado": "Avanzado",
+    "ui.avancadoTitle": "Muestra todos los controles y las pesta\xF1as Diagn\xF3stico y Ajustes",
+    "ui.modo": "Modo",
+    "ui.presetsAria": "Presets",
+    "ui.abasAria": "Secciones",
+    "ui.abaAvancada": "Pesta\xF1a avanzada",
+    "ui.dicaBadge": "CONSEJO",
+    "ui.copiar": "Copiar",
+    "ui.copiado": "Copiado",
+    "ui.falhou": "Fall\xF3",
+    "ui.copiarCoordTitle": "Copiar coordenada resuelta",
+    "ui.semCoordTitle": "Sin coordenada resuelta",
+    "ui.ultimaResolucao": "\xDAltima resoluci\xF3n",
+    "ui.aguardandoPano": "Esperando pano\u2026",
+    "ui.falhaResolver": "Error al resolver",
+    "ui.oculto": "oculto",
+    "ui.pais": "Pa\xEDs",
+    "ui.onde": "D\xD3NDE",
+    "ui.confianca": "Confianza",
+    "ui.palpite": "Adivinanza",
+    "ui.distancia": "Distancia",
+    "ui.latencia": "Latencia",
+    "ui.pano": "Pano",
+    "ui.pistasTitulo": "Pistas (OCR local)",
+    "ui.pistasVazio": "Sin OCR en esta ronda (host: --ocr o --ia)",
+    "ui.pistasPaises": "Pa\xEDses probables",
+    "ui.pistasIdiomas": "Idiomas",
+    "ui.pistasPlacas": "Matr\xEDculas",
+    "ui.pistasTlds": "Dominios",
+    "ui.pistasTelefones": "Tel\xE9fonos",
+    "ui.pistasTexto": "Texto OCR",
+    "ui.pistasSemPistas": "sin pistas textuales",
+    "ui.pistasMotivos": "motivos",
+    "ui.iaTitulo": "IA local (GeoCLIP)",
+    "ui.iaVazio": "Paquete de IA opcional no instalado \xB7 desc\xE1rgalo en el hub local (1 clic, ~210 MB)",
+    "ui.iaErro": "IA fall\xF3: {erro}",
+    "ui.iaModelo": "modelo {v}",
+    "ui.iaTempo": "{ms} ms",
+    "ui.iaCandidato": "{lat}, {lng} \xB7 {pct}%",
+    "ui.semCoordenada": "sin coordenada",
+    "ui.real": "real",
+    "ui.palpiteLower": "adivinanza",
+    "ui.legenda": "real {real} \xB7 adivinanza {palpite}",
+    "ui.distLine": "adivinanza \u2192 real {dist}",
+    "ui.autoOffBanner": "Auto-pin desactivado \xB7 GUESS autom\xE1tico desactivado",
+    "ui.ultimaAcao": "\xDAltima acci\xF3n: {acao} \u2014 {motivo}",
+    "ui.autoResumo": "Auto-pin {pin} \xB7 GUESS autom\xE1tico {guess} \xB7 solo en movimiento: {move}",
+    "ui.on": "activado",
+    "ui.off": "desactivado",
+    "ui.sim": "s\xED",
+    "ui.nao": "no",
+    "ui.autoplayOff": "Autoplay desactivado",
+    "ui.autoplayOn": "Autoplay activado \xB7 modo {modo}",
+    "ui.modoSolo": "solo",
+    "ui.modoTeam": "team (2v2)",
+    "ui.modoDaily": "daily",
+    "ui.modoCompetitive": "competitive (clasificatorio)",
+    "ui.requeue": "requeue {v}",
+    "ui.maxHora": "m\xE1x {n}/h",
+    "ui.cooldown": "cooldown {n}s",
+    "ui.paraDerrotas": "se detiene tras {n} derrotas",
+    "ui.semParadaDerrotas": "sin l\xEDmite de derrotas",
+    "ui.legitResumo": "legit: cede 1 de cada {n} {unidade}{sufixo}",
+    "ui.vitorias": "victorias",
+    "ui.partidas": "partidas",
+    "ui.ignoradoTeam": " (ignorado en team)",
+    "ui.ignoradoDaily": " (ignorado en daily)",
+    "ui.ignoradoCompetitive": " (ignorado en competitive)",
+    "ui.ciclo": "ciclo {atual}/{total} \xB7 cedidas {cedidas}",
+    "ui.proximaCedida": "pr\xF3xima cedida",
+    "ui.pausadoF7": "PAUSADO (F7)",
+    "ui.hostNaoConectado": "host no conectado (usa -Auto o --autoplay)",
+    "ui.hostFase": "host: {fase}{motivo}",
+    "ui.statPartidas": "Partidas",
+    "ui.statVitorias": "Victorias",
+    "ui.statDerrotas": "Derrotas",
+    "ui.statEmpates": "Empates",
+    "ui.statWinrate": "Winrate",
+    "ui.statUltimaHora": "\xDAltima hora",
+    "ui.statSequencia": "Derrotas seguidas",
+    "ui.statCliques": "Clics",
+    "ui.partidaAtual": "Partida actual",
+    "ui.partidaAguardando": "Partida: esperando datos\u2026",
+    "ui.partidaLinha": "Modo: {modo} \xB7 {movimento} \xB7 ronda {rodada}/{total} \xB7 multiplicador {mult} \xB7 c\xF3digo {codigo}",
+    "ui.customOff": "Emojis en el chat desactivados",
+    "ui.customOn": "Emojis en el chat activados \xB7 modo {modo} \xB7 probabilidad {chance}% \xB7 cooldown {cooldown}s",
+    "ui.humanNota": "El Humanizer solo act\xFAa con el Humanizer activado; el driver de prueba (400\u2013520 ms) sigue intacto.",
+    "ui.rangeResumo": "Range {range} \xB7 score {min}\u2013{max}",
+    "ui.estadoCore": "Estado del Core",
+    "ui.copiarDiag": "Copiar diagn\xF3stico",
+    "ui.copiarDiagTitle": "Copia versi\xF3n, configuraci\xF3n efectiva, estado del autoplay y \xFAltimos errores",
+    "ui.inspecao": "Inspecci\xF3n de selectores",
+    "ui.inspecaoVazia": "inspecci\xF3n: \u2014",
+    "ui.historicoRecente": "Historial reciente",
+    "ui.historicoVazio": "historial vac\xEDo",
+    "ui.cfgNota": "Atajos en captura: haz clic y pulsa la tecla.",
+    "ui.cfgNotaLonga": "{hotkey} abre/cierra el panel \xB7 {kill} kill switch \xB7 F3 alterna el resolutor de pano \xB7 F4 alterna el HUD \xB7 F7 pausa/reanuda el autoplay. Atajos en captura: haz clic y pulsa la tecla.",
+    "ui.hint": "{hotkey} men\xFA \xB7 F7 pausa \xB7 {kill} apagar",
+    "ui.killBtn": "Kill switch ({tecla})",
+    "ui.fecharBtn": "Cerrar panel ({tecla})",
+    "ui.pausar": "Pausar",
+    "ui.retomar": "Reanudar",
+    "ui.pausaTitle": "F7: pausar el Autoplay",
+    "ui.retomaTitle": "F7: reanudar el Autoplay",
+    "ui.pressione": "pulsa\u2026",
+    "ui.subtitulo": "keyless \xB7 sin API",
+    "ui.tituloTitle": "GeoGuessr Menu \xB7 keyless, sin clave de API",
+    "ui.statusTitle": "Estado real del Core y del Autoplay",
+    "ui.presetCustom": "Personalizado: automatizaci\xF3n o emojis diferentes de los presets \u2014 elige una tarjeta arriba o ajusta los controles.",
+    "ui.rotuloPersonalizado": "Personalizado",
+    "ui.idiomaTitle": "Idioma del panel",
+    "ui.idiomaAria": "Idioma",
+    "ui.panoRodada": "{pano} \xB7 ronda {rodada}/{total}",
+    // estado do cabecalho
+    "status.paradoKill": "Detenido: kill switch",
+    "status.parado": "Detenido: {motivo}",
+    "status.pausado": "Pausado (F7)",
+    "status.ok": "Pano resuelto",
+    "status.erro": "Error en el pano",
+    "status.resolvendo": "Resolviendo pano",
+    "status.aguardando": "Esperando pano",
+    // HUD
+    "hud.linha1": "PANO {pano} \xB7 RONDA {rodada}/{total} \xB7 PA\xCDS {pais}",
+    "hud.off": "locator off \xB7 F3 activa \xB7 F4 HUD",
+    "hud.aguardando": "esperando pano",
+    "hud.pistasOcrBase": "OCR {v}",
+    "hud.pistasIa": "IA {pct}%",
+    "hud.resolvendo": "resolviendo {pano}\u2026",
+    "hud.erro": "ERROR {erro} \xB7 {latencia}",
+    "hud.conf": "conf {v}",
+    "hud.onde": "D\xD3NDE {onde}",
+    "hud.cacheHit": "cache hit",
+    "hud.dica": "{hotkey} panel \xB7 F7 pausa \xB7 {kill} apaga",
+    "hud.contadores": "eventos {eventos} \xB7 panos {panos} \xB7 ok {ok} \xB7 error {erro} \xB7 auto-pins {autoPins} \xB7 errores internos {errosInternos}",
+    "fmt.autoPin": "auto-pin",
+    // diagnostico (texto copiavel)
+    "diag.titulo": "GeoGuessr Menu - diagnostico",
+    "diag.gerado": "generado: {ts}",
+    "diag.versao": "version: core {v} (API {v})",
+    "diag.versoesApp": "versiones de la app: {v}",
+    "diag.asar": "asar: {v} \xB7 Steam AppID {id}",
+    "diag.estado": "estado: status={status} activo={ativo} muerto={morto} pano={pano} ronda={rodada}/{total} modo={modo}",
+    "diag.contadores": "contadores: {v}",
+    "diag.ultimaAcao": "ultima accion auto: {acao} ({motivo}) en {ts}",
+    "diag.configEfetiva": "config efectiva:",
+    "diag.autoplay": "autoplay:",
+    "diag.playOn": "  play.on={on} \xB7 pausado (F7)={pausado}",
+    "diag.hostSemResumo": "  host: sin resumen (host no iniciado con --autoplay o esperando el 1er tick)",
+    "diag.hostResumo": "  host: fase={fase} pausado={pausado} motivoParada={motivo} partidas={partidas} vitorias={vitorias} derrotas={derrotas} empates={empates} sequenciaDerrotas={seq} ultimaHora={hora} clics={cliques}",
+    "diag.legit": "  legit: on={on} modo={modo} cada={cada} vitoriasCiclo={vc} partidasCiclo={pc} cedidas={ced} cedendo={cedendo}",
+    "diag.ultimosErros": "ultimos errores ({n} en el historial):",
+    "diag.nenhum": "  (ninguno)",
+    "diag.erroLinha": "  - {ts} \xB7 error={erro} \xB7 auto={auto} \xB7 motivo={motivo} \xB7 pano={pano} \xB7 ronda={rodada}",
+    "diagui.status": "status {status} \xB7 activo {ativo} \xB7 muerto {morto}",
+    "diagui.pano": "pano {pano} \xB7 ronda {rodada}/{total} \xB7 modo {modo}",
+    "diagui.resposta": "respuesta {v}",
+    "diagui.respostaOk": "ok {coord} \xB7 {fonte} \xB7 {latencia} \xB7 conf {conf}",
+    "diagui.respostaErro": "error {erro}",
+    "diagui.auto": "auto {v}",
+    "diagui.pistas": "pistas {v}",
+    "diagui.ia": "IA local {v}",
+    "diagui.frames": "frames {frames} \xB7 diag.frames {estado}",
+    "diagui.versoes": "versiones exe {exe} \xB7 paquete {pacote} \xB7 ipc {ipc}",
+    // abas
+    "tab.locator": "Localizar",
+    "tab.mapa": "Mapa",
+    "tab.auto": "Auto",
+    "tab.human": "Humanizer",
+    "tab.play": "Autoplay",
+    "tab.custom": "Emojis",
+    "tab.meta": "Meta",
+    "tab.diag": "Diagn\xF3stico",
+    "tab.cfg": "Ajustes",
+    "aba.locator": "LOCATOR",
+    "aba.mapa": "MAPA",
+    "aba.auto": "AUTO",
+    "aba.human": "HUMAN",
+    "aba.play": "PLAY",
+    "aba.custom": "CUSTOM",
+    "aba.meta": "META",
+    "aba.diag": "DIAG",
+    "aba.cfg": "CFG",
+    "intro.locator.titulo": "Localizar pano",
+    "intro.locator.descricao": "Resuelve el pano por la ruta keyless y muestra coordenada, pa\xEDs y fuente.",
+    "intro.mapa.titulo": "Mapa local",
+    "intro.mapa.descricao": "Compara el lugar real y la adivinanza en Web Mercator, sin tiles externos.",
+    "intro.auto.titulo": "Auto-pin y GUESS",
+    "intro.auto.descricao": "Marca la adivinanza resuelta y, si est\xE1 activado, pulsa GUESS por ti. Desactivado en Legit.",
+    "intro.human.titulo": "Humanizer",
+    "intro.human.descricao": "Humaniza timing, offset, Range de score, rat\xF3n y gestos; sesi\xF3n realista con ventana, fatiga, pausas y l\xEDmites \u2014 solo act\xFAa con auto-pin/GUESS activados. Desactivado en Legit.",
+    "intro.play.titulo": "Autoplay Quickplay y Daily",
+    "intro.play.descricao": "Entra en la cola solo o team, juega el Daily Challenge gratuito y repite con guardrails. Desactivado en Legit.",
+    "intro.custom.titulo": "Emojis en el chat",
+    "intro.custom.descricao": "Reacciona a los emojis del oponente durante la partida. Desactivado en Legit.",
+    "intro.meta.titulo": "Meta: pa\xEDses y pistas",
+    "intro.meta.descricao": "Tier list S/A/B/C con matr\xEDculas, direcci\xF3n, paisaje, bollards y l\xEDneas de carretera; b\xFAsqueda local en portugu\xE9s e ingl\xE9s.",
+    "intro.diag.titulo": "Diagn\xF3stico",
+    "intro.diag.descricao": "Versiones, estado del Core, logs, inspecci\xF3n de selectores e historial.",
+    "intro.cfg.titulo": "Ajustes",
+    "intro.cfg.descricao": "Atajos, kill switch, modo streamer y reinicio de preferencias.",
+    "nota.locator": "fuente \xFAnica keyless (GetMetadata, sin clave de API); cach\xE9 e indicador de origen",
+    "nota.mapa": "proyecci\xF3n Web Mercator local; distancia haversine; sin tiles/red",
+    "nota.auto": "defaults desactivados; only_move exige modo move; validaci\xF3n en el servidor",
+    "nota.human": "perfiles move/nomove/nmpz: offset 20-400 m + cola rara, timing 1.5-6 s, rat\xF3n B\xE9zier, pan/zoom/drag; Range de score y sesi\xF3n realista (ventana, fatiga, pausas, l\xEDmite diario/derrotas)",
+    "nota.play": "Quickplay solo/team: cola, ready-check, requeue con cooldown, tope por hora y parada por derrotas; modo legit cede 1 partida por ciclo (N victorias o N partidas); F7 pausa",
+    "nota.custom": "emojis en el chat de la partida: espejar al oponente, enviar GG o aleatorio; nunca durante prisa/emergencia",
+    "nota.meta": "datos locales de estudio (sin red); tiers S/A/B/C son referencia r\xE1pida, no regla absoluta",
+    "nota.diag": "4 versiones medidas; asar sha256; export JSONL del historial",
+    "nota.cfg": "preferencias en localStorage gg_core_cfg_v1; RShift panel, F9 kill; streamer limpia HUD/panel",
+    // meta / tierlist
+    "meta.buscaPlaceholder": "Buscar pa\xEDs, matr\xEDcula, pista\u2026",
+    "meta.buscaAria": "Buscar en la tier list",
+    "meta.todos": "Todos",
+    "meta.vazio": "Ning\xFAn pa\xEDs encontrado.",
+    "meta.contagem": "{n} de {total} pa\xEDs(es)",
+    "meta.continente": "Continente",
+    "meta.placas": "Matr\xEDculas",
+    "meta.direcao": "Direcci\xF3n",
+    "meta.paisagem": "Paisaje",
+    "meta.bollards": "Bollards / postes",
+    "meta.linhas": "L\xEDneas de carretera",
+    "meta.dica": "Pista de oro",
+    "meta.direita": "Derecha",
+    "meta.esquerda": "Izquierda",
+    "meta.filtroTier": "Filtrar por tier",
+    // presets
+    "preset.legit.subtitulo": "Juego normal",
+    "preset.legit.descricao": "Perfil predeterminado: overlay, HUD y minimapa activados; t\xFA marcas y confirmas la adivinanza. Sin auto-pin, humanizer, autoplay ni emojis.",
+    "preset.auto-pin.subtitulo": "Marca + GUESS",
+    "preset.auto-pin.descricao": "Overlay + auto-pin: el HUD resuelve el pano, marca la adivinanza y pulsa GUESS por ti (humanizer auto, sin autoplay ni emojis).",
+    "preset.autoplay-solo.subtitulo": "Cola Quickplay",
+    "preset.autoplay-solo.descricao": "Auto-pin + humanizer, cola Quickplay solo (6/h, cooldown 10 s, se detiene tras 3 derrotas) y emojis CUSTOM.",
+    "preset.competitive.rotulo": "Competitivo",
+    "preset.competitive.subtitulo": "Clasificatorio (opt-in)",
+    "preset.competitive.descricao": "Competitive Solo/Team: auto-pin + humanizer, cola clasificatoria con requeue (3/h, cooldown 60 s, se detiene tras 3 derrotas). Requiere suscripci\xF3n y confirmaci\xF3n.",
+    // onboarding (A3)
+    "ui.resolver": "Resolver",
+    "onb.titulo": "Primeros pasos",
+    "onb.passo": "{atual}/{total}",
+    "onb.pular": "Omitir",
+    "onb.anterior": "Atr\xE1s",
+    "onb.proximo": "Siguiente",
+    "onb.concluir": "Empezar",
+    "onb.fechar": "Cerrar",
+    "onb.cartao1.titulo": "Bienvenido a GeoGuessr Menu",
+    "onb.cartao1.texto": "{hotkey} abre y cierra el men\xFA \xB7 F7 pausa el autoplay \xB7 {kill} lo apaga todo al instante. Funciona con el juego abierto desde Steam.",
+    "onb.cartao2.titulo": "Steam y juego",
+    "onb.cartao2.texto": "Los iniciadores detectan Steam y el juego autom\xE1ticamente; usa iniciar-steam.bat, -Auto o -AutoPin, o comprueba antes con iniciar-steam.ps1 -DryRun. Si el juego est\xE1 en otra carpeta, pasa -Jogo <exe>.",
+    "onb.cartao2.detectado": "Steam y juego detectados autom\xE1ticamente.",
+    "onb.cartao2.naoDetectado": "Steam o juego no detectados: usa -Jogo <exe> o instala el juego por Steam.",
+    "onb.cartao3.titulo": "Extensi\xF3n y actualizaciones",
+    "onb.cartao3.texto": "Para jugar en el navegador (Daily web y clones OpenGuessr, WorldGuessr, FreeGuessr y Geotastic), abre extensao.bat y carga extension\\dist en Chrome/Edge con el modo desarrollador. El host avisa cuando hay una versi\xF3n nueva.",
+    "onb.cartao3.extensao": "Copiar carpeta de la extensi\xF3n",
+    "onb.cartao3.update": "Buscar actualizaci\xF3n",
+    "onb.cartao3.updateDisponivel": "Actualizaci\xF3n disponible: {versao}",
+    "onb.cartao3.semAtualizacao": "Sin actualizaci\xF3n pendiente (o compru\xE9balo en el dashboard/hub).",
+    "onb.cartao3.updateErro": "No se pudo comprobar ahora (sin host o sin conexi\xF3n)."
+  };
+  var ROTULOS_CONTROLES_ES = {
+    "loc.on": "Resolver pano",
+    "loc.source": "Fuente",
+    "loc.cache": "Cach\xE9 por panoId",
+    "loc.ttl": "TTL",
+    "loc.confirm": "Confirmar pano",
+    "loc.hud": "HUD de pano",
+    "loc.decimals": "Decimales",
+    "loc.country": "Pa\xEDs",
+    "map.marker": "Marcador",
+    "map.line": "L\xEDnea de adivinanza",
+    "map.dist": "Distancia",
+    "map.zoom": "Zoom",
+    "map.style": "Estilo",
+    "auto.pin": "Marcar adivinanza",
+    "auto.submit": "Enviar adivinanza",
+    "auto.only_move": "Solo movimiento",
+    "auto.delay": "Retraso",
+    "auto.jitter": "Jitter",
+    "human.on": "Humanizer",
+    "human.perfil": "Perfil",
+    "human.offset": "Offset espacial",
+    "human.mouse": "Rat\xF3n B\xE9zier",
+    "human.actions": "Pan/zoom/drag",
+    "human.max_daily": "M\xE1x partidas/d\xEDa",
+    "human.range": "Range de score",
+    "human.range_min": "Range m\xEDn",
+    "human.range_max": "Range m\xE1x",
+    "human.janela_inicio": "Inicio de ventana",
+    "human.janela_fim": "Fin de ventana",
+    "human.fadiga_apos": "Fatiga tras",
+    "human.max_derrotas": "Parar tras derrotas",
+    "human.pausa_min": "Pausa m\xEDn",
+    "human.pausa_max": "Pausa m\xE1x",
+    "human.pausa_longa_min": "Pausa larga m\xEDn",
+    "human.pausa_longa_max": "Pausa larga m\xE1x",
+    "human.pausa_longa_apos": "Pausa larga cada",
+    "play.on": "Autoplay Quickplay",
+    "play.mode": "Modo",
+    "play.requeue": "Requeue tras partida",
+    "play.max_hour": "M\xE1x partidas/hora",
+    "play.cooldown_s": "Cooldown",
+    "play.max_loss": "Parar tras derrotas",
+    "play.legit": "Modo legit",
+    "play.legit_mode": "Legit por",
+    "play.legit_cada": "Ceder cada",
+    "custom.on": "Reaccionar en el chat",
+    "custom.mode": "Modo",
+    "custom.chance": "Probabilidad",
+    "custom.cooldown_s": "Cooldown",
+    "diag.frames": "Frames de red",
+    "diag.export": "Exportar log",
+    "diag.sel": "Inspeccionar selectores",
+    "diag.version": "Versi\xF3n de la app",
+    "cfg.hotkey": "Atajo del men\xFA",
+    "cfg.kill": "Atajo kill switch",
+    "cfg.stealth": "Suprimir excepciones",
+    "cfg.streamer": "Modo streamer",
+    "cfg.reset": "Restablecer preferencias"
+  };
+  var DETALHES_CONTROLES_ES = {
+    "auto.submit": "pulsa GUESS autom\xE1ticamente"
+  };
+  var TOOLTIPS_CONTROLES_ES = {
+    "loc.on": "Resuelve autom\xE1ticamente el panoId de la ronda por la ruta keyless (F3 alterna).",
+    "loc.source": "Fuente de resoluci\xF3n: keyless-rpc es la \xFAnica fuente de red (GetMetadata sin clave de API); manual y cach\xE9 son indicadores locales.",
+    "loc.cache": "Guarda la coordenada resuelta por panoId en la cach\xE9 local y la reutiliza dentro del TTL.",
+    "loc.ttl": "Tiempo de validez de la cach\xE9 por panoId, en horas (1-168).",
+    "loc.confirm": "Confirma el pano en el HUD cuando hay una coordenada resuelta.",
+    "loc.hud": "Muestra u oculta el HUD del pano en la esquina superior izquierda (F4).",
+    "loc.decimals": "Decimales mostrados en las coordenadas (4, 5 o 6).",
+    "loc.country": "Muestra el pa\xEDs y la etiqueta D\xD3NDE (cuando est\xE1 disponible) en el HUD y el resumen.",
+    "map.marker": "Dibuja los marcadores de real y adivinanza en el minimapa.",
+    "map.line": "Une real y adivinanza con una l\xEDnea discontinua en el minimapa.",
+    "map.dist": "Muestra la distancia haversine entre adivinanza y lugar real en el minimapa.",
+    "map.zoom": "Zoom del minimapa (1 = continente, 6 = manzana).",
+    "map.style": "Estilo del marcador: pin, circle o crosshair.",
+    "auto.pin": "Marca la adivinanza en el mapa con la coordenada resuelta en cuanto llega la respuesta.",
+    "auto.submit": "Enviar adivinanza: pulsa GUESS autom\xE1ticamente despu\xE9s de marcar (desactivado = solo marca).",
+    "auto.only_move": "Solo act\xFAa en rondas de tipo Move; desactivado permite actuar en No Move y NMPZ.",
+    "auto.delay": "Retraso base antes de marcar la adivinanza, en milisegundos (50-3000).",
+    "auto.jitter": "Variaci\xF3n aleatoria sumada al retraso, en milisegundos (0-500).",
+    "human.on": "Activa el Humanizer: timing, offset espacial, rat\xF3n B\xE9zier y pan/zoom humanos.",
+    "human.perfil": "Perfil del humanizer: auto elige seg\xFAn el tipo de ronda; move/nomove/nmpz fuerzan el modo.",
+    "human.offset": "Desplaza la adivinanza en metros (nunca 0 m) seg\xFAn el perfil, con cola rara.",
+    "human.mouse": "Mueve el rat\xF3n en una curva B\xE9zier con overshoot y micro-pausas.",
+    "human.actions": "Realiza pan/zoom/drag en Street View seg\xFAn el tipo de ronda.",
+    "human.max_daily": "M\xE1ximo de partidas por d\xEDa con el humanizer activado (1-200).",
+    "human.range": "Range de score plausible por ronda: off (offset del perfil), alto (4300-4800), medio (2800-4300), bajo (1000-2800) o custom; el score objetivo se convierte en una distancia en el mapa.",
+    "human.range_min": "Score m\xEDnimo del Range personalizado (0-5000, paso 50). Mover un control ajusta el otro para mantener min <= max y cambia Range a custom.",
+    "human.range_max": "Score m\xE1ximo del Range personalizado (0-5000, paso 50). Mover un control ajusta el otro para mantener min <= max y cambia Range a custom.",
+    "human.janela_inicio": "Inicio de la ventana horaria permitida en horas UTC (0-24); con fin <= inicio la ventana est\xE1 desactivada (24 h).",
+    "human.janela_fim": "Fin de la ventana horaria permitida en horas UTC (0-24); fuera de ella la sesi\xF3n se pausa.",
+    "human.fadiga_apos": "Tras N partidas en el d\xEDa, las pausas entre partidas crecen hasta 1.5x (0 desactiva).",
+    "human.max_derrotas": "La sesi\xF3n se detiene tras N derrotas consecutivas (1-10).",
+    "human.pausa_min": "Pausa m\xEDnima entre partidas, en segundos (0-600).",
+    "human.pausa_max": "Pausa m\xE1xima entre partidas, en segundos (0-600).",
+    "human.pausa_longa_min": "Pausa larga m\xEDnima cada N partidas, en segundos (0-1800).",
+    "human.pausa_longa_max": "Pausa larga m\xE1xima cada N partidas, en segundos (0-1800).",
+    "human.pausa_longa_apos": "Cada N partidas la sesi\xF3n a\xF1ade una pausa larga (1-50).",
+    "play.on": "Activa el Autoplay Quickplay en el Core; el host debe iniciarse con --autoplay (-Auto) para que la cola funcione.",
+    "play.mode": "Modo de cola: solo (Quickplay solo), team (Team Duels 2v2), daily (Daily Challenge gratuito, una vez al d\xEDa) o competitive (Duels clasificatorios, opt-in, 3 duels con PLAY NEXT DUEL).",
+    "play.requeue": "Tras la pantalla de resultado, espera el cooldown y pulsa Play again.",
+    "play.max_hour": "L\xEDmite de partidas terminadas en la \xFAltima hora; al alcanzarlo se detiene con limite-hora.",
+    "play.cooldown_s": "Espera en segundos tras una nueva pantalla de resultado antes de volver a la cola.",
+    "play.max_loss": "Se detiene tras N derrotas consecutivas (0 desactiva).",
+    "play.legit": "Modo legit (solo Quickplay solo): cede 1 partida por ciclo con adivinanzas err\xF3neas (1500-4500 km del objetivo), manteniendo humanizer, rat\xF3n y GUESS normales. Sin efecto en team.",
+    "play.legit_mode": "C\xF3mo se cuenta el ciclo legit: por victorias (cede tras N victorias) o por partidas (cede en la N-\xE9sima partida).",
+    "play.legit_cada": "Tama\xF1o del ciclo legit: N victorias o N partidas hasta ceder una (1-20).",
+    "custom.on": "Reacciona en el chat de la partida con emojis (pesta\xF1a CUSTOM); desactivado por defecto, lo activan el preset Autoplay solo y -Auto.",
+    "custom.mode": "C\xF3mo elegir el emoji: mirror (el mismo del oponente), gg (siempre :gg:) o aleatorio entre los slots disponibles.",
+    "custom.chance": "Probabilidad de reaccionar a cada mensaje del oponente, en porcentaje (0-100).",
+    "custom.cooldown_s": "Espera m\xEDnima entre reacciones del chat, en segundos (5-120).",
+    "diag.frames": "Registra los frames de red recibidos en el diagn\xF3stico (uso t\xE9cnico).",
+    "diag.export": "Descarga el historial como JSONL (o lo copia al portapapeles).",
+    "diag.sel": "Lista botones, canvas y data-testid de la p\xE1gina en el diagn\xF3stico.",
+    "diag.version": "Muestra las 4 versiones medidas de la app y el sha256 de app.asar.",
+    "cfg.hotkey": "Atajo que abre y cierra el panel (por defecto RShift).",
+    "cfg.kill": "Atajo kill switch: elimina el overlay y detiene el Core (por defecto F9).",
+    "cfg.stealth": "No escribe los logs del Core en la consola cuando est\xE1 activado.",
+    "cfg.streamer": "Modo streamer: oculta HUD y panel y limpia la pantalla para streaming (el host usa --streamer).",
+    "cfg.reset": "Restaura todas las preferencias a los valores predeterminados y guarda en localStorage."
+  };
+  var ROTULOS_OPCOES_ES = {
+    "loc.source": { "keyless-rpc": "Keyless (autom\xE1tico)", manual: "Manual", cache: "Solo cach\xE9" },
+    "map.style": { pin: "Pin", circle: "C\xEDrculo", crosshair: "Mira" },
+    "human.perfil": { auto: "Autom\xE1tico", move: "Move", nomove: "No Move", nmpz: "NMPZ" },
+    "human.range": { off: "Desactivado", alto: "Alto (4300-4800)", medio: "Medio (2800-4300)", baixo: "Bajo (1000-2800)", custom: "Personalizado" },
+    "play.mode": { solo: "Solo", team: "Team (2v2)", daily: "Daily", competitive: "Competitive" },
+    "play.legit_mode": { vitorias: "Victorias", partidas: "Partidas" },
+    "custom.mode": { espelhar: "Espejar oponente", gg: "GG", aleatorio: "Aleatorio" }
+  };
+
+  // src/core/i18n-fr.ts
+  var TEXTOS_FR = {
+    // genericos
+    "ui.avancado": "Avanc\xE9",
+    "ui.avancadoTitle": "Affiche tous les contr\xF4les et les onglets Diagnostic et R\xE9glages",
+    "ui.modo": "Mode",
+    "ui.presetsAria": "Pr\xE9r\xE9glages",
+    "ui.abasAria": "Sections",
+    "ui.abaAvancada": "Onglet avanc\xE9",
+    "ui.dicaBadge": "ASTUCE",
+    "ui.copiar": "Copier",
+    "ui.copiado": "Copi\xE9",
+    "ui.falhou": "\xC9chec",
+    "ui.copiarCoordTitle": "Copier la coordonn\xE9e r\xE9solue",
+    "ui.semCoordTitle": "Aucune coordonn\xE9e r\xE9solue",
+    "ui.ultimaResolucao": "Derni\xE8re r\xE9solution",
+    "ui.aguardandoPano": "En attente du pano\u2026",
+    "ui.falhaResolver": "\xC9chec de la r\xE9solution",
+    "ui.oculto": "masqu\xE9",
+    "ui.pais": "Pays",
+    "ui.onde": "O\xD9",
+    "ui.confianca": "Confiance",
+    "ui.palpite": "Estimation",
+    "ui.distancia": "Distance",
+    "ui.latencia": "Latence",
+    "ui.pano": "Pano",
+    "ui.pistasTitulo": "Indices (OCR local)",
+    "ui.pistasVazio": "Pas d'OCR pour ce tour (host : --ocr ou --ia)",
+    "ui.pistasPaises": "Pays probables",
+    "ui.pistasIdiomas": "Langues",
+    "ui.pistasPlacas": "Plaques",
+    "ui.pistasTlds": "Domaines",
+    "ui.pistasTelefones": "T\xE9l\xE9phones",
+    "ui.pistasTexto": "Texte OCR",
+    "ui.pistasSemPistas": "aucun indice textuel",
+    "ui.pistasMotivos": "raisons",
+    "ui.iaTitulo": "IA locale (GeoCLIP)",
+    "ui.iaVazio": "Paquet IA optionnel non install\xE9 \xB7 t\xE9l\xE9chargez-le dans le hub local (1 clic, ~210 Mo)",
+    "ui.iaErro": "\xC9chec de l'IA : {erro}",
+    "ui.iaModelo": "mod\xE8le {v}",
+    "ui.iaTempo": "{ms} ms",
+    "ui.iaCandidato": "{lat}, {lng} \xB7 {pct} %",
+    "ui.semCoordenada": "aucune coordonn\xE9e",
+    "ui.real": "r\xE9el",
+    "ui.palpiteLower": "estimation",
+    "ui.legenda": "r\xE9el {real} \xB7 estimation {palpite}",
+    "ui.distLine": "estimation \u2192 r\xE9el {dist}",
+    "ui.autoOffBanner": "Auto-pin d\xE9sactiv\xE9 \xB7 GUESS automatique d\xE9sactiv\xE9",
+    "ui.ultimaAcao": "Derni\xE8re action : {acao} \u2014 {motivo}",
+    "ui.autoResumo": "Auto-pin {pin} \xB7 GUESS automatique {guess} \xB7 d\xE9placement uniquement : {move}",
+    "ui.on": "activ\xE9",
+    "ui.off": "d\xE9sactiv\xE9",
+    "ui.sim": "oui",
+    "ui.nao": "non",
+    "ui.autoplayOff": "Autoplay d\xE9sactiv\xE9",
+    "ui.autoplayOn": "Autoplay activ\xE9 \xB7 mode {modo}",
+    "ui.modoSolo": "solo",
+    "ui.modoTeam": "team (2v2)",
+    "ui.modoDaily": "daily",
+    "ui.modoCompetitive": "competitive (class\xE9)",
+    "ui.requeue": "requeue {v}",
+    "ui.maxHora": "max {n}/h",
+    "ui.cooldown": "cooldown {n}s",
+    "ui.paraDerrotas": "arr\xEAt apr\xE8s {n} d\xE9faites",
+    "ui.semParadaDerrotas": "sans limite de d\xE9faites",
+    "ui.legitResumo": "legit : c\xE8de 1 toutes les {n} {unidade}{sufixo}",
+    "ui.vitorias": "victoires",
+    "ui.partidas": "parties",
+    "ui.ignoradoTeam": " (ignor\xE9 en team)",
+    "ui.ignoradoDaily": " (ignor\xE9 en daily)",
+    "ui.ignoradoCompetitive": " (ignor\xE9 en competitive)",
+    "ui.ciclo": "cycle {atual}/{total} \xB7 c\xE9d\xE9es {cedidas}",
+    "ui.proximaCedida": "prochaine c\xE9d\xE9e",
+    "ui.pausadoF7": "EN PAUSE (F7)",
+    "ui.hostNaoConectado": "host non connect\xE9 (utilisez -Auto ou --autoplay)",
+    "ui.hostFase": "host : {fase}{motivo}",
+    "ui.statPartidas": "Parties",
+    "ui.statVitorias": "Victoires",
+    "ui.statDerrotas": "D\xE9faites",
+    "ui.statEmpates": "\xC9galit\xE9s",
+    "ui.statWinrate": "Winrate",
+    "ui.statUltimaHora": "Derni\xE8re heure",
+    "ui.statSequencia": "S\xE9rie de d\xE9faites",
+    "ui.statCliques": "Clics",
+    "ui.partidaAtual": "Partie en cours",
+    "ui.partidaAguardando": "Partie : en attente de donn\xE9es\u2026",
+    "ui.partidaLinha": "Mode : {modo} \xB7 {movimento} \xB7 tour {rodada}/{total} \xB7 multiplicateur {mult} \xB7 code {codigo}",
+    "ui.customOff": "Emojis du chat d\xE9sactiv\xE9s",
+    "ui.customOn": "Emojis du chat activ\xE9s \xB7 mode {modo} \xB7 probabilit\xE9 {chance} % \xB7 cooldown {cooldown}s",
+    "ui.humanNota": "Le Humanizer n'agit que lorsqu'il est activ\xE9 ; le driver de test (400\u2013520 ms) reste intact.",
+    "ui.rangeResumo": "Range {range} \xB7 score {min}\u2013{max}",
+    "ui.estadoCore": "\xC9tat du Core",
+    "ui.copiarDiag": "Copier le diagnostic",
+    "ui.copiarDiagTitle": "Copie la version, la config effective, l'\xE9tat de l'autoplay et les derni\xE8res erreurs",
+    "ui.inspecao": "Inspection des s\xE9lecteurs",
+    "ui.inspecaoVazia": "inspection : \u2014",
+    "ui.historicoRecente": "Historique r\xE9cent",
+    "ui.historicoVazio": "historique vide",
+    "ui.cfgNota": "Raccourcis en capture : cliquez puis appuyez sur la touche.",
+    "ui.cfgNotaLonga": "{hotkey} ouvre/ferme le panneau \xB7 {kill} kill switch \xB7 F3 bascule le r\xE9solveur pano \xB7 F4 bascule le HUD \xB7 F7 met en pause/reprend l'autoplay. Raccourcis en capture : cliquez puis appuyez sur la touche.",
+    "ui.hint": "{hotkey} menu \xB7 F7 pause \xB7 {kill} couper",
+    "ui.killBtn": "Kill switch ({tecla})",
+    "ui.fecharBtn": "Fermer le panneau ({tecla})",
+    "ui.pausar": "Pause",
+    "ui.retomar": "Reprendre",
+    "ui.pausaTitle": "F7 : mettre l'Autoplay en pause",
+    "ui.retomaTitle": "F7 : reprendre l'Autoplay",
+    "ui.pressione": "appuyez\u2026",
+    "ui.subtitulo": "keyless \xB7 sans API",
+    "ui.tituloTitle": "GeoGuessr Menu \xB7 keyless, sans cl\xE9 d'API",
+    "ui.statusTitle": "\xC9tat r\xE9el du Core et de l'Autoplay",
+    "ui.presetCustom": "Personnalis\xE9 : automatisation ou emojis diff\xE9rents des pr\xE9r\xE9glages \u2014 choisissez une carte ci-dessus ou ajustez les contr\xF4les.",
+    "ui.rotuloPersonalizado": "Personnalis\xE9",
+    "ui.idiomaTitle": "Langue du panneau",
+    "ui.idiomaAria": "Langue",
+    "ui.panoRodada": "{pano} \xB7 tour {rodada}/{total}",
+    // estado do cabecalho
+    "status.paradoKill": "Arr\xEAt\xE9 : kill switch",
+    "status.parado": "Arr\xEAt\xE9 : {motivo}",
+    "status.pausado": "En pause (F7)",
+    "status.ok": "Pano r\xE9solu",
+    "status.erro": "Erreur du pano",
+    "status.resolvendo": "R\xE9solution du pano",
+    "status.aguardando": "En attente du pano",
+    // HUD
+    "hud.linha1": "PANO {pano} \xB7 TOUR {rodada}/{total} \xB7 PAYS {pais}",
+    "hud.off": "locator off \xB7 F3 active \xB7 F4 HUD",
+    "hud.aguardando": "en attente du pano",
+    "hud.pistasOcrBase": "OCR {v}",
+    "hud.pistasIa": "IA {pct} %",
+    "hud.resolvendo": "r\xE9solution {pano}\u2026",
+    "hud.erro": "ERREUR {erro} \xB7 {latencia}",
+    "hud.conf": "conf {v}",
+    "hud.onde": "O\xD9 {onde}",
+    "hud.cacheHit": "cache hit",
+    "hud.dica": "{hotkey} panneau \xB7 F7 pause \xB7 {kill} coupe",
+    "hud.contadores": "\xE9v\xE9nements {eventos} \xB7 panos {panos} \xB7 ok {ok} \xB7 erreurs {erro} \xB7 auto-pins {autoPins} \xB7 erreurs internes {errosInternos}",
+    "fmt.autoPin": "auto-pin",
+    // diagnostico (texto copiavel)
+    "diag.titulo": "GeoGuessr Menu - diagnostic",
+    "diag.gerado": "g\xE9n\xE9r\xE9 : {ts}",
+    "diag.versao": "version : core {v} (API {v})",
+    "diag.versoesApp": "versions de l'app : {v}",
+    "diag.asar": "asar : {v} \xB7 Steam AppID {id}",
+    "diag.estado": "\xE9tat : status={status} actif={ativo} mort={morto} pano={pano} tour={rodada}/{total} mode={modo}",
+    "diag.contadores": "compteurs : {v}",
+    "diag.ultimaAcao": "derni\xE8re action auto : {acao} ({motivo}) \xE0 {ts}",
+    "diag.configEfetiva": "config effective :",
+    "diag.autoplay": "autoplay :",
+    "diag.playOn": "  play.on={on} \xB7 en pause (F7)={pausado}",
+    "diag.hostSemResumo": "  host : pas de r\xE9sum\xE9 (host non d\xE9marr\xE9 avec --autoplay ou en attente du 1er tick)",
+    "diag.hostResumo": "  host : phase={fase} enPause={pausado} motifArret={motivo} parties={partidas} victoires={vitorias} defaites={derrotas} egalites={empates} serieDefaites={seq} derniereHeure={hora} clics={cliques}",
+    "diag.legit": "  legit : on={on} mode={modo} chaque={cada} victoiresCycle={vc} partiesCycle={pc} cedees={ced} cedant={cedendo}",
+    "diag.ultimosErros": "derni\xE8res erreurs ({n} dans l'historique) :",
+    "diag.nenhum": "  (aucune)",
+    "diag.erroLinha": "  - {ts} \xB7 erreur={erro} \xB7 auto={auto} \xB7 motif={motivo} \xB7 pano={pano} \xB7 tour={rodada}",
+    "diagui.status": "status {status} \xB7 actif {ativo} \xB7 mort {morto}",
+    "diagui.pano": "pano {pano} \xB7 tour {rodada}/{total} \xB7 mode {modo}",
+    "diagui.resposta": "r\xE9ponse {v}",
+    "diagui.respostaOk": "ok {coord} \xB7 {fonte} \xB7 {latencia} \xB7 conf {conf}",
+    "diagui.respostaErro": "erreur {erro}",
+    "diagui.auto": "auto {v}",
+    "diagui.pistas": "indices {v}",
+    "diagui.ia": "IA locale {v}",
+    "diagui.frames": "frames {frames} \xB7 diag.frames {estado}",
+    "diagui.versoes": "versions exe {exe} \xB7 paquet {pacote} \xB7 ipc {ipc}",
+    // abas
+    "tab.locator": "Localiser",
+    "tab.mapa": "Carte",
+    "tab.auto": "Auto",
+    "tab.human": "Humanizer",
+    "tab.play": "Autoplay",
+    "tab.custom": "Emojis",
+    "tab.meta": "Meta",
+    "tab.diag": "Diagnostic",
+    "tab.cfg": "R\xE9glages",
+    "aba.locator": "LOCATOR",
+    "aba.mapa": "CARTE",
+    "aba.auto": "AUTO",
+    "aba.human": "HUMAN",
+    "aba.play": "PLAY",
+    "aba.custom": "CUSTOM",
+    "aba.meta": "META",
+    "aba.diag": "DIAG",
+    "aba.cfg": "CFG",
+    "intro.locator.titulo": "Localiser le pano",
+    "intro.locator.descricao": "R\xE9sout le pano par la route keyless et affiche coordonn\xE9e, pays et source.",
+    "intro.mapa.titulo": "Carte locale",
+    "intro.mapa.descricao": "Compare le lieu r\xE9el et l'estimation en Web Mercator, sans tuiles externes.",
+    "intro.auto.titulo": "Auto-pin et GUESS",
+    "intro.auto.descricao": "Place l'estimation r\xE9solue et, si activ\xE9, clique GUESS \xE0 votre place. D\xE9sactiv\xE9 en Legit.",
+    "intro.human.titulo": "Humanizer",
+    "intro.human.descricao": "Humanise timing, offset, Range de score, souris et gestes ; session r\xE9aliste avec fen\xEAtre, fatigue, pauses et limites \u2014 n'agit qu'avec auto-pin/GUESS activ\xE9s. D\xE9sactiv\xE9 en Legit.",
+    "intro.play.titulo": "Autoplay Quickplay et Daily",
+    "intro.play.descricao": "Entre dans la file solo ou team, joue le Daily Challenge gratuit et r\xE9p\xE8te avec garde-fous. D\xE9sactiv\xE9 en Legit.",
+    "intro.custom.titulo": "Emojis du chat",
+    "intro.custom.descricao": "R\xE9agit aux emojis de l'adversaire pendant la partie. D\xE9sactiv\xE9 en Legit.",
+    "intro.meta.titulo": "Meta : pays et indices",
+    "intro.meta.descricao": "Tier list S/A/B/C avec plaques, sens de conduite, paysage, bollards et lignes de route ; recherche locale en portugais et anglais.",
+    "intro.diag.titulo": "Diagnostic",
+    "intro.diag.descricao": "Versions, \xE9tat du Core, logs, inspection des s\xE9lecteurs et historique.",
+    "intro.cfg.titulo": "R\xE9glages",
+    "intro.cfg.descricao": "Raccourcis, kill switch, mode streamer et r\xE9initialisation des pr\xE9f\xE9rences.",
+    "nota.locator": "source unique keyless (GetMetadata, sans cl\xE9 d'API) ; cache et indicateur d'origine",
+    "nota.mapa": "projection Web Mercator locale ; distance haversine ; sans tuiles/r\xE9seau",
+    "nota.auto": "d\xE9sactiv\xE9s par d\xE9faut ; only_move exige le mode move ; validation c\xF4t\xE9 serveur",
+    "nota.human": "profils move/nomove/nmpz : offset 20-400 m + queue rare, timing 1.5-6 s, souris B\xE9zier, pan/zoom/drag ; Range de score et session r\xE9aliste (fen\xEAtre, fatigue, pauses, limite quotidienne/d\xE9faites)",
+    "nota.play": "Quickplay solo/team : file, ready-check, requeue avec cooldown, plafond horaire et arr\xEAt apr\xE8s d\xE9faites ; mode legit c\xE8de 1 partie par cycle (N victoires ou N parties) ; F7 pause",
+    "nota.custom": "emojis dans le chat de la partie : imiter l'adversaire, envoyer GG ou al\xE9atoire ; jamais en cas de pr\xE9cipitation/urgence",
+    "nota.meta": "donn\xE9es locales d'\xE9tude (sans r\xE9seau) ; les tiers S/A/B/C sont une r\xE9f\xE9rence rapide, pas une r\xE8gle absolue",
+    "nota.diag": "4 versions mesur\xE9es ; asar sha256 ; export JSONL de l'historique",
+    "nota.cfg": "pr\xE9f\xE9rences dans localStorage gg_core_cfg_v1 ; RShift panneau, F9 kill ; streamer masque HUD/panneau",
+    // meta / tierlist
+    "meta.buscaPlaceholder": "Chercher pays, plaque, indice\u2026",
+    "meta.buscaAria": "Chercher dans la tier list",
+    "meta.todos": "Tous",
+    "meta.vazio": "Aucun pays trouv\xE9.",
+    "meta.contagem": "{n} sur {total} pays",
+    "meta.continente": "Continent",
+    "meta.placas": "Plaques",
+    "meta.direcao": "Sens de conduite",
+    "meta.paisagem": "Paysage",
+    "meta.bollards": "Bollards / poteaux",
+    "meta.linhas": "Lignes de route",
+    "meta.dica": "Indice cl\xE9",
+    "meta.direita": "Droite",
+    "meta.esquerda": "Gauche",
+    "meta.filtroTier": "Filtrer par tier",
+    // presets
+    "preset.legit.subtitulo": "Jeu normal",
+    "preset.legit.descricao": "Profil par d\xE9faut : overlay, HUD et mini-carte activ\xE9s ; vous placez et confirmez l'estimation. Sans auto-pin, humanizer, autoplay ni emojis.",
+    "preset.auto-pin.subtitulo": "Place + GUESS",
+    "preset.auto-pin.descricao": "Overlay + auto-pin : le HUD r\xE9sout le pano, place l'estimation et clique GUESS \xE0 votre place (humanizer auto, sans autoplay ni emojis).",
+    "preset.autoplay-solo.subtitulo": "File Quickplay",
+    "preset.autoplay-solo.descricao": "Auto-pin + humanizer, file Quickplay solo (6/h, cooldown 10 s, arr\xEAt apr\xE8s 3 d\xE9faites) et emojis CUSTOM.",
+    "preset.competitive.rotulo": "Comp\xE9titif",
+    "preset.competitive.subtitulo": "Class\xE9 (opt-in)",
+    "preset.competitive.descricao": "Competitive Solo/Team : auto-pin + humanizer, file class\xE9e avec requeue (3/h, cooldown 60 s, arr\xEAt apr\xE8s 3 d\xE9faites). N\xE9cessite un abonnement et une confirmation.",
+    // onboarding (A3)
+    "ui.resolver": "R\xE9soudre",
+    "onb.titulo": "Premiers pas",
+    "onb.passo": "{atual}/{total}",
+    "onb.pular": "Passer",
+    "onb.anterior": "Retour",
+    "onb.proximo": "Suivant",
+    "onb.concluir": "Commencer",
+    "onb.fechar": "Fermer",
+    "onb.cartao1.titulo": "Bienvenue dans GeoGuessr Menu",
+    "onb.cartao1.texto": "{hotkey} ouvre et ferme le menu \xB7 F7 met l'autoplay en pause \xB7 {kill} coupe tout instantan\xE9ment. Fonctionne avec le jeu lanc\xE9 depuis Steam.",
+    "onb.cartao2.titulo": "Steam et jeu",
+    "onb.cartao2.texto": "Les lanceurs d\xE9tectent Steam et le jeu automatiquement ; utilisez iniciar-steam.bat, -Auto ou -AutoPin, ou v\xE9rifiez avant avec iniciar-steam.ps1 -DryRun. Si le jeu est ailleurs, passez -Jogo <exe>.",
+    "onb.cartao2.detectado": "Steam et jeu d\xE9tect\xE9s automatiquement.",
+    "onb.cartao2.naoDetectado": "Steam ou jeu non d\xE9tect\xE9 : utilisez -Jogo <exe> ou installez le jeu via Steam.",
+    "onb.cartao3.titulo": "Extension et mises \xE0 jour",
+    "onb.cartao3.texto": "Pour jouer dans le navigateur (Daily web et clones OpenGuessr, WorldGuessr, FreeGuessr et Geotastic), ouvrez extensao.bat et chargez extension\\dist dans Chrome/Edge en mode d\xE9veloppeur. Le host pr\xE9vient lorsqu'une nouvelle version est disponible.",
+    "onb.cartao3.extensao": "Copier le dossier de l'extension",
+    "onb.cartao3.update": "V\xE9rifier les mises \xE0 jour",
+    "onb.cartao3.updateDisponivel": "Mise \xE0 jour disponible : {versao}",
+    "onb.cartao3.semAtualizacao": "Aucune mise \xE0 jour en attente (ou v\xE9rifiez dans le dashboard/hub).",
+    "onb.cartao3.updateErro": "Impossible de v\xE9rifier maintenant (h\xF4te absent ou hors ligne)."
+  };
+  var ROTULOS_CONTROLES_FR = {
+    "loc.on": "R\xE9soudre le pano",
+    "loc.source": "Source",
+    "loc.cache": "Cache par panoId",
+    "loc.ttl": "TTL",
+    "loc.confirm": "Confirmer le pano",
+    "loc.hud": "HUD du pano",
+    "loc.decimals": "D\xE9cimales",
+    "loc.country": "Pays",
+    "map.marker": "Marqueur",
+    "map.line": "Ligne d'estimation",
+    "map.dist": "Distance",
+    "map.zoom": "Zoom",
+    "map.style": "Style",
+    "auto.pin": "Placer l'estimation",
+    "auto.submit": "Envoyer l'estimation",
+    "auto.only_move": "D\xE9placement uniquement",
+    "auto.delay": "D\xE9lai",
+    "auto.jitter": "Jitter",
+    "human.on": "Humanizer",
+    "human.perfil": "Profil",
+    "human.offset": "Offset spatial",
+    "human.mouse": "Souris B\xE9zier",
+    "human.actions": "Pan/zoom/drag",
+    "human.max_daily": "Max parties/jour",
+    "human.range": "Range de score",
+    "human.range_min": "Range min",
+    "human.range_max": "Range max",
+    "human.janela_inicio": "D\xE9but de fen\xEAtre",
+    "human.janela_fim": "Fin de fen\xEAtre",
+    "human.fadiga_apos": "Fatigue apr\xE8s",
+    "human.max_derrotas": "Arr\xEAt apr\xE8s d\xE9faites",
+    "human.pausa_min": "Pause min",
+    "human.pausa_max": "Pause max",
+    "human.pausa_longa_min": "Pause longue min",
+    "human.pausa_longa_max": "Pause longue max",
+    "human.pausa_longa_apos": "Pause longue toutes les",
+    "play.on": "Autoplay Quickplay",
+    "play.mode": "Mode",
+    "play.requeue": "Requeue apr\xE8s la partie",
+    "play.max_hour": "Max parties/heure",
+    "play.cooldown_s": "Cooldown",
+    "play.max_loss": "Arr\xEAt apr\xE8s d\xE9faites",
+    "play.legit": "Mode legit",
+    "play.legit_mode": "Legit par",
+    "play.legit_cada": "C\xE9der toutes les",
+    "custom.on": "R\xE9agir dans le chat",
+    "custom.mode": "Mode",
+    "custom.chance": "Probabilit\xE9",
+    "custom.cooldown_s": "Cooldown",
+    "diag.frames": "Frames r\xE9seau",
+    "diag.export": "Exporter le log",
+    "diag.sel": "Inspecter les s\xE9lecteurs",
+    "diag.version": "Version de l'app",
+    "cfg.hotkey": "Raccourci du menu",
+    "cfg.kill": "Raccourci kill switch",
+    "cfg.stealth": "Supprimer les exceptions",
+    "cfg.streamer": "Mode streamer",
+    "cfg.reset": "R\xE9initialiser les pr\xE9f\xE9rences"
+  };
+  var DETALHES_CONTROLES_FR = {
+    "auto.submit": "clique GUESS automatiquement"
+  };
+  var TOOLTIPS_CONTROLES_FR = {
+    "loc.on": "R\xE9sout automatiquement le panoId du tour par la route keyless (F3 bascule).",
+    "loc.source": "Source de r\xE9solution : keyless-rpc est la seule source r\xE9seau (GetMetadata sans cl\xE9 d'API) ; manual et cache sont des indicateurs locaux.",
+    "loc.cache": "Enregistre la coordonn\xE9e r\xE9solue par panoId dans le cache local et la r\xE9utilise dans le TTL.",
+    "loc.ttl": "Dur\xE9e de validit\xE9 du cache par panoId, en heures (1-168).",
+    "loc.confirm": "Confirme le pano dans le HUD lorsqu'une coordonn\xE9e est r\xE9solue.",
+    "loc.hud": "Affiche ou masque le HUD du pano dans le coin sup\xE9rieur gauche (F4).",
+    "loc.decimals": "D\xE9cimales affich\xE9es dans les coordonn\xE9es (4, 5 ou 6).",
+    "loc.country": "Affiche le pays et le libell\xE9 O\xD9 (si disponible) dans le HUD et le r\xE9sum\xE9.",
+    "map.marker": "Dessine les marqueurs r\xE9el et estimation sur la mini-carte.",
+    "map.line": "Relie r\xE9el et estimation par une ligne pointill\xE9e sur la mini-carte.",
+    "map.dist": "Affiche la distance haversine entre l'estimation et le lieu r\xE9el sur la mini-carte.",
+    "map.zoom": "Zoom de la mini-carte (1 = continent, 6 = p\xE2t\xE9 de maisons).",
+    "map.style": "Style du marqueur : pin, circle ou crosshair.",
+    "auto.pin": "Place l'estimation sur la carte avec la coordonn\xE9e r\xE9solue d\xE8s que la r\xE9ponse arrive.",
+    "auto.submit": "Envoyer l'estimation : clique GUESS automatiquement apr\xE8s placement (d\xE9sactiv\xE9 = place seulement).",
+    "auto.only_move": "N'agit que sur les tours de type Move ; d\xE9sactiv\xE9 permet d'agir en No Move et NMPZ.",
+    "auto.delay": "D\xE9lai de base avant de placer l'estimation, en millisecondes (50-3000).",
+    "auto.jitter": "Variation al\xE9atoire ajout\xE9e au d\xE9lai, en millisecondes (0-500).",
+    "human.on": "Active le Humanizer : timing, offset spatial, souris B\xE9zier et pan/zoom humains.",
+    "human.perfil": "Profil du humanizer : auto choisit selon le type de tour ; move/nomove/nmpz forcent le mode.",
+    "human.offset": "D\xE9cale l'estimation en m\xE8tres (jamais 0 m) selon le profil, avec une queue rare.",
+    "human.mouse": "D\xE9place la souris sur une courbe B\xE9zier avec overshoot et micro-pauses.",
+    "human.actions": "Effectue pan/zoom/drag dans Street View selon le type de tour.",
+    "human.max_daily": "Nombre maximum de parties par jour avec le humanizer activ\xE9 (1-200).",
+    "human.range": "Range de score plausible par tour : off (offset du profil), alto (4300-4800), medio (2800-4300), baixo (1000-2800) ou custom ; le score cible devient une distance sur la carte.",
+    "human.range_min": "Score minimum du Range personnalis\xE9 (0-5000, pas 50). Modifier un curseur ajuste l'autre pour garder min <= max et passe Range en custom.",
+    "human.range_max": "Score maximum du Range personnalis\xE9 (0-5000, pas 50). Modifier un curseur ajuste l'autre pour garder min <= max et passe Range en custom.",
+    "human.janela_inicio": "D\xE9but de la fen\xEAtre horaire autoris\xE9e en heures UTC (0-24) ; avec fin <= d\xE9but la fen\xEAtre est d\xE9sactiv\xE9e (24 h).",
+    "human.janela_fim": "Fin de la fen\xEAtre horaire autoris\xE9e en heures UTC (0-24) ; en dehors, la session se met en pause.",
+    "human.fadiga_apos": "Apr\xE8s N parties dans la journ\xE9e, les pauses entre parties augmentent jusqu'\xE0 1.5x (0 d\xE9sactive).",
+    "human.max_derrotas": "La session s'arr\xEAte apr\xE8s N d\xE9faites cons\xE9cutives (1-10).",
+    "human.pausa_min": "Pause minimale entre les parties, en secondes (0-600).",
+    "human.pausa_max": "Pause maximale entre les parties, en secondes (0-600).",
+    "human.pausa_longa_min": "Pause longue minimale toutes les N parties, en secondes (0-1800).",
+    "human.pausa_longa_max": "Pause longue maximale toutes les N parties, en secondes (0-1800).",
+    "human.pausa_longa_apos": "Toutes les N parties la session ajoute une pause longue (1-50).",
+    "play.on": "Active l'Autoplay Quickplay dans le Core ; le host doit \xEAtre lanc\xE9 avec --autoplay (-Auto) pour que la file fonctionne.",
+    "play.mode": "Mode de file : solo (Quickplay solo), team (Team Duels 2v2), daily (Daily Challenge gratuit, une fois par jour) ou competitive (Duels class\xE9s, opt-in, 3 duels avec PLAY NEXT DUEL).",
+    "play.requeue": "Apr\xE8s l'\xE9cran de r\xE9sultat, attend le cooldown et clique Play again.",
+    "play.max_hour": "Plafond de parties termin\xE9es dans la derni\xE8re heure ; atteint, s'arr\xEAte avec limite-hora.",
+    "play.cooldown_s": "Attente en secondes apr\xE8s un nouvel \xE9cran de r\xE9sultat avant de relancer la file.",
+    "play.max_loss": "S'arr\xEAte apr\xE8s N d\xE9faites cons\xE9cutives (0 d\xE9sactive).",
+    "play.legit": "Mode legit (Quickplay solo uniquement) : c\xE8de 1 partie par cycle avec des estimations erron\xE9es (1500-4500 km de la cible), en gardant humanizer, souris et GUESS normaux. Sans effet en team.",
+    "play.legit_mode": "Comment compter le cycle legit : par victoires (c\xE8de apr\xE8s N victoires) ou par parties (c\xE8de \xE0 la N-i\xE8me partie).",
+    "play.legit_cada": "Taille du cycle legit : N victoires ou N parties avant d'en c\xE9der une (1-20).",
+    "custom.on": "R\xE9agit dans le chat de la partie avec des emojis (onglet CUSTOM) ; d\xE9sactiv\xE9 par d\xE9faut, activ\xE9 par le preset Autoplay solo et -Auto.",
+    "custom.mode": "Comment choisir l'emoji : mirror (le m\xEAme que l'adversaire), gg (toujours :gg:) ou al\xE9atoire parmi les slots disponibles.",
+    "custom.chance": "Probabilit\xE9 de r\xE9agir \xE0 chaque message de l'adversaire, en pourcentage (0-100).",
+    "custom.cooldown_s": "Attente minimale entre les r\xE9actions du chat, en secondes (5-120).",
+    "diag.frames": "Enregistre les frames r\xE9seau re\xE7ues dans le diagnostic (usage technique).",
+    "diag.export": "T\xE9l\xE9charge l'historique en JSONL (ou le copie dans le presse-papiers).",
+    "diag.sel": "Liste les boutons, canvas et data-testid de la page dans le diagnostic.",
+    "diag.version": "Affiche les 4 versions mesur\xE9es de l'app et le sha256 de app.asar.",
+    "cfg.hotkey": "Raccourci qui ouvre et ferme le panneau (par d\xE9faut RShift).",
+    "cfg.kill": "Raccourci kill switch : retire l'overlay et arr\xEAte le Core (par d\xE9faut F9).",
+    "cfg.stealth": "N'\xE9crit pas les logs du Core dans la console lorsqu'il est activ\xE9.",
+    "cfg.streamer": "Mode streamer : masque HUD et panneau et nettoie l'\xE9cran pour le streaming (le host utilise --streamer).",
+    "cfg.reset": "Restaure toutes les pr\xE9f\xE9rences par d\xE9faut et enregistre dans localStorage."
+  };
+  var ROTULOS_OPCOES_FR = {
+    "loc.source": { "keyless-rpc": "Keyless (automatique)", manual: "Manuel", cache: "Cache uniquement" },
+    "map.style": { pin: "Pin", circle: "Cercle", crosshair: "R\xE9ticule" },
+    "human.perfil": { auto: "Automatique", move: "Move", nomove: "No Move", nmpz: "NMPZ" },
+    "human.range": { off: "D\xE9sactiv\xE9", alto: "Haut (4300-4800)", medio: "Moyen (2800-4300)", baixo: "Bas (1000-2800)", custom: "Personnalis\xE9" },
+    "play.mode": { solo: "Solo", team: "Team (2v2)", daily: "Daily", competitive: "Competitive" },
+    "play.legit_mode": { vitorias: "Victoires", partidas: "Parties" },
+    "custom.mode": { espelhar: "Imiter l'adversaire", gg: "GG", aleatorio: "Al\xE9atoire" }
+  };
+
   // src/core/i18n.ts
+  var IDIOMAS = ["pt", "en", "es", "fr", "de"];
   function normalizarIdioma(v) {
     if (typeof v !== "string") return null;
     const t2 = v.trim().toLowerCase();
-    return t2 === "pt" || t2 === "en" ? t2 : null;
+    return t2 === "pt" || t2 === "en" || t2 === "es" || t2 === "fr" || t2 === "de" ? t2 : null;
   }
   var TEXTOS = {
     // genericos
@@ -384,11 +1567,60 @@
     "preset.autoplay-solo.descricao": [
       "Auto-pin + humanizer, fila Quickplay solo (6/h, cooldown 10 s, para ap\xF3s 3 derrotas) e emojis CUSTOM.",
       "Auto-pin + humanizer, solo Quickplay queue (6/h, 10 s cooldown, stops after 3 losses) and CUSTOM emojis."
-    ]
+    ],
+    "preset.competitive.rotulo": ["Competitivo", "Competitive"],
+    "preset.competitive.subtitulo": ["Ranqueado (opt-in)", "Ranked (opt-in)"],
+    "preset.competitive.descricao": [
+      "Competitive Solo/Team: auto-pin + humanizer, fila ranqueada com requeue (3/h, cooldown 60 s, para ap\xF3s 3 derrotas). Exige assinatura e confirma\xE7\xE3o.",
+      "Competitive Solo/Team: auto-pin + humanizer, ranked queue with requeue (3/h, 60 s cooldown, stops after 3 losses). Requires subscription and confirmation."
+    ],
+    // onboarding (A3)
+    "ui.resolver": ["Resolver", "Resolver"],
+    "ui.panoRodada": ["{pano} \xB7 rodada {rodada}/{total}", "{pano} \xB7 round {rodada}/{total}"],
+    "onb.titulo": ["Primeiros passos", "Getting started"],
+    "onb.passo": ["{atual}/{total}", "{atual}/{total}"],
+    "onb.pular": ["Pular", "Skip"],
+    "onb.anterior": ["Voltar", "Back"],
+    "onb.proximo": ["Pr\xF3ximo", "Next"],
+    "onb.concluir": ["Come\xE7ar", "Start"],
+    "onb.fechar": ["Fechar", "Close"],
+    "onb.cartao1.titulo": ["Bem-vindo ao GeoGuessr Menu", "Welcome to GeoGuessr Menu"],
+    "onb.cartao1.texto": [
+      "{hotkey} abre e fecha o menu \xB7 F7 pausa o autoplay \xB7 {kill} desliga tudo na hora. Funciona com o jogo aberto pela Steam.",
+      "{hotkey} opens and closes the menu \xB7 F7 pauses autoplay \xB7 {kill} kills everything instantly. Works with the game launched from Steam."
+    ],
+    "onb.cartao2.titulo": ["Steam e jogo", "Steam and game"],
+    "onb.cartao2.texto": [
+      "Os iniciadores detectam Steam e jogo automaticamente; use iniciar-steam.bat, -Auto ou -AutoPin, ou confira antes com iniciar-steam.ps1 -DryRun. Se o jogo estiver em outra pasta, passe -Jogo <exe>.",
+      "The launchers detect Steam and the game automatically; use iniciar-steam.bat, -Auto or -AutoPin, or check first with iniciar-steam.ps1 -DryRun. If the game is elsewhere, pass -Jogo <exe>."
+    ],
+    "onb.cartao2.detectado": ["Steam e jogo detectados automaticamente.", "Steam and game detected automatically."],
+    "onb.cartao2.naoDetectado": [
+      "Steam ou jogo n\xE3o detectados: use -Jogo <exe> ou instale o jogo pela Steam.",
+      "Steam or game not detected: use -Jogo <exe> or install the game through Steam."
+    ],
+    "onb.cartao3.titulo": ["Extens\xE3o e atualiza\xE7\xF5es", "Extension and updates"],
+    "onb.cartao3.texto": [
+      "Para jogar no navegador (Daily web e clones OpenGuessr, WorldGuessr, FreeGuessr e Geotastic), abra extensao.bat e carregue extension\\dist no Chrome/Edge em modo desenvolvedor. O host avisa quando h\xE1 vers\xE3o nova.",
+      "To play in the browser (web Daily and OpenGuessr, WorldGuessr, FreeGuessr and Geotastic clones), run extensao.bat and load extension\\dist in Chrome/Edge developer mode. The host notifies when a new version is out."
+    ],
+    "onb.cartao3.extensao": ["Copiar pasta da extens\xE3o", "Copy extension folder"],
+    "onb.cartao3.update": ["Verificar atualiza\xE7\xE3o", "Check for update"],
+    "onb.cartao3.updateDisponivel": ["Atualiza\xE7\xE3o dispon\xEDvel: {versao}", "Update available: {versao}"],
+    "onb.cartao3.semAtualizacao": ["Sem atualiza\xE7\xE3o pendente (ou verifique no dashboard/hub).", "No pending update (or check in the dashboard/hub)."],
+    "onb.cartao3.updateErro": ["N\xE3o foi poss\xEDvel verificar agora (sem host ou sem rede).", "Could not check right now (no host or offline)."]
+  };
+  var TEXTOS_OUTROS = {
+    es: TEXTOS_ES,
+    fr: TEXTOS_FR,
+    de: TEXTOS_DE
   };
   function t(lang, chave, vars) {
     const par = TEXTOS[chave];
-    let s = lang === "en" ? par[1] : par[0];
+    let s;
+    if (lang === "pt") s = par[0];
+    else if (lang === "en") s = par[1];
+    else s = TEXTOS_OUTROS[lang][chave];
     if (vars) {
       for (const [k, v] of Object.entries(vars)) {
         s = s.split(`{${k}}`).join(String(v));
@@ -528,45 +1760,71 @@
     "play.legit_mode": { vitorias: "Wins", partidas: "Matches" },
     "custom.mode": { espelhar: "Mirror opponent", gg: "GG", aleatorio: "Random" }
   };
+  var CATALOGOS_OUTROS = {
+    es: {
+      rotulos: ROTULOS_CONTROLES_ES,
+      detalhes: DETALHES_CONTROLES_ES,
+      tooltips: TOOLTIPS_CONTROLES_ES,
+      opcoes: ROTULOS_OPCOES_ES
+    },
+    fr: {
+      rotulos: ROTULOS_CONTROLES_FR,
+      detalhes: DETALHES_CONTROLES_FR,
+      tooltips: TOOLTIPS_CONTROLES_FR,
+      opcoes: ROTULOS_OPCOES_FR
+    },
+    de: {
+      rotulos: ROTULOS_CONTROLES_DE,
+      detalhes: DETALHES_CONTROLES_DE,
+      tooltips: TOOLTIPS_CONTROLES_DE,
+      opcoes: ROTULOS_OPCOES_DE
+    }
+  };
   function rotuloControleLang(id, lang, padraoPt) {
-    return lang === "en" ? ROTULOS_CONTROLES_EN[id] ?? padraoPt : padraoPt;
+    if (lang === "pt") return padraoPt;
+    if (lang === "en") return ROTULOS_CONTROLES_EN[id] ?? padraoPt;
+    return CATALOGOS_OUTROS[lang].rotulos[id] ?? padraoPt;
   }
   function detalheControleLang(id, lang, padraoPt) {
-    if (lang !== "en") return padraoPt;
-    return DETALHES_CONTROLES_EN[id] ?? padraoPt;
+    if (lang === "pt") return padraoPt;
+    if (lang === "en") return DETALHES_CONTROLES_EN[id] ?? padraoPt;
+    return CATALOGOS_OUTROS[lang].detalhes[id] ?? padraoPt;
   }
   function dicaControleLang(id, lang, padraoPt) {
-    return lang === "en" ? TOOLTIPS_CONTROLES_EN[id] ?? padraoPt : padraoPt;
+    if (lang === "pt") return padraoPt;
+    if (lang === "en") return TOOLTIPS_CONTROLES_EN[id] ?? padraoPt;
+    return CATALOGOS_OUTROS[lang].tooltips[id] ?? padraoPt;
   }
   function rotuloOpcaoLang(id, valor, lang, padraoPt) {
-    if (lang !== "en") return padraoPt;
-    return ROTULOS_OPCOES_EN[id]?.[valor] ?? padraoPt;
+    if (lang === "pt") return padraoPt;
+    if (lang === "en") return ROTULOS_OPCOES_EN[id]?.[valor] ?? padraoPt;
+    return CATALOGOS_OUTROS[lang].opcoes[id]?.[valor] ?? padraoPt;
   }
   function presetTextoLang(id, campo, lang, padraoPt) {
-    if (lang !== "en") return padraoPt;
+    if (lang === "pt") return padraoPt;
     if (campo === "rotulo") {
+      if (id === "competitive") return t(lang, "preset.competitive.rotulo");
       return padraoPt;
     }
-    if (id === "legit") return t("en", campo === "subtitulo" ? "preset.legit.subtitulo" : "preset.legit.descricao");
-    if (id === "auto-pin") return t("en", campo === "subtitulo" ? "preset.auto-pin.subtitulo" : "preset.auto-pin.descricao");
-    return t("en", campo === "subtitulo" ? "preset.autoplay-solo.subtitulo" : "preset.autoplay-solo.descricao");
+    const chave = `preset.${id}.${campo === "subtitulo" ? "subtitulo" : "descricao"}`;
+    return chave in TEXTOS ? t(lang, chave) : padraoPt;
   }
   function notaLang(aba, lang, padraoPt) {
-    if (lang !== "en") return padraoPt;
+    if (lang === "pt") return padraoPt;
     const chave = `nota.${aba}`;
-    return chave in TEXTOS ? t("en", chave) : padraoPt;
+    return chave in TEXTOS ? t(lang, chave) : padraoPt;
   }
   function introLang(aba, lang, padrao) {
-    if (lang !== "en") return padrao;
+    if (lang === "pt") return padrao;
     const kt = `intro.${aba}.titulo`;
     const kd = `intro.${aba}.descricao`;
     if (!(kt in TEXTOS) || !(kd in TEXTOS)) return padrao;
-    return { titulo: t("en", kt), descricao: t("en", kd) };
+    return { titulo: t(lang, kt), descricao: t(lang, kd) };
   }
   function rotuloAbaLang(aba, lang, padraoPt) {
-    if (lang !== "en") return padraoPt;
+    if (lang === "pt") return padraoPt;
     const chave = `tab.${aba}`;
-    return chave in TEXTOS ? t("en", chave) : padraoPt;
+    return chave in TEXTOS ? t(lang, chave) : padraoPt;
   }
 
   // src/core/pistas.ts
@@ -696,7 +1954,7 @@
   function normalizarPistas(texto3) {
     return texto3.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9+./@:_-]+/g, " ").replace(/\s+/g, " ").trim();
   }
-  var IDIOMAS = [
+  var IDIOMAS2 = [
     {
       idioma: "pt",
       palavras: [
@@ -2019,7 +3277,7 @@
       if (evidencias.length < 60) evidencias.push({ tipo, pais, peso: Math.round(peso * 100) / 100, motivo, trecho });
     };
     const idiomas = [];
-    for (const lex of IDIOMAS) {
+    for (const lex of IDIOMAS2) {
       const achadas = [];
       for (const p of lex.palavras) {
         if (achadas.includes(p)) continue;
@@ -2436,6 +3694,7 @@
   var VERSAO_CORE = "1.2.0";
   var CHAVE_CONFIG = "gg_core_cfg_v1";
   var CHAVE_DICA = "gg_core_dica_v1";
+  var CHAVE_ONBOARDING = "gg_core_onboarding_v1";
   var DICA_MS = 1e4;
   var FONTES_UI = ["keyless-rpc", "manual", "cache"];
   var ESTILOS_MAPA = ["pin", "circle", "crosshair"];
@@ -3704,32 +4963,32 @@
     const pano = estado.pano;
     const r = estado.resposta;
     const pais = config.loc.country ? r?.pais ?? "\u2014" : "\u2014";
-    if (lang === "en") {
-      const linha12 = t("en", "hud.linha1", {
+    if (lang !== "pt") {
+      const linha12 = t(lang, "hud.linha1", {
         pano: truncarPanoId(pano?.panoId ?? null),
         rodada: pano?.rodada ?? "\u2014",
         total: pano?.total ?? "\u2014",
         pais
       });
       let linha22;
-      if (config.loc.on !== true) linha22 = t("en", "hud.off");
-      else if (!pano) linha22 = t("en", "hud.aguardando");
-      else if (estado.status === "resolvendo") linha22 = t("en", "hud.resolvendo", { pano: truncarPanoId(pano.panoId) });
+      if (config.loc.on !== true) linha22 = t(lang, "hud.off");
+      else if (!pano) linha22 = t(lang, "hud.aguardando");
+      else if (estado.status === "resolvendo") linha22 = t(lang, "hud.resolvendo", { pano: truncarPanoId(pano.panoId) });
       else if (estado.status === "erro" || r !== null && !r.ok) {
-        linha22 = t("en", "hud.erro", { erro: r?.erro ?? "UPSTREAM", latencia: formatarLatencia(r?.latencia_ms ?? null) });
+        linha22 = t(lang, "hud.erro", { erro: r?.erro ?? "UPSTREAM", latencia: formatarLatencia(r?.latencia_ms ?? null) });
       } else if (estado.status === "ok" && r?.ok && r.lat !== null && r.lng !== null) {
         const partes = [
           formatarCoord(r.lat, r.lng, config.loc.decimals),
           rotuloFonte(r.fonte),
           formatarLatencia(r.latencia_ms),
-          t("en", "hud.conf", { v: (r.confianca ?? confiancaDe(r.fonte)).toFixed(2) })
+          t(lang, "hud.conf", { v: (r.confianca ?? confiancaDe(r.fonte)).toFixed(2) })
         ];
-        if (r.cache === "hit") partes.push(t("en", "hud.cacheHit"));
+        if (r.cache === "hit") partes.push(t(lang, "hud.cacheHit"));
         if (config.loc.country === true && typeof r.onde === "string" && r.onde !== "") {
-          partes.push(t("en", "hud.onde", { onde: r.onde }));
+          partes.push(t(lang, "hud.onde", { onde: r.onde }));
         }
         linha22 = partes.join(" \xB7 ");
-      } else linha22 = t("en", "hud.aguardando");
+      } else linha22 = t(lang, "hud.aguardando");
       linha22 += sufixoPistasHud(estado, lang);
       return { linha1: linha12, linha2: linha22 };
     }
@@ -3778,8 +5037,8 @@
   }
   function resumoContadores(estado, lang = "pt") {
     const c = estado.contadores;
-    if (lang === "en") {
-      return t("en", "hud.contadores", {
+    if (lang !== "pt") {
+      return t(lang, "hud.contadores", {
         eventos: c.eventos,
         panos: c.panos,
         ok: c.ok,
@@ -3884,6 +5143,38 @@
         },
         play: { on: true, mode: "solo", requeue: true, max_hour: 6, cooldown_s: 10, max_loss: 3, legit: false, legit_mode: "vitorias", legit_cada: 3 },
         custom: { on: true, mode: "espelhar", chance: 50, cooldown_s: 20 },
+        diag: { frames: false }
+      }
+    },
+    {
+      id: "competitive",
+      rotulo: "Competitivo",
+      subtitulo: "Ranqueado (opt-in)",
+      descricao: "Competitive Solo/Team: auto-pin + humanizer, fila ranqueada com requeue (3/h, cooldown 60 s, para ap\xF3s 3 derrotas). Exige assinatura e confirma\xE7\xE3o.",
+      patch: {
+        auto: { pin: true, submit: true, only_move: true, delay: 400, jitter: 120 },
+        human: {
+          on: true,
+          perfil: "auto",
+          offset: true,
+          mouse: true,
+          actions: true,
+          max_daily: 30,
+          range: "off",
+          range_min: 3500,
+          range_max: 4700,
+          janela_inicio: 0,
+          janela_fim: 24,
+          fadiga_apos: 10,
+          max_derrotas: 3,
+          pausa_min: 15,
+          pausa_max: 45,
+          pausa_longa_min: 60,
+          pausa_longa_max: 180,
+          pausa_longa_apos: 5
+        },
+        play: { on: true, mode: "competitive", requeue: true, max_hour: 3, cooldown_s: 60, max_loss: 3, legit: false, legit_mode: "vitorias", legit_cada: 3 },
+        custom: { on: false, mode: "espelhar", chance: 50, cooldown_s: 20 },
         diag: { frames: false }
       }
     }
@@ -4035,7 +5326,8 @@
   function textoDicaHud(config) {
     const hotkey = rotuloTecla(config?.cfg.hotkey ?? "RSHIFT");
     const kill = rotuloTecla(config?.cfg.kill ?? "F9");
-    if ((config?.cfg.lang ?? "pt") === "en") return t("en", "hud.dica", { hotkey, kill });
+    const lang = config?.cfg.lang ?? "pt";
+    if (lang !== "pt") return t(lang, "hud.dica", { hotkey, kill });
     return `${hotkey} painel \xB7 F7 pausa \xB7 ${kill} desliga`;
   }
   function dicaPendente(storage) {
@@ -4050,6 +5342,23 @@
     if (!storage) return false;
     try {
       storage.setItem(CHAVE_DICA, "1");
+      return true;
+    } catch {
+      return false;
+    }
+  }
+  function onboardingPendente(storage) {
+    if (!storage) return true;
+    try {
+      return storage.getItem(CHAVE_ONBOARDING) !== "1";
+    } catch {
+      return true;
+    }
+  }
+  function marcarOnboardingVisto(storage) {
+    if (!storage) return false;
+    try {
+      storage.setItem(CHAVE_ONBOARDING, "1");
       return true;
     } catch {
       return false;
@@ -4087,7 +5396,7 @@
     const pausado = extras.pausadoAutoplay === true || resumo?.pausado === true;
     if (estado.morto) {
       return {
-        texto: idioma === "en" ? t("en", "status.paradoKill") : "Parado: kill switch",
+        texto: idioma === "pt" ? "Parado: kill switch" : t(idioma, "status.paradoKill"),
         pausado,
         parado: true,
         variante: "parado"
@@ -4095,7 +5404,7 @@
     }
     if (resumo !== null && resumo.motivoParada !== null && (resumo.fase === "abortado" || resumo.fase === "parado")) {
       return {
-        texto: idioma === "en" ? t("en", "status.parado", { motivo: resumo.motivoParada }) : `Parado: ${resumo.motivoParada}`,
+        texto: idioma === "pt" ? `Parado: ${resumo.motivoParada}` : t(idioma, "status.parado", { motivo: resumo.motivoParada }),
         pausado,
         parado: true,
         variante: "parado"
@@ -4103,7 +5412,7 @@
     }
     if (pausado) {
       return {
-        texto: idioma === "en" ? t("en", "status.pausado") : "Pausado (F7)",
+        texto: idioma === "pt" ? "Pausado (F7)" : t(idioma, "status.pausado"),
         pausado: true,
         parado: false,
         variante: "pausa"
@@ -4111,7 +5420,7 @@
     }
     if (estado.status === "ok" && estado.resposta?.ok === true) {
       return {
-        texto: idioma === "en" ? t("en", "status.ok") : "Pano resolvido",
+        texto: idioma === "pt" ? "Pano resolvido" : t(idioma, "status.ok"),
         pausado: false,
         parado: false,
         variante: "ok"
@@ -4119,7 +5428,7 @@
     }
     if (estado.status === "erro") {
       return {
-        texto: idioma === "en" ? t("en", "status.erro") : "Erro no pano",
+        texto: idioma === "pt" ? "Erro no pano" : t(idioma, "status.erro"),
         pausado: false,
         parado: false,
         variante: "erro"
@@ -4127,14 +5436,14 @@
     }
     if (estado.status === "resolvendo") {
       return {
-        texto: idioma === "en" ? t("en", "status.resolvendo") : "Resolvendo pano",
+        texto: idioma === "pt" ? "Resolvendo pano" : t(idioma, "status.resolvendo"),
         pausado: false,
         parado: false,
         variante: "neutro"
       };
     }
     return {
-      texto: idioma === "en" ? t("en", "status.aguardando") : "Aguardando pano",
+      texto: idioma === "pt" ? "Aguardando pano" : t(idioma, "status.aguardando"),
       pausado: false,
       parado: false,
       variante: "neutro"
@@ -4144,15 +5453,16 @@
     const agora = dados.agora ?? /* @__PURE__ */ new Date();
     const { estado, config } = dados;
     const resumo = dados.autoplay ?? null;
-    if ((config.cfg.lang ?? "pt") === "en") {
+    const idioma = config.cfg.lang ?? "pt";
+    if (idioma !== "pt") {
       const en = [];
-      en.push(t("en", "diag.titulo"));
-      en.push(t("en", "diag.gerado", { ts: agora.toISOString() }));
-      en.push(t("en", "diag.versao", { v: VERSAO_CORE }));
-      en.push(t("en", "diag.versoesApp", { v: resumoVersoes() }));
-      en.push(t("en", "diag.asar", { v: resumoAsar(), id: STEAM_APPID }));
+      en.push(t(idioma, "diag.titulo"));
+      en.push(t(idioma, "diag.gerado", { ts: agora.toISOString() }));
+      en.push(t(idioma, "diag.versao", { v: VERSAO_CORE }));
+      en.push(t(idioma, "diag.versoesApp", { v: resumoVersoes() }));
+      en.push(t(idioma, "diag.asar", { v: resumoAsar(), id: STEAM_APPID }));
       en.push(
-        t("en", "diag.estado", {
+        t(idioma, "diag.estado", {
           status: estado.status,
           ativo: estado.ativo,
           morto: estado.morto,
@@ -4162,22 +5472,22 @@
           modo: estado.pano?.modo ?? "\u2014"
         })
       );
-      en.push(t("en", "diag.contadores", { v: resumoContadores(estado, "en") }));
+      en.push(t(idioma, "diag.contadores", { v: resumoContadores(estado, idioma) }));
       if (estado.ultimaAuto !== null) {
         en.push(
-          t("en", "diag.ultimaAcao", {
+          t(idioma, "diag.ultimaAcao", {
             acao: estado.ultimaAuto.acao,
             motivo: estado.ultimaAuto.motivo,
             ts: estado.ultimaAuto.ts
           })
         );
       }
-      en.push(t("en", "diag.configEfetiva"));
+      en.push(t(idioma, "diag.configEfetiva"));
       en.push(JSON.stringify(config, null, 2));
-      en.push(t("en", "diag.autoplay"));
-      en.push(t("en", "diag.playOn", { on: config.play.on === true, pausado: dados.pausadoAutoplay === true }));
+      en.push(t(idioma, "diag.autoplay"));
+      en.push(t(idioma, "diag.playOn", { on: config.play.on === true, pausado: dados.pausadoAutoplay === true }));
       en.push(
-        resumo === null ? t("en", "diag.hostSemResumo") : t("en", "diag.hostResumo", {
+        resumo === null ? t(idioma, "diag.hostSemResumo") : t(idioma, "diag.hostResumo", {
           fase: resumo.fase,
           pausado: resumo.pausado,
           motivo: resumo.motivoParada ?? "\u2014",
@@ -4191,7 +5501,7 @@
         })
       );
       en.push(
-        t("en", "diag.legit", {
+        t(idioma, "diag.legit", {
           on: config.play.legit === true,
           modo: config.play.legit_mode,
           cada: config.play.legit_cada,
@@ -4202,12 +5512,12 @@
         })
       );
       const errosEn = (dados.historico ?? []).filter((e) => typeof e.erro === "string" && e.erro !== "");
-      en.push(t("en", "diag.ultimosErros", { n: errosEn.length }));
-      if (errosEn.length === 0) en.push(t("en", "diag.nenhum"));
+      en.push(t(idioma, "diag.ultimosErros", { n: errosEn.length }));
+      if (errosEn.length === 0) en.push(t(idioma, "diag.nenhum"));
       else {
         for (const e of errosEn.slice(-5)) {
           en.push(
-            t("en", "diag.erroLinha", {
+            t(idioma, "diag.erroLinha", {
               ts: e.ts,
               erro: e.erro ?? "\u2014",
               auto: e.auto ?? "\u2014",
@@ -4823,7 +6133,7 @@
     return texto3.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
   }
   function textoMeta(campo, lang) {
-    return lang === "en" ? campo.en : campo.pt;
+    return lang === "pt" ? campo.pt : campo.en;
   }
   function nomePaisMeta(pais, lang) {
     return textoMeta(pais.nome, lang);
@@ -4934,7 +6244,7 @@
     "custom.mode": { espelhar: "Espelhar oponente", gg: "GG", aleatorio: "Aleat\xF3rio" }
   };
   function langDe(config) {
-    return config?.cfg?.lang === "en" ? "en" : "pt";
+    return normalizarIdioma(config?.cfg?.lang) ?? "pt";
   }
   function tt(lang, chave, vars) {
     return t(lang, chave, vars);
@@ -5365,6 +6675,34 @@
 
 @keyframes gg-pop { from { opacity: 0; transform: translateY(-5px) scale(.995); } to { opacity: 1; transform: none; } }
 @keyframes gg-hud-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+
+/* onboarding (A3): wizard de primeira execucao (3 cartoes) */
+.gg-onb {
+  position: fixed; inset: 0; z-index: 30; display: flex; align-items: center; justify-content: center;
+  padding: 16px; pointer-events: auto; background: rgba(3, 7, 12, .58);
+}
+.gg-onb-card {
+  width: 500px; max-width: calc(100vw - 24px); max-height: calc(100vh - 32px); overflow: auto;
+  padding: 16px 18px 14px; border-radius: 16px; border: 1px solid var(--gg-line-forte);
+  background: linear-gradient(180deg, rgba(14, 22, 32, .99), rgba(8, 13, 19, .99));
+  box-shadow: 0 28px 70px rgba(0, 0, 0, .66), 0 0 0 1px rgba(255, 255, 255, .025) inset;
+}
+.gg-onb-top { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+.gg-onb-titulo { font-size: 10px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--gg-blue); }
+.gg-onb-top .gg-selo { margin-left: auto; }
+.gg-onb-card .gg-mini { cursor: pointer; }
+.gg-onb-card-tit { margin: 0 0 8px; font-size: 17px; font-weight: 700; color: #f2f7fc; }
+.gg-onb-card-txt { margin: 0 0 12px; color: var(--gg-text2); font-size: 12.5px; line-height: 1.55; white-space: pre-line; }
+.gg-onb-status {
+  margin: 0 0 10px; padding: 7px 9px; border-radius: 8px; border: 1px solid var(--gg-line);
+  background: rgba(124, 196, 255, .07); color: #b9d6f2; font-size: 11.5px; line-height: 1.45;
+}
+.gg-onb-status[data-tom="ok"] { color: #8de8bd; border-color: rgba(52, 211, 153, .35); background: rgba(52, 211, 153, .09); }
+.gg-onb-status[data-tom="aviso"] { color: #fcd34d; border-color: rgba(251, 191, 36, .38); background: rgba(251, 191, 36, .09); }
+.gg-onb-acoes { display: flex; gap: 8px; flex-wrap: wrap; margin: 4px 0 12px; }
+.gg-onb-acoes .gg-botao, .gg-onb-nav .gg-botao, .gg-onb-rodape .gg-mini { cursor: pointer; }
+.gg-onb-rodape { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding-top: 10px; border-top: 1px solid var(--gg-line); }
+.gg-onb-nav { display: inline-flex; gap: 8px; margin-left: auto; }
 .gg-idioma { display: inline-flex; align-items: center; }
 .gg-idioma select { background: #0d1722; color: #e6edf5; border: 1px solid #223243; border-radius: 6px; padding: 2px 4px; font: inherit; font-size: 11px; cursor: pointer; }
 .gg-meta-busca { display: flex; gap: 8px; align-items: center; margin-bottom: 10px; flex-wrap: wrap; }
@@ -5433,7 +6771,7 @@
   }
   function htmlAbas(lang) {
     const grupos = BLOCOS_PAINEL.map((b2) => {
-      const rotuloBloco = lang === "en" && b2.id === "resolver" ? "Resolver" : b2.rotulo;
+      const rotuloBloco = lang !== "pt" && b2.id === "resolver" ? tt(lang, "ui.resolver") : b2.rotulo;
       const botoes = b2.abas.map((id) => {
         const a = ABAS.find((x) => x.id === id);
         if (!a) return "";
@@ -5572,6 +6910,32 @@
       return `<button type="button" class="gg-preset" data-preset="${p.id}" aria-pressed="false" title="${escaparAtributo(`${p.rotulo}: ${desc}`)}"><span class="gg-preset-topo"><span class="gg-preset-nome">${escaparAtributo(p.rotulo)}</span>${SVG_CHECK}</span>${sub ? `<span class="gg-preset-sub">${escaparAtributo(sub)}</span>` : ""}</button>`;
     }).join("");
   }
+  function htmlOnboarding(lang) {
+    return `<div class="gg-onb" data-onb style="display:none" role="dialog" aria-modal="true" aria-label="${escaparAtributo(tt(lang, "onb.titulo"))}">
+  <section class="gg-onb-card">
+    <div class="gg-onb-top">
+      <span class="gg-onb-titulo">${escaparAtributo(tt(lang, "onb.titulo"))}</span>
+      <span class="gg-selo" data-onb-passo></span>
+      <button type="button" class="gg-mini" data-onb-fechar aria-label="${escaparAtributo(tt(lang, "onb.fechar"))}">\xD7</button>
+    </div>
+    <h3 class="gg-onb-card-tit" data-onb-card-titulo></h3>
+    <p class="gg-onb-card-txt" data-onb-card-texto></p>
+    <p class="gg-onb-status" data-onb-steam style="display:none"></p>
+    <p class="gg-onb-status" data-onb-update style="display:none"></p>
+    <div class="gg-onb-acoes" data-onb-acoes style="display:none">
+      <button type="button" class="gg-botao" data-onb-extensao>${escaparAtributo(tt(lang, "onb.cartao3.extensao"))}</button>
+      <button type="button" class="gg-botao" data-onb-update-btn>${escaparAtributo(tt(lang, "onb.cartao3.update"))}</button>
+    </div>
+    <div class="gg-onb-rodape">
+      <button type="button" class="gg-mini" data-onb-pular>${escaparAtributo(tt(lang, "onb.pular"))}</button>
+      <span class="gg-onb-nav">
+        <button type="button" class="gg-botao" data-onb-anterior>${escaparAtributo(tt(lang, "onb.anterior"))}</button>
+        <button type="button" class="gg-botao gg-botao-destaque" data-onb-proximo>${escaparAtributo(tt(lang, "onb.proximo"))}</button>
+      </span>
+    </div>
+  </section>
+</div>`;
+  }
   function htmlPainel(lang) {
     const abasHtml = htmlAbas(lang);
     const corpoHtml = ABAS.map((a) => htmlSecao(a.id, lang)).join("");
@@ -5587,7 +6951,7 @@
             <span class="gg-subtitulo">${escaparAtributo(tt(lang, "ui.subtitulo"))}</span>
           </span>
           <span class="gg-status" data-status data-variante="neutro" role="status" title="${escaparAtributo(tt(lang, "ui.statusTitle"))}">${escaparAtributo(tt(lang, "status.aguardando"))}</span>
-          <span class="gg-idioma"><select data-idioma title="${escaparAtributo(tt(lang, "ui.idiomaTitle"))}" aria-label="${escaparAtributo(tt(lang, "ui.idiomaAria"))}"><option value="pt"${lang === "pt" ? " selected" : ""}>PT</option><option value="en"${lang === "en" ? " selected" : ""}>EN</option></select></span>
+          <span class="gg-idioma"><select data-idioma title="${escaparAtributo(tt(lang, "ui.idiomaTitle"))}" aria-label="${escaparAtributo(tt(lang, "ui.idiomaAria"))}">${IDIOMAS.map((id) => `<option value="${id}"${lang === id ? " selected" : ""}>${id.toUpperCase()}</option>`).join("")}</select></span>
           <button type="button" class="gg-btn gg-pausa" data-acao="pausa" title="${escaparAtributo(tt(lang, "ui.pausaTitle"))}" style="display:none">${escaparAtributo(tt(lang, "ui.pausar"))}</button>
           <button type="button" class="gg-icone gg-kill" data-acao="kill" title="${escaparAtributo(tt(lang, "ui.killBtn", { tecla: "F9" }))}" aria-label="${escaparAtributo(tt(lang, "ui.killBtn", { tecla: "F9" }))}">${SVG_POWER}</button>
           <button type="button" class="gg-icone" data-acao="fechar" title="${escaparAtributo(tt(lang, "ui.fecharBtn", { tecla: "RShift" }))}" aria-label="${escaparAtributo(tt(lang, "ui.fecharBtn", { tecla: "RShift" }))}">\xD7</button>
@@ -5601,7 +6965,8 @@
       </div>
       <div class="gg-corpo">${corpoHtml}</div>
       <div class="gg-rodape" data-hint-atalhos>${escaparAtributo(tt(lang, "ui.hint", { hotkey: "RShift", kill: "F9" }))}</div>
-    </div>`;
+    </div>
+    ${htmlOnboarding(lang)}`;
   }
   function criarUi(doc, acoes, configInicial) {
     const host = doc.createElement("div");
@@ -5632,6 +6997,8 @@
     let dicaMostrada = false;
     let dicaTimer = null;
     let copiarTimer = null;
+    let onbCartao = 0;
+    let onbConcluido = false;
     function q(seletor) {
       return shadow.querySelector(seletor);
     }
@@ -5750,6 +7117,7 @@
       if (sel) sel.value = lang;
       renderizarMeta(configAnterior);
       if (estadoAnterior) atualizarResumo(estadoAnterior, configAnterior, extrasAnteriores);
+      atualizarOnboarding(configAnterior, extrasAnteriores);
     }
     function desenharMapa(canvas, estado, config) {
       const ctx = canvas.getContext("2d");
@@ -6058,7 +7426,11 @@
       setTexto("[data-resumo-conf]", r?.confianca !== null && r?.confianca !== void 0 ? r.confianca.toFixed(2) : "\u2014");
       setTexto("[data-resumo-palpite]", estado.palpite ? formatarCoord(estado.palpite.lat, estado.palpite.lng, config.loc.decimals) : "\u2014");
       setTexto("[data-resumo-dist]", formatarDistancia(distanciaPalpiteM(estado)));
-      const panoTxt = estado.pano ? lang === "en" ? `${estado.pano.panoId} \xB7 round ${estado.pano.rodada ?? "\u2014"}/${estado.pano.total ?? "\u2014"}` : `${estado.pano.panoId} \xB7 rodada ${estado.pano.rodada ?? "\u2014"}/${estado.pano.total ?? "\u2014"}` : "\u2014";
+      const panoTxt = estado.pano ? tt(lang, "ui.panoRodada", {
+        pano: estado.pano.panoId,
+        rodada: estado.pano.rodada ?? "\u2014",
+        total: estado.pano.total ?? "\u2014"
+      }) : "\u2014";
       setTexto("[data-resumo-pano]", panoTxt);
       const copiarBtn = q("[data-copiar-coord]");
       if (copiarBtn) {
@@ -6224,6 +7596,76 @@
         }
       }, DICA_MS);
     }
+    function atualizarOnboarding(config, extras) {
+      const onb = q("[data-onb]");
+      if (!onb) return;
+      const lang = langDe(config);
+      const info = extras.onboarding;
+      const pendente = info?.pendente === true && !onbConcluido && config.cfg.streamer !== true;
+      if (!pendente) {
+        onb.style.display = "none";
+        return;
+      }
+      onb.style.display = "flex";
+      if (onbCartao < 0 || onbCartao > 2) onbCartao = 0;
+      const atual = onbCartao + 1;
+      const hotkey = rotuloTecla(config.cfg.hotkey);
+      const kill = rotuloTecla(config.cfg.kill);
+      setTexto("[data-onb-passo]", tt(lang, "onb.passo", { atual, total: 3 }));
+      setTexto("[data-onb-card-titulo]", tt(lang, `onb.cartao${atual}.titulo`));
+      setTexto(
+        "[data-onb-card-texto]",
+        tt(lang, `onb.cartao${atual}.texto`, { hotkey, kill })
+      );
+      const steamEl = q("[data-onb-steam]");
+      if (steamEl) {
+        if (atual === 2 && typeof info?.detectado === "boolean") {
+          steamEl.style.display = "";
+          steamEl.textContent = tt(
+            lang,
+            info.detectado ? "onb.cartao2.detectado" : "onb.cartao2.naoDetectado"
+          );
+          steamEl.dataset.tom = info.detectado ? "ok" : "aviso";
+        } else {
+          steamEl.style.display = "none";
+        }
+      }
+      const updEl = q("[data-onb-update]");
+      if (updEl) {
+        const disp = info?.atualizacao;
+        if (atual === 3 && typeof disp === "string" && disp !== "") {
+          updEl.style.display = "";
+          updEl.textContent = tt(lang, "onb.cartao3.updateDisponivel", { versao: disp });
+          updEl.dataset.tom = "aviso";
+        } else if (atual === 3 && info?.statusUpdate === "sem") {
+          updEl.style.display = "";
+          updEl.textContent = tt(lang, "onb.cartao3.semAtualizacao");
+          updEl.dataset.tom = "ok";
+        } else if (atual === 3 && info?.statusUpdate === "erro") {
+          updEl.style.display = "";
+          updEl.textContent = tt(lang, "onb.cartao3.updateErro");
+          updEl.dataset.tom = "aviso";
+        } else {
+          updEl.style.display = "none";
+        }
+      }
+      const acoesEl = q("[data-onb-acoes]");
+      if (acoesEl) acoesEl.style.display = atual === 3 ? "flex" : "none";
+      const ant = q("[data-onb-anterior]");
+      if (ant) ant.style.display = atual > 1 ? "" : "none";
+      const prox = q("[data-onb-proximo]");
+      if (prox) prox.textContent = tt(lang, atual === 3 ? "onb.concluir" : "onb.proximo");
+      const extBtn = q("[data-onb-extensao]");
+      if (extBtn) extBtn.textContent = tt(lang, "onb.cartao3.extensao");
+      const updBtn = q("[data-onb-update-btn]");
+      if (updBtn) updBtn.textContent = tt(lang, "onb.cartao3.update");
+    }
+    function concluirOnboarding() {
+      onbConcluido = true;
+      const onb = q("[data-onb]");
+      if (onb) onb.style.display = "none";
+      acoes.onboardingConcluido?.();
+    }
     function limparHudStreamer() {
       const hud = q("[data-hud]");
       if (hud) {
@@ -6284,6 +7726,7 @@
       atualizarPistas(estado, config);
       atualizarDiag(estado, config, extras);
       atualizarMapa(estado, config);
+      atualizarOnboarding(config, extras);
     }
     function abrirAba(id) {
       cancelarCaptura();
@@ -6413,6 +7856,32 @@
     const aoClicar = (evento) => {
       const alvo = evento.target;
       if (!alvo) return;
+      if (alvo.closest("[data-onb-fechar]") || alvo.closest("[data-onb-pular]")) {
+        concluirOnboarding();
+        return;
+      }
+      if (alvo.closest("[data-onb-anterior]")) {
+        if (onbCartao > 0) onbCartao--;
+        atualizarOnboarding(ultimaConfig, ultimosExtras);
+        return;
+      }
+      if (alvo.closest("[data-onb-proximo]")) {
+        if (onbCartao < 2) {
+          onbCartao++;
+          atualizarOnboarding(ultimaConfig, ultimosExtras);
+        } else {
+          concluirOnboarding();
+        }
+        return;
+      }
+      if (alvo.closest("[data-onb-extensao]")) {
+        acoes.onboardingAcao?.("extensao");
+        return;
+      }
+      if (alvo.closest("[data-onb-update-btn]")) {
+        acoes.onboardingAcao?.("update");
+        return;
+      }
       if (alvo.closest("[data-copiar-coord]")) {
         copiarCoordenada();
         return;
@@ -6462,7 +7931,8 @@
         return;
       }
       if (alvo && alvo.hasAttribute("data-idioma")) {
-        acoes.setConfig({ "cfg.lang": alvo.value });
+        const lang = normalizarIdioma(alvo.value);
+        if (lang) acoes.setConfig({ "cfg.lang": lang });
         return;
       }
       if (alvo && alvo.hasAttribute("data-meta-tier")) {
@@ -7069,6 +8539,10 @@
     let pausadoPlay = false;
     let resumoAutoplayHost = null;
     let dicaHudPendente = dicaPendente(storage);
+    let onboardingVisto = !onboardingPendente(storage);
+    let onboardingDetectado = null;
+    let onboardingAtualizacao = null;
+    let onboardingStatusUpdate = null;
     const personalidade = criarPersonalidadeSessao();
     function logar(mensagem, ...dados) {
       if (config.cfg.stealth) return;
@@ -7087,7 +8561,13 @@
           jogo: resumoJogo,
           pausadoAutoplay: pausadoPlay,
           resumoAutoplay: resumoAutoplayHost,
-          dicaHud: dicaHudPendente && store.estado.ativo && !store.estado.morto ? textoDicaHud(config) : null
+          dicaHud: dicaHudPendente && store.estado.ativo && !store.estado.morto ? textoDicaHud(config) : null,
+          onboarding: {
+            pendente: !onboardingVisto,
+            detectado: onboardingDetectado,
+            atualizacao: onboardingAtualizacao,
+            statusUpdate: onboardingStatusUpdate
+          }
         };
         ui?.atualizar(store.estado, config, extras);
       } catch (erro) {
@@ -7678,6 +9158,22 @@ Steam AppID ${STEAM_APPID}`);
       }
       return pausadoPlay;
     }
+    function entregarOnboarding(entrada) {
+      try {
+        if (!entrada || typeof entrada !== "object") return;
+        const e = entrada;
+        if (typeof e.detectado === "boolean") onboardingDetectado = e.detectado;
+        if (e.atualizacao === null || e.atualizacao === "") {
+          onboardingAtualizacao = null;
+        } else if (typeof e.atualizacao === "string" && e.atualizacao.trim() !== "" && e.atualizacao.length <= 40) {
+          onboardingAtualizacao = e.atualizacao.trim();
+        }
+        if (e.statusUpdate === "sem" || e.statusUpdate === "erro" || e.statusUpdate === null) onboardingStatusUpdate = e.statusUpdate;
+        render();
+      } catch (erro) {
+        contarErroInterno("entregarOnboarding", erro);
+      }
+    }
     function entregarAutoplay(entrada) {
       try {
         const atual = store.estado;
@@ -7791,6 +9287,36 @@ Steam AppID ${STEAM_APPID}`);
       dicaExibida() {
         dicaHudPendente = false;
         marcarDicaVista(storage);
+      },
+      onboardingConcluido() {
+        onboardingVisto = true;
+        marcarOnboardingVisto(storage);
+        render();
+      },
+      onboardingAcao(acao) {
+        try {
+          if (acao === "extensao") {
+            const texto3 = "extension\\dist \u2014 carregue em chrome://extensions (modo desenvolvedor) ou rode extensao.bat";
+            const nav = globalThis.navigator;
+            const w = nav?.clipboard?.writeText;
+            if (typeof w === "function") void w.call(nav?.clipboard, texto3);
+          } else if (acao === "update") {
+            onboardingStatusUpdate = null;
+            const pedir = globalThis.__ggOnboardingHost;
+            let pediu = false;
+            if (typeof pedir === "function") {
+              try {
+                pediu = pedir("update") === true;
+              } catch {
+                pediu = false;
+              }
+            }
+            if (!pediu) onboardingStatusUpdate = "erro";
+            render();
+          }
+        } catch (erro) {
+          contarErroInterno("onboardingAcao", erro);
+        }
       }
     };
     if (doc) {
@@ -7799,7 +9325,13 @@ Steam AppID ${STEAM_APPID}`);
         ui.atualizar(store.estado, config, {
           frames: 0,
           historico: [],
-          dicaHud: dicaHudPendente && store.estado.ativo && !store.estado.morto ? textoDicaHud(config) : null
+          dicaHud: dicaHudPendente && store.estado.ativo && !store.estado.morto ? textoDicaHud(config) : null,
+          onboarding: {
+            pendente: !onboardingVisto,
+            detectado: onboardingDetectado,
+            atualizacao: onboardingAtualizacao,
+            statusUpdate: onboardingStatusUpdate
+          }
         });
         listener = (evento) => {
           try {
@@ -7929,7 +9461,8 @@ Steam AppID ${STEAM_APPID}`);
       pausadoAutoplay() {
         return pausadoPlay;
       },
-      alternarPausaAutoplay
+      alternarPausaAutoplay,
+      entregarOnboarding
     };
     alvo.__GG_CORE__ = api;
     return api;

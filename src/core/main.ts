@@ -25,8 +25,10 @@ import {
   entradaHistorico,
   haversineM,
   marcarDicaVista,
+  marcarOnboardingVisto,
   MemoryStorageCore,
   montarDiagnostico,
+  onboardingPendente,
   montarPedidoAuto,
   podeDispararAuto,
   reduzirIa,
@@ -131,6 +133,7 @@ export interface ApiCore {
   entregarAutoplay(entrada: unknown): ResumoAutoplayCore | null;
   pausadoAutoplay(): boolean;
   alternarPausaAutoplay(): boolean;
+  entregarOnboarding(entrada: unknown): void;
 }
 
 interface AlvoGlobal {
@@ -187,6 +190,10 @@ export function iniciarCore(): ApiCore {
   let pausadoPlay = false;
   let resumoAutoplayHost: ResumoAutoplayCore | null = null;
   let dicaHudPendente = dicaPendente(storage);
+  let onboardingVisto = !onboardingPendente(storage);
+  let onboardingDetectado: boolean | null = null;
+  let onboardingAtualizacao: string | null = null;
+  let onboardingStatusUpdate: "sem" | "erro" | null = null;
   // Personalidade estavel por sessao: pequenos fatores de reacao/mouse/camera.
   const personalidade = criarPersonalidadeSessao();
 
@@ -213,6 +220,12 @@ export function iniciarCore(): ApiCore {
         resumoAutoplay: resumoAutoplayHost,
         dicaHud:
           dicaHudPendente && store.estado.ativo && !store.estado.morto ? textoDicaHud(config) : null,
+        onboarding: {
+          pendente: !onboardingVisto,
+          detectado: onboardingDetectado,
+          atualizacao: onboardingAtualizacao,
+          statusUpdate: onboardingStatusUpdate,
+        },
       };
       ui?.atualizar(store.estado, config, extras);
     } catch (erro) {
@@ -899,6 +912,23 @@ export function iniciarCore(): ApiCore {
     return pausadoPlay;
   }
 
+  function entregarOnboarding(entrada: unknown): void {
+    try {
+      if (!entrada || typeof entrada !== "object") return;
+      const e = entrada as Record<string, unknown>;
+      if (typeof e.detectado === "boolean") onboardingDetectado = e.detectado;
+      if (e.atualizacao === null || e.atualizacao === "") {
+        onboardingAtualizacao = null;
+      } else if (typeof e.atualizacao === "string" && e.atualizacao.trim() !== "" && e.atualizacao.length <= 40) {
+        onboardingAtualizacao = e.atualizacao.trim();
+      }
+      if (e.statusUpdate === "sem" || e.statusUpdate === "erro" || e.statusUpdate === null) onboardingStatusUpdate = e.statusUpdate;
+      render();
+    } catch (erro) {
+      contarErroInterno("entregarOnboarding", erro);
+    }
+  }
+
   function entregarAutoplay(entrada: unknown): ResumoAutoplayCore | null {
     try {
       const atual = store.estado;
@@ -1023,6 +1053,38 @@ export function iniciarCore(): ApiCore {
       dicaHudPendente = false;
       marcarDicaVista(storage);
     },
+    onboardingConcluido() {
+      onboardingVisto = true;
+      marcarOnboardingVisto(storage);
+      render();
+    },
+    onboardingAcao(acao) {
+      try {
+        if (acao === "extensao") {
+          const texto = "extension\\dist — carregue em chrome://extensions (modo desenvolvedor) ou rode extensao.bat";
+          const nav = (globalThis as {
+            navigator?: { clipboard?: { writeText?: (t: string) => Promise<void> } };
+          }).navigator;
+          const w = nav?.clipboard?.writeText;
+          if (typeof w === "function") void w.call(nav?.clipboard, texto);
+        } else if (acao === "update") {
+          onboardingStatusUpdate = null;
+          const pedir = (globalThis as { __ggOnboardingHost?: (a: string) => unknown }).__ggOnboardingHost;
+          let pediu = false;
+          if (typeof pedir === "function") {
+            try {
+              pediu = pedir("update") === true;
+            } catch {
+              pediu = false;
+            }
+          }
+          if (!pediu) onboardingStatusUpdate = "erro";
+          render();
+        }
+      } catch (erro) {
+        contarErroInterno("onboardingAcao", erro);
+      }
+    },
   };
 
   if (doc) {
@@ -1032,6 +1094,12 @@ export function iniciarCore(): ApiCore {
         frames: 0,
         historico: [],
         dicaHud: dicaHudPendente && store.estado.ativo && !store.estado.morto ? textoDicaHud(config) : null,
+        onboarding: {
+          pendente: !onboardingVisto,
+          detectado: onboardingDetectado,
+          atualizacao: onboardingAtualizacao,
+          statusUpdate: onboardingStatusUpdate,
+        },
       });
       listener = (evento: Event): void => {
         try {
@@ -1169,6 +1237,7 @@ export function iniciarCore(): ApiCore {
       return pausadoPlay;
     },
     alternarPausaAutoplay,
+    entregarOnboarding,
   };
 
   alvo.__GG_CORE__ = api;

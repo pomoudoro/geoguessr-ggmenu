@@ -3,24 +3,61 @@
   "name": "GG Locator keyless (MV3)",
   "short_name": "GG Locator",
   "version": "1.2.0",
-  "description": "Core overlay + Resolver keyless (rota B GetMetadata) no service worker; sem API key.",
+  "description": "Core overlay + Resolver keyless (rota B GetMetadata) no service worker; sem API key. GeoGuessr, OpenGuessr, WorldGuessr, FreeGuessr e Geotastic.",
   "minimum_chrome_version": "116",
   "permissions": ["storage"],
-  "host_permissions": ["https://www.geoguessr.com/*", "https://maps.googleapis.com/*"],
+  "host_permissions": [
+    "https://www.geoguessr.com/*",
+    "https://maps.googleapis.com/*",
+    "https://openguessr.com/*",
+    "https://www.openguessr.com/*",
+    "https://worldguessr.com/*",
+    "https://www.worldguessr.com/*",
+    "https://freeguessr.com/*",
+    "https://www.freeguessr.com/*",
+    "https://guesswhereyouare.com/*",
+    "https://guesswhereyouare.info/*",
+    "https://geotastic.net/*",
+    "https://www.geotastic.net/*"
+  ],
   "background": {
     "service_worker": "sw.js",
     "type": "module"
   },
   "content_scripts": [
     {
-      "matches": ["https://www.geoguessr.com/*"],
+      "matches": [
+        "https://www.geoguessr.com/*",
+        "https://openguessr.com/*",
+        "https://www.openguessr.com/*",
+        "https://worldguessr.com/*",
+        "https://www.worldguessr.com/*",
+        "https://freeguessr.com/*",
+        "https://www.freeguessr.com/*",
+        "https://guesswhereyouare.com/*",
+        "https://guesswhereyouare.info/*",
+        "https://geotastic.net/*",
+        "https://www.geotastic.net/*"
+      ],
       "all_frames": true,
       "run_at": "document_start",
       "world": "MAIN",
       "js": ["main-hook.js"]
     },
     {
-      "matches": ["https://www.geoguessr.com/*"],
+      "matches": [
+        "https://www.geoguessr.com/*",
+        "https://openguessr.com/*",
+        "https://www.openguessr.com/*",
+        "https://worldguessr.com/*",
+        "https://www.worldguessr.com/*",
+        "https://freeguessr.com/*",
+        "https://www.freeguessr.com/*",
+        "https://guesswhereyouare.com/*",
+        "https://guesswhereyouare.info/*",
+        "https://geotastic.net/*",
+        "https://www.geotastic.net/*"
+      ],
       "all_frames": true,
       "run_at": "document_end",
       "js": ["core.js", "bridge.js"]

@@ -27,6 +27,8 @@ export const VERSAO_CORE = "1.2.0";
 export const CHAVE_CONFIG = "gg_core_cfg_v1";
 /** Marca que a dica de primeira sessão do HUD já foi exibida. */
 export const CHAVE_DICA = "gg_core_dica_v1";
+/** Marca que o wizard de primeira execução (3 cartões) já foi concluído. */
+export const CHAVE_ONBOARDING = "gg_core_onboarding_v1";
 /** Duração da dica de primeira sessão no HUD (~10 s). */
 export const DICA_MS = 10_000;
 
@@ -1579,32 +1581,32 @@ export function montarLinhasHud(estado: EstadoCore, config: ConfigCore): LinhasH
   const pano = estado.pano;
   const r = estado.resposta;
   const pais = config.loc.country ? (r?.pais ?? "—") : "—";
-  if (lang === "en") {
-    const linha1 = t("en", "hud.linha1", {
+  if (lang !== "pt") {
+    const linha1 = t(lang, "hud.linha1", {
       pano: truncarPanoId(pano?.panoId ?? null),
       rodada: pano?.rodada ?? "—",
       total: pano?.total ?? "—",
       pais,
     });
     let linha2: string;
-    if (config.loc.on !== true) linha2 = t("en", "hud.off");
-    else if (!pano) linha2 = t("en", "hud.aguardando");
-    else if (estado.status === "resolvendo") linha2 = t("en", "hud.resolvendo", { pano: truncarPanoId(pano.panoId) });
+    if (config.loc.on !== true) linha2 = t(lang, "hud.off");
+    else if (!pano) linha2 = t(lang, "hud.aguardando");
+    else if (estado.status === "resolvendo") linha2 = t(lang, "hud.resolvendo", { pano: truncarPanoId(pano.panoId) });
     else if (estado.status === "erro" || (r !== null && !r.ok)) {
-      linha2 = t("en", "hud.erro", { erro: r?.erro ?? "UPSTREAM", latencia: formatarLatencia(r?.latencia_ms ?? null) });
+      linha2 = t(lang, "hud.erro", { erro: r?.erro ?? "UPSTREAM", latencia: formatarLatencia(r?.latencia_ms ?? null) });
     } else if (estado.status === "ok" && r?.ok && r.lat !== null && r.lng !== null) {
       const partes = [
         formatarCoord(r.lat, r.lng, config.loc.decimals),
         rotuloFonte(r.fonte),
         formatarLatencia(r.latencia_ms),
-        t("en", "hud.conf", { v: (r.confianca ?? confiancaDe(r.fonte)).toFixed(2) }),
+        t(lang, "hud.conf", { v: (r.confianca ?? confiancaDe(r.fonte)).toFixed(2) }),
       ];
-      if (r.cache === "hit") partes.push(t("en", "hud.cacheHit"));
+      if (r.cache === "hit") partes.push(t(lang, "hud.cacheHit"));
       if (config.loc.country === true && typeof r.onde === "string" && r.onde !== "") {
-        partes.push(t("en", "hud.onde", { onde: r.onde }));
+        partes.push(t(lang, "hud.onde", { onde: r.onde }));
       }
       linha2 = partes.join(" · ");
-    } else linha2 = t("en", "hud.aguardando");
+    } else linha2 = t(lang, "hud.aguardando");
     linha2 += sufixoPistasHud(estado, lang);
     return { linha1, linha2 };
   }
@@ -1656,8 +1658,8 @@ function sufixoPistasHud(estado: EstadoCore, lang: Idioma): string {
 
 export function resumoContadores(estado: EstadoCore, lang: Idioma = "pt"): string {
   const c = estado.contadores;
-  if (lang === "en") {
-    return t("en", "hud.contadores", {
+  if (lang !== "pt") {
+    return t(lang, "hud.contadores", {
       eventos: c.eventos,
       panos: c.panos,
       ok: c.ok,
@@ -1673,7 +1675,7 @@ export function resumoContadores(estado: EstadoCore, lang: Idioma = "pt"): strin
 // Onboarding, presets, blocos do painel, tooltips, cabeçalho e diagnóstico
 // ---------------------------------------------------------------------------
 
-export type PresetId = "legit" | "auto-pin" | "autoplay-solo";
+export type PresetId = "legit" | "auto-pin" | "autoplay-solo" | "competitive";
 
 export interface PresetCore {
   id: PresetId;
@@ -1745,6 +1747,25 @@ export const PRESETS: readonly PresetCore[] = [
       },
       play: { on: true, mode: "solo", requeue: true, max_hour: 6, cooldown_s: 10, max_loss: 3, legit: false, legit_mode: "vitorias", legit_cada: 3 },
       custom: { on: true, mode: "espelhar", chance: 50, cooldown_s: 20 },
+      diag: { frames: false },
+    },
+  },
+  {
+    id: "competitive",
+    rotulo: "Competitivo",
+    subtitulo: "Ranqueado (opt-in)",
+    descricao:
+      "Competitive Solo/Team: auto-pin + humanizer, fila ranqueada com requeue (3/h, cooldown 60 s, para após 3 derrotas). Exige assinatura e confirmação.",
+    patch: {
+      auto: { pin: true, submit: true, only_move: true, delay: 400, jitter: 120 },
+      human: {
+        on: true, perfil: "auto", offset: true, mouse: true, actions: true, max_daily: 30,
+        range: "off", range_min: 3500, range_max: 4700,
+        janela_inicio: 0, janela_fim: 24, fadiga_apos: 10, max_derrotas: 3,
+        pausa_min: 15, pausa_max: 45, pausa_longa_min: 60, pausa_longa_max: 180, pausa_longa_apos: 5,
+      },
+      play: { on: true, mode: "competitive", requeue: true, max_hour: 3, cooldown_s: 60, max_loss: 3, legit: false, legit_mode: "vitorias", legit_cada: 3 },
+      custom: { on: false, mode: "espelhar", chance: 50, cooldown_s: 20 },
       diag: { frames: false },
     },
   },
@@ -1933,7 +1954,8 @@ export function dicaControle(id: string): string {
 export function textoDicaHud(config: Pick<ConfigCore, "cfg"> | null | undefined): string {
   const hotkey = rotuloTecla(config?.cfg.hotkey ?? "RSHIFT");
   const kill = rotuloTecla(config?.cfg.kill ?? "F9");
-  if ((config?.cfg.lang ?? "pt") === "en") return t("en", "hud.dica", { hotkey, kill });
+  const lang = config?.cfg.lang ?? "pt";
+  if (lang !== "pt") return t(lang, "hud.dica", { hotkey, kill });
   return `${hotkey} painel · F7 pausa · ${kill} desliga`;
 }
 
@@ -1951,6 +1973,26 @@ export function marcarDicaVista(storage: StorageLike | null | undefined): boolea
   if (!storage) return false;
   try {
     storage.setItem(CHAVE_DICA, "1");
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** `true` quando o wizard de primeira execução ainda não foi concluído neste navegador. */
+export function onboardingPendente(storage: StorageLike | null | undefined): boolean {
+  if (!storage) return true;
+  try {
+    return storage.getItem(CHAVE_ONBOARDING) !== "1";
+  } catch {
+    return true;
+  }
+}
+
+export function marcarOnboardingVisto(storage: StorageLike | null | undefined): boolean {
+  if (!storage) return false;
+  try {
+    storage.setItem(CHAVE_ONBOARDING, "1");
     return true;
   } catch {
     return false;
@@ -2027,7 +2069,7 @@ export function estadoCabecalho(
   const pausado = extras.pausadoAutoplay === true || resumo?.pausado === true;
   if (estado.morto) {
     return {
-      texto: idioma === "en" ? t("en", "status.paradoKill") : "Parado: kill switch",
+      texto: idioma === "pt" ? "Parado: kill switch" : t(idioma, "status.paradoKill"),
       pausado,
       parado: true,
       variante: "parado",
@@ -2039,7 +2081,7 @@ export function estadoCabecalho(
     (resumo.fase === "abortado" || resumo.fase === "parado")
   ) {
     return {
-      texto: idioma === "en" ? t("en", "status.parado", { motivo: resumo.motivoParada }) : `Parado: ${resumo.motivoParada}`,
+      texto: idioma === "pt" ? `Parado: ${resumo.motivoParada}` : t(idioma, "status.parado", { motivo: resumo.motivoParada }),
       pausado,
       parado: true,
       variante: "parado",
@@ -2047,7 +2089,7 @@ export function estadoCabecalho(
   }
   if (pausado) {
     return {
-      texto: idioma === "en" ? t("en", "status.pausado") : "Pausado (F7)",
+      texto: idioma === "pt" ? "Pausado (F7)" : t(idioma, "status.pausado"),
       pausado: true,
       parado: false,
       variante: "pausa",
@@ -2055,7 +2097,7 @@ export function estadoCabecalho(
   }
   if (estado.status === "ok" && estado.resposta?.ok === true) {
     return {
-      texto: idioma === "en" ? t("en", "status.ok") : "Pano resolvido",
+      texto: idioma === "pt" ? "Pano resolvido" : t(idioma, "status.ok"),
       pausado: false,
       parado: false,
       variante: "ok",
@@ -2063,7 +2105,7 @@ export function estadoCabecalho(
   }
   if (estado.status === "erro") {
     return {
-      texto: idioma === "en" ? t("en", "status.erro") : "Erro no pano",
+      texto: idioma === "pt" ? "Erro no pano" : t(idioma, "status.erro"),
       pausado: false,
       parado: false,
       variante: "erro",
@@ -2071,14 +2113,14 @@ export function estadoCabecalho(
   }
   if (estado.status === "resolvendo") {
     return {
-      texto: idioma === "en" ? t("en", "status.resolvendo") : "Resolvendo pano",
+      texto: idioma === "pt" ? "Resolvendo pano" : t(idioma, "status.resolvendo"),
       pausado: false,
       parado: false,
       variante: "neutro",
     };
   }
   return {
-    texto: idioma === "en" ? t("en", "status.aguardando") : "Aguardando pano",
+    texto: idioma === "pt" ? "Aguardando pano" : t(idioma, "status.aguardando"),
     pausado: false,
     parado: false,
     variante: "neutro",
@@ -2099,15 +2141,16 @@ export function montarDiagnostico(dados: DadosDiagnostico): string {
   const agora = dados.agora ?? new Date();
   const { estado, config } = dados;
   const resumo = dados.autoplay ?? null;
-  if ((config.cfg.lang ?? "pt") === "en") {
+  const idioma = config.cfg.lang ?? "pt";
+  if (idioma !== "pt") {
     const en: string[] = [];
-    en.push(t("en", "diag.titulo"));
-    en.push(t("en", "diag.gerado", { ts: agora.toISOString() }));
-    en.push(t("en", "diag.versao", { v: VERSAO_CORE }));
-    en.push(t("en", "diag.versoesApp", { v: resumoVersoes() }));
-    en.push(t("en", "diag.asar", { v: resumoAsar(), id: STEAM_APPID }));
+    en.push(t(idioma, "diag.titulo"));
+    en.push(t(idioma, "diag.gerado", { ts: agora.toISOString() }));
+    en.push(t(idioma, "diag.versao", { v: VERSAO_CORE }));
+    en.push(t(idioma, "diag.versoesApp", { v: resumoVersoes() }));
+    en.push(t(idioma, "diag.asar", { v: resumoAsar(), id: STEAM_APPID }));
     en.push(
-      t("en", "diag.estado", {
+      t(idioma, "diag.estado", {
         status: estado.status,
         ativo: estado.ativo,
         morto: estado.morto,
@@ -2117,24 +2160,24 @@ export function montarDiagnostico(dados: DadosDiagnostico): string {
         modo: estado.pano?.modo ?? "—",
       }),
     );
-    en.push(t("en", "diag.contadores", { v: resumoContadores(estado, "en") }));
+    en.push(t(idioma, "diag.contadores", { v: resumoContadores(estado, idioma) }));
     if (estado.ultimaAuto !== null) {
       en.push(
-        t("en", "diag.ultimaAcao", {
+        t(idioma, "diag.ultimaAcao", {
           acao: estado.ultimaAuto.acao,
           motivo: estado.ultimaAuto.motivo,
           ts: estado.ultimaAuto.ts,
         }),
       );
     }
-    en.push(t("en", "diag.configEfetiva"));
+    en.push(t(idioma, "diag.configEfetiva"));
     en.push(JSON.stringify(config, null, 2));
-    en.push(t("en", "diag.autoplay"));
-    en.push(t("en", "diag.playOn", { on: config.play.on === true, pausado: dados.pausadoAutoplay === true }));
+    en.push(t(idioma, "diag.autoplay"));
+    en.push(t(idioma, "diag.playOn", { on: config.play.on === true, pausado: dados.pausadoAutoplay === true }));
     en.push(
       resumo === null
-        ? t("en", "diag.hostSemResumo")
-        : t("en", "diag.hostResumo", {
+        ? t(idioma, "diag.hostSemResumo")
+        : t(idioma, "diag.hostResumo", {
             fase: resumo.fase,
             pausado: resumo.pausado,
             motivo: resumo.motivoParada ?? "—",
@@ -2148,7 +2191,7 @@ export function montarDiagnostico(dados: DadosDiagnostico): string {
           }),
     );
     en.push(
-      t("en", "diag.legit", {
+      t(idioma, "diag.legit", {
         on: config.play.legit === true,
         modo: config.play.legit_mode,
         cada: config.play.legit_cada,
@@ -2159,12 +2202,12 @@ export function montarDiagnostico(dados: DadosDiagnostico): string {
       }),
     );
     const errosEn = (dados.historico ?? []).filter((e) => typeof e.erro === "string" && e.erro !== "");
-    en.push(t("en", "diag.ultimosErros", { n: errosEn.length }));
-    if (errosEn.length === 0) en.push(t("en", "diag.nenhum"));
+    en.push(t(idioma, "diag.ultimosErros", { n: errosEn.length }));
+    if (errosEn.length === 0) en.push(t(idioma, "diag.nenhum"));
     else {
       for (const e of errosEn.slice(-5)) {
         en.push(
-          t("en", "diag.erroLinha", {
+          t(idioma, "diag.erroLinha", {
             ts: e.ts,
             erro: e.erro ?? "—",
             auto: e.auto ?? "—",

@@ -6,7 +6,9 @@ import {
   extrairEventoDueloWS,
   extrairMetaDaRodada,
   extrairPanoIdDeLocationHealth,
+  extrairPanoIdDeUrl,
   extrairPanoIdsDeFrameWS,
+  extrairPanoIdsDeTexto,
   jsonParaExpressao,
   mesclarMetaRodada,
   montarExpressaoConsumirAutoPins,
@@ -327,10 +329,13 @@ test("expressões de entrega e fila AUTO", () => {
 import { parseArgsHost, USO_HOST } from "../src/host/node-cdp/cli.js";
 import {
   AUTO_PIN_BINDING,
+  ONBOARDING_BINDING,
   montarExpressaoAplicarConfigAuto,
+  montarExpressaoEntregarOnboarding,
   montarExpressaoEntregarPalpite,
   montarExpressaoEntregarRespostaArmada,
   montarExpressaoInstalarAutoPin,
+  montarExpressaoInstalarOnboarding,
   montarExpressaoProntidaoAuto,
 } from "../src/host/node-cdp/parse.js";
 
@@ -419,6 +424,62 @@ test("expressoes AUTO: instalar com binding, palpite, config explicita e prontid
   const semCore = new Function("window", `return ${armada}`)({});
   assert.deepEqual(semCore, { entregue: false, tReadyMs: null, respostaOk: false });
   assert.ok(!armada.includes("<"), "sem < cru");
+});
+
+test("expressoes de onboarding: hook com binding, pedido de update e entrega do estado", () => {
+  const instalar = montarExpressaoInstalarOnboarding();
+  assert.ok(instalar.includes(ONBOARDING_BINDING), "binding default citado");
+  assert.match(instalar, /__ggOnboardingHost/);
+  const glob: Record<string, any> = {};
+  new Function("globalThis", instalar)(glob);
+  assert.equal(typeof glob.__ggOnboardingHost, "function");
+  assert.equal(glob.__ggOnboardingHost("update"), false, "sem binding devolve false");
+  assert.equal(glob.__ggOnboardingHost("outra"), false, "acao desconhecida nao avisa");
+  const avisos: string[] = [];
+  glob[ONBOARDING_BINDING] = (payload: string) => {
+    avisos.push(payload);
+  };
+  assert.equal(glob.__ggOnboardingHost("update"), true);
+  assert.equal(avisos.length, 1);
+  const payload = JSON.parse(avisos[0] ?? "") as Record<string, unknown>;
+  assert.equal(payload.acao, "update");
+  assert.ok(typeof payload.ts === "number" && Number.isFinite(payload.ts));
+  assert.equal(glob.__ggOnboardingHost("extensao"), true);
+  assert.equal((JSON.parse(avisos[1] ?? "") as Record<string, unknown>).acao, "extensao");
+  assert.ok(montarExpressaoInstalarOnboarding("__customBind").includes("__customBind"));
+  assert.ok(!montarExpressaoInstalarOnboarding("a b;c").includes("a b;c"), "nome de binding e sanitizado");
+
+  const entregues: unknown[] = [];
+  const janela = {
+    __GG_CORE__: {
+      entregarOnboarding: (e: unknown) => {
+        entregues.push(e);
+        return true;
+      },
+    },
+  };
+  const expr = montarExpressaoEntregarOnboarding({ detectado: true, atualizacao: "1.3.0", statusUpdate: null });
+  assert.match(expr, /entregarOnboarding\(/);
+  new Function("window", expr)(janela);
+  assert.equal(entregues.length, 1);
+  assert.deepEqual(entregues[0], { detectado: true, atualizacao: "1.3.0", statusUpdate: null });
+  assert.equal(new Function("window", `return ${expr}`)({}), null, "sem core devolve null");
+  assert.ok(!montarExpressaoEntregarOnboarding({ atualizacao: "</script>\u2028" }).includes("<"), "sem < cru");
+});
+
+test("parseArgsHost: --lang aceita os 5 idiomas", () => {
+  const padrao = parseArgsHost([]);
+  assert.equal(padrao.ok, true);
+  if (padrao.ok) assert.equal(padrao.args.lang, "pt");
+  for (const lang of ["pt", "en", "es", "fr", "de"]) {
+    const r = parseArgsHost(["--lang", lang]);
+    assert.equal(r.ok, true, `aceita --lang ${lang}`);
+    if (r.ok) assert.equal(r.args.lang, lang);
+  }
+  for (const argv of [["--lang", "it"], ["--lang"], ["--lang", "PT"], ["--lang", "pt "]]) {
+    assert.equal(parseArgsHost(argv).ok, false, `rejeita ${argv.join(" ")}`);
+  }
+  assert.ok(USO_HOST.includes("--lang"));
 });
 
 test("parseArgsHost: flags S3 do humanizer (range e sessao)", () => {
@@ -1210,4 +1271,72 @@ test("escolherSlotEmoji: preferida -> aleatório -> fallback hotkey 1/primeiro",
   assert.equal(escolherSlotEmoji(slots, rnd, () => 0.999999)?.hotkey, "3");
   // espelhar hotkey preferida existente
   assert.equal(escolherSlotEmoji(slots, { ...decisaoBase, hotkeyPreferida: "3" })?.hotkey, "3");
+});
+
+test("adapters de clones: panoId de URLs, JSON e textos (OpenGuessr/WorldGuessr/FreeGuessr/Geotastic)", () => {
+  const P1 = "8gzc_5BP-ACBDvCSGoGFkw";
+  const P2 = "YEKVDHlvSTAGY1VFL4SolQ";
+  const P3 = "1B5eQeo_WrfGr4lLaZpoug";
+  const P4 = "myc6ix0aHYUxNnSZ-JaUlg";
+  const HEX_P1 = Buffer.from(P1, "latin1").toString("hex");
+
+  // OpenGuessr: tiles streetviewpixels com panoid
+  assert.equal(
+    extrairPanoIdDeUrl(`https://streetviewpixels-pa.googleapis.com/v1/tile?cb_client=apiv3&panoid=${P1}&x=1&y=2&zoom=3`),
+    P1,
+  );
+  assert.equal(
+    extrairPanoIdDeUrl(`https://streetviewpixels-pa.googleapis.com/v1/tile?cb_client=maps_sv.tactile&panoid=${P1}&x=0&y=0&zoom=2&nbt=1&fover=2`),
+    P1,
+  );
+  // OpenGuessr/Geotastic: embed/links Google Maps
+  assert.equal(
+    extrairPanoIdDeUrl(`https://www.google.com/maps/embed/v1/streetview?location=-15.8,-47.9&heading=10&pitch=0&panoramaId=${P2}&key=fake`),
+    P2,
+  );
+  assert.equal(extrairPanoIdDeUrl(`https://www.google.com/maps/@?api=1&map_action=pano&pano=${P3}&heading=0&pitch=0`), P3);
+  // Geotastic: endpoint com panoId
+  assert.equal(extrairPanoIdDeUrl(`https://geotastic.net/api/getPanoramaDownloadLinks.php?panoId=${P4}`), P4);
+  // FreeGuessr: wrapper de iframe com k & p (k so identifica o formato; valor nunca e lido)
+  assert.equal(
+    extrairPanoIdDeUrl(`https://freeguesser.com/mirror/1.0.1114/streetview?k=FAKE_KEY_VALUE&p=${P1}&l=-15.8,-47.9&heading=0`),
+    P1,
+  );
+  assert.equal(extrairPanoIdDeUrl(`/streetview?p=${P1}&k=FAKE`), P1);
+  // p sem k nao e aceito; parametro generico invalido nao passa
+  assert.equal(extrairPanoIdDeUrl(`https://exemplo.com/pagina?p=${P1}`), null);
+  assert.equal(extrairPanoIdDeUrl("https://exemplo.com/pagina?page=2&p=abc"), null);
+  assert.equal(extrairPanoIdDeUrl("https://exemplo.com/?pano=curto"), null);
+  assert.equal(extrairPanoIdDeUrl(""), null);
+  assert.equal(extrairPanoIdDeUrl("nao e url"), null);
+  // hex-44 e URL-encoded tambem normalizam
+  assert.equal(extrairPanoIdDeUrl(`https://exemplo.com/?panoramaId=${HEX_P1}`), P1);
+  assert.equal(
+    extrairPanoIdDeUrl(`https://streetviewpixels-pa.googleapis.com/v1/tile?cb_client=apiv3&panoid=${encodeURIComponent(P2)}`),
+    P2,
+  );
+
+  // JSON de WS/API dos clones (WorldGuessr/Geotastic/OpenGuessr)
+  assert.deepEqual(extrairPanoIdsDeTexto(JSON.stringify({ type: "newRoundData", data: { panoId: P1, round: 2 } })), [P1]);
+  assert.deepEqual(extrairPanoIdsDeTexto(JSON.stringify({ panoid: P2 })), [P2]);
+  assert.deepEqual(extrairPanoIdsDeTexto(JSON.stringify({ data: { panorama_id: HEX_P1 } })), [P1]);
+  // JSON aninhado com URL de tile/embed
+  assert.deepEqual(
+    extrairPanoIdsDeTexto(JSON.stringify({ url: `https://www.google.com/maps/embed/v1/streetview?panoramaId=${P3}&key=x` })),
+    [P3],
+  );
+  // texto nao-JSON com URL de wrapper do FreeGuessr / par panoid sem URL completa
+  assert.deepEqual(
+    extrairPanoIdsDeTexto(`<iframe src="https://freeguesser.com/mirror/1.0.1114/streetview?k=FAKE&p=${P4}&l=1,2"></iframe>`),
+    [P4],
+  );
+  assert.deepEqual(extrairPanoIdsDeTexto(`panoid=${P2}&x=0`), [P2]);
+  // formatos invalidos / textos sem pano nao geram falso positivo
+  assert.deepEqual(extrairPanoIdsDeTexto(""), []);
+  assert.deepEqual(extrairPanoIdsDeTexto(JSON.stringify({ panoId: "curto", url: "https://exemplo.com/img.png" })), []);
+  assert.deepEqual(extrairPanoIdsDeTexto("a".repeat(200)), []);
+  // respeita o limite
+  const multi = JSON.stringify([{ panoId: P1 }, { panoId: P2 }, { panoId: P3 }, { panoId: P4 }]);
+  assert.deepEqual(extrairPanoIdsDeTexto(multi, 2), [P1, P2]);
+  assert.equal(extrairPanoIdsDeTexto(multi, 99).length, 4);
 });

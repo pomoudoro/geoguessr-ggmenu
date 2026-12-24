@@ -48,9 +48,11 @@ import {
   type ResumoAutoplayCore,
 } from "./nucleo.js";
 import {
+  IDIOMAS,
   dicaControleLang,
   detalheControleLang,
   introLang,
+  normalizarIdioma,
   notaLang,
   presetTextoLang,
   rotuloAbaLang,
@@ -70,6 +72,17 @@ import {
 } from "./tierlist.js";
 import { resumoPistas } from "./pistas.js";
 
+export interface OnboardingUi {
+  /** `true` enquanto o wizard de primeira execução não foi concluído. */
+  pendente: boolean;
+  /** Steam + jogo detectados automaticamente (host/launcher); `null` = desconhecido. */
+  detectado?: boolean | null;
+  /** Versão nova já conhecida pelo host (aviso de update); `null` = nenhuma. */
+  atualizacao?: string | null;
+  /** Resultado da última checagem manual disparada pelo cartão 3 (`"sem"` = checado sem novidade). */
+  statusUpdate?: "sem" | "erro" | null;
+}
+
 export interface ExtrasUi {
   frames?: number;
   historico?: readonly EntradaHistorico[];
@@ -78,6 +91,7 @@ export interface ExtrasUi {
   resumoAutoplay?: ResumoAutoplayCore | null;
   /** Texto da dica de primeira sessão no HUD; `null` depois de exibida. */
   dicaHud?: string | null;
+  onboarding?: OnboardingUi | null;
 }
 
 export interface AcoesUi {
@@ -93,6 +107,8 @@ export interface AcoesUi {
   alternarPausa(): void;
   copiarDiagnostico(): void;
   dicaExibida(): void;
+  onboardingConcluido?(): void;
+  onboardingAcao?(acao: "extensao" | "update"): void;
 }
 
 export interface UiCore {
@@ -193,7 +209,7 @@ const ROTULOS_OPCOES: Record<string, Record<string, string>> = {
 };
 
 function langDe(config: Pick<ConfigCore, "cfg"> | null | undefined): Idioma {
-  return config?.cfg?.lang === "en" ? "en" : "pt";
+  return normalizarIdioma(config?.cfg?.lang) ?? "pt";
 }
 
 function tt(lang: Idioma, chave: ChaveTexto, vars?: Record<string, string | number | boolean>): string {
@@ -627,6 +643,34 @@ const CSS = `
 
 @keyframes gg-pop { from { opacity: 0; transform: translateY(-5px) scale(.995); } to { opacity: 1; transform: none; } }
 @keyframes gg-hud-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+
+/* onboarding (A3): wizard de primeira execucao (3 cartoes) */
+.gg-onb {
+  position: fixed; inset: 0; z-index: 30; display: flex; align-items: center; justify-content: center;
+  padding: 16px; pointer-events: auto; background: rgba(3, 7, 12, .58);
+}
+.gg-onb-card {
+  width: 500px; max-width: calc(100vw - 24px); max-height: calc(100vh - 32px); overflow: auto;
+  padding: 16px 18px 14px; border-radius: 16px; border: 1px solid var(--gg-line-forte);
+  background: linear-gradient(180deg, rgba(14, 22, 32, .99), rgba(8, 13, 19, .99));
+  box-shadow: 0 28px 70px rgba(0, 0, 0, .66), 0 0 0 1px rgba(255, 255, 255, .025) inset;
+}
+.gg-onb-top { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+.gg-onb-titulo { font-size: 10px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--gg-blue); }
+.gg-onb-top .gg-selo { margin-left: auto; }
+.gg-onb-card .gg-mini { cursor: pointer; }
+.gg-onb-card-tit { margin: 0 0 8px; font-size: 17px; font-weight: 700; color: #f2f7fc; }
+.gg-onb-card-txt { margin: 0 0 12px; color: var(--gg-text2); font-size: 12.5px; line-height: 1.55; white-space: pre-line; }
+.gg-onb-status {
+  margin: 0 0 10px; padding: 7px 9px; border-radius: 8px; border: 1px solid var(--gg-line);
+  background: rgba(124, 196, 255, .07); color: #b9d6f2; font-size: 11.5px; line-height: 1.45;
+}
+.gg-onb-status[data-tom="ok"] { color: #8de8bd; border-color: rgba(52, 211, 153, .35); background: rgba(52, 211, 153, .09); }
+.gg-onb-status[data-tom="aviso"] { color: #fcd34d; border-color: rgba(251, 191, 36, .38); background: rgba(251, 191, 36, .09); }
+.gg-onb-acoes { display: flex; gap: 8px; flex-wrap: wrap; margin: 4px 0 12px; }
+.gg-onb-acoes .gg-botao, .gg-onb-nav .gg-botao, .gg-onb-rodape .gg-mini { cursor: pointer; }
+.gg-onb-rodape { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding-top: 10px; border-top: 1px solid var(--gg-line); }
+.gg-onb-nav { display: inline-flex; gap: 8px; margin-left: auto; }
 .gg-idioma { display: inline-flex; align-items: center; }
 .gg-idioma select { background: #0d1722; color: #e6edf5; border: 1px solid #223243; border-radius: 6px; padding: 2px 4px; font: inherit; font-size: 11px; cursor: pointer; }
 .gg-meta-busca { display: flex; gap: 8px; align-items: center; margin-bottom: 10px; flex-wrap: wrap; }
@@ -707,7 +751,7 @@ function htmlControles(itens: readonly EspecificacaoControle[], lang: Idioma): s
 
 function htmlAbas(lang: Idioma): string {
   const grupos = BLOCOS_PAINEL.map((b) => {
-    const rotuloBloco = lang === "en" && b.id === "resolver" ? "Resolver" : b.rotulo;
+    const rotuloBloco = lang !== "pt" && b.id === "resolver" ? tt(lang, "ui.resolver") : b.rotulo;
     const botoes = b.abas
       .map((id) => {
         const a = ABAS.find((x) => x.id === id);
@@ -860,6 +904,33 @@ function htmlPresets(lang: Idioma): string {
   }).join("");
 }
 
+function htmlOnboarding(lang: Idioma): string {
+  return `<div class="gg-onb" data-onb style="display:none" role="dialog" aria-modal="true" aria-label="${escaparAtributo(tt(lang, "onb.titulo"))}">
+  <section class="gg-onb-card">
+    <div class="gg-onb-top">
+      <span class="gg-onb-titulo">${escaparAtributo(tt(lang, "onb.titulo"))}</span>
+      <span class="gg-selo" data-onb-passo></span>
+      <button type="button" class="gg-mini" data-onb-fechar aria-label="${escaparAtributo(tt(lang, "onb.fechar"))}">×</button>
+    </div>
+    <h3 class="gg-onb-card-tit" data-onb-card-titulo></h3>
+    <p class="gg-onb-card-txt" data-onb-card-texto></p>
+    <p class="gg-onb-status" data-onb-steam style="display:none"></p>
+    <p class="gg-onb-status" data-onb-update style="display:none"></p>
+    <div class="gg-onb-acoes" data-onb-acoes style="display:none">
+      <button type="button" class="gg-botao" data-onb-extensao>${escaparAtributo(tt(lang, "onb.cartao3.extensao"))}</button>
+      <button type="button" class="gg-botao" data-onb-update-btn>${escaparAtributo(tt(lang, "onb.cartao3.update"))}</button>
+    </div>
+    <div class="gg-onb-rodape">
+      <button type="button" class="gg-mini" data-onb-pular>${escaparAtributo(tt(lang, "onb.pular"))}</button>
+      <span class="gg-onb-nav">
+        <button type="button" class="gg-botao" data-onb-anterior>${escaparAtributo(tt(lang, "onb.anterior"))}</button>
+        <button type="button" class="gg-botao gg-botao-destaque" data-onb-proximo>${escaparAtributo(tt(lang, "onb.proximo"))}</button>
+      </span>
+    </div>
+  </section>
+</div>`;
+}
+
 function htmlPainel(lang: Idioma): string {
   const abasHtml = htmlAbas(lang);
   const corpoHtml = ABAS.map((a) => htmlSecao(a.id, lang)).join("");
@@ -875,7 +946,7 @@ function htmlPainel(lang: Idioma): string {
             <span class="gg-subtitulo">${escaparAtributo(tt(lang, "ui.subtitulo"))}</span>
           </span>
           <span class="gg-status" data-status data-variante="neutro" role="status" title="${escaparAtributo(tt(lang, "ui.statusTitle"))}">${escaparAtributo(tt(lang, "status.aguardando"))}</span>
-          <span class="gg-idioma"><select data-idioma title="${escaparAtributo(tt(lang, "ui.idiomaTitle"))}" aria-label="${escaparAtributo(tt(lang, "ui.idiomaAria"))}"><option value="pt"${lang === "pt" ? " selected" : ""}>PT</option><option value="en"${lang === "en" ? " selected" : ""}>EN</option></select></span>
+          <span class="gg-idioma"><select data-idioma title="${escaparAtributo(tt(lang, "ui.idiomaTitle"))}" aria-label="${escaparAtributo(tt(lang, "ui.idiomaAria"))}">${IDIOMAS.map((id) => `<option value="${id}"${lang === id ? " selected" : ""}>${id.toUpperCase()}</option>`).join("")}</select></span>
           <button type="button" class="gg-btn gg-pausa" data-acao="pausa" title="${escaparAtributo(tt(lang, "ui.pausaTitle"))}" style="display:none">${escaparAtributo(tt(lang, "ui.pausar"))}</button>
           <button type="button" class="gg-icone gg-kill" data-acao="kill" title="${escaparAtributo(tt(lang, "ui.killBtn", { tecla: "F9" }))}" aria-label="${escaparAtributo(tt(lang, "ui.killBtn", { tecla: "F9" }))}">${SVG_POWER}</button>
           <button type="button" class="gg-icone" data-acao="fechar" title="${escaparAtributo(tt(lang, "ui.fecharBtn", { tecla: "RShift" }))}" aria-label="${escaparAtributo(tt(lang, "ui.fecharBtn", { tecla: "RShift" }))}">×</button>
@@ -889,7 +960,8 @@ function htmlPainel(lang: Idioma): string {
       </div>
       <div class="gg-corpo">${corpoHtml}</div>
       <div class="gg-rodape" data-hint-atalhos>${escaparAtributo(tt(lang, "ui.hint", { hotkey: "RShift", kill: "F9" }))}</div>
-    </div>`;
+    </div>
+    ${htmlOnboarding(lang)}`;
 }
 
 export function criarUi(doc: Document, acoes: AcoesUi, configInicial: ConfigCore): UiCore {
@@ -925,6 +997,8 @@ export function criarUi(doc: Document, acoes: AcoesUi, configInicial: ConfigCore
   let dicaMostrada = false;
   let dicaTimer: ReturnType<typeof setTimeout> | null = null;
   let copiarTimer: ReturnType<typeof setTimeout> | null = null;
+  let onbCartao = 0;
+  let onbConcluido = false;
 
   function q<T extends Element>(seletor: string): T | null {
     return shadow.querySelector<T>(seletor);
@@ -1052,6 +1126,7 @@ export function criarUi(doc: Document, acoes: AcoesUi, configInicial: ConfigCore
     if (sel) sel.value = lang;
     renderizarMeta(configAnterior);
     if (estadoAnterior) atualizarResumo(estadoAnterior, configAnterior, extrasAnteriores);
+    atualizarOnboarding(configAnterior, extrasAnteriores);
   }
 
   function desenharMapa(canvas: HTMLCanvasElement, estado: EstadoCore, config: ConfigCore): void {
@@ -1392,9 +1467,11 @@ export function criarUi(doc: Document, acoes: AcoesUi, configInicial: ConfigCore
     setTexto("[data-resumo-palpite]", estado.palpite ? formatarCoord(estado.palpite.lat, estado.palpite.lng, config.loc.decimals) : "—");
     setTexto("[data-resumo-dist]", formatarDistancia(distanciaPalpiteM(estado)));
     const panoTxt = estado.pano
-      ? lang === "en"
-        ? `${estado.pano.panoId} · round ${estado.pano.rodada ?? "—"}/${estado.pano.total ?? "—"}`
-        : `${estado.pano.panoId} · rodada ${estado.pano.rodada ?? "—"}/${estado.pano.total ?? "—"}`
+      ? tt(lang, "ui.panoRodada", {
+          pano: estado.pano.panoId,
+          rodada: estado.pano.rodada ?? "—",
+          total: estado.pano.total ?? "—",
+        })
       : "—";
     setTexto("[data-resumo-pano]", panoTxt);
     const copiarBtn = q<HTMLButtonElement>("[data-copiar-coord]");
@@ -1610,6 +1687,78 @@ export function criarUi(doc: Document, acoes: AcoesUi, configInicial: ConfigCore
     }, DICA_MS);
   }
 
+  function atualizarOnboarding(config: ConfigCore, extras: ExtrasUi): void {
+    const onb = q<HTMLElement>("[data-onb]");
+    if (!onb) return;
+    const lang = langDe(config);
+    const info = extras.onboarding;
+    const pendente = info?.pendente === true && !onbConcluido && config.cfg.streamer !== true;
+    if (!pendente) {
+      onb.style.display = "none";
+      return;
+    }
+    onb.style.display = "flex";
+    if (onbCartao < 0 || onbCartao > 2) onbCartao = 0;
+    const atual = onbCartao + 1;
+    const hotkey = rotuloTecla(config.cfg.hotkey);
+    const kill = rotuloTecla(config.cfg.kill);
+    setTexto("[data-onb-passo]", tt(lang, "onb.passo", { atual, total: 3 }));
+    setTexto("[data-onb-card-titulo]", tt(lang, `onb.cartao${atual}.titulo` as ChaveTexto));
+    setTexto(
+      "[data-onb-card-texto]",
+      tt(lang, `onb.cartao${atual}.texto` as ChaveTexto, { hotkey, kill }),
+    );
+    const steamEl = q<HTMLElement>("[data-onb-steam]");
+    if (steamEl) {
+      if (atual === 2 && typeof info?.detectado === "boolean") {
+        steamEl.style.display = "";
+        steamEl.textContent = tt(
+          lang,
+          info.detectado ? "onb.cartao2.detectado" : "onb.cartao2.naoDetectado",
+        );
+        steamEl.dataset.tom = info.detectado ? "ok" : "aviso";
+      } else {
+        steamEl.style.display = "none";
+      }
+    }
+    const updEl = q<HTMLElement>("[data-onb-update]");
+    if (updEl) {
+      const disp = info?.atualizacao;
+      if (atual === 3 && typeof disp === "string" && disp !== "") {
+        updEl.style.display = "";
+        updEl.textContent = tt(lang, "onb.cartao3.updateDisponivel", { versao: disp });
+        updEl.dataset.tom = "aviso";
+      } else if (atual === 3 && info?.statusUpdate === "sem") {
+        updEl.style.display = "";
+        updEl.textContent = tt(lang, "onb.cartao3.semAtualizacao");
+        updEl.dataset.tom = "ok";
+      } else if (atual === 3 && info?.statusUpdate === "erro") {
+        updEl.style.display = "";
+        updEl.textContent = tt(lang, "onb.cartao3.updateErro");
+        updEl.dataset.tom = "aviso";
+      } else {
+        updEl.style.display = "none";
+      }
+    }
+    const acoesEl = q<HTMLElement>("[data-onb-acoes]");
+    if (acoesEl) acoesEl.style.display = atual === 3 ? "flex" : "none";
+    const ant = q<HTMLButtonElement>("[data-onb-anterior]");
+    if (ant) ant.style.display = atual > 1 ? "" : "none";
+    const prox = q<HTMLButtonElement>("[data-onb-proximo]");
+    if (prox) prox.textContent = tt(lang, atual === 3 ? "onb.concluir" : "onb.proximo");
+    const extBtn = q<HTMLButtonElement>("[data-onb-extensao]");
+    if (extBtn) extBtn.textContent = tt(lang, "onb.cartao3.extensao");
+    const updBtn = q<HTMLButtonElement>("[data-onb-update-btn]");
+    if (updBtn) updBtn.textContent = tt(lang, "onb.cartao3.update");
+  }
+
+  function concluirOnboarding(): void {
+    onbConcluido = true;
+    const onb = q<HTMLElement>("[data-onb]");
+    if (onb) onb.style.display = "none";
+    acoes.onboardingConcluido?.();
+  }
+
   function limparHudStreamer(): void {
     const hud = q<HTMLElement>("[data-hud]");
     if (hud) {
@@ -1675,6 +1824,7 @@ export function criarUi(doc: Document, acoes: AcoesUi, configInicial: ConfigCore
     atualizarPistas(estado, config);
     atualizarDiag(estado, config, extras);
     atualizarMapa(estado, config);
+    atualizarOnboarding(config, extras);
   }
 
   function abrirAba(id: string): void {
@@ -1818,6 +1968,32 @@ export function criarUi(doc: Document, acoes: AcoesUi, configInicial: ConfigCore
   const aoClicar = (evento: Event): void => {
     const alvo = evento.target as Element | null;
     if (!alvo) return;
+    if (alvo.closest("[data-onb-fechar]") || alvo.closest("[data-onb-pular]")) {
+      concluirOnboarding();
+      return;
+    }
+    if (alvo.closest("[data-onb-anterior]")) {
+      if (onbCartao > 0) onbCartao--;
+      atualizarOnboarding(ultimaConfig, ultimosExtras);
+      return;
+    }
+    if (alvo.closest("[data-onb-proximo]")) {
+      if (onbCartao < 2) {
+        onbCartao++;
+        atualizarOnboarding(ultimaConfig, ultimosExtras);
+      } else {
+        concluirOnboarding();
+      }
+      return;
+    }
+    if (alvo.closest("[data-onb-extensao]")) {
+      acoes.onboardingAcao?.("extensao");
+      return;
+    }
+    if (alvo.closest("[data-onb-update-btn]")) {
+      acoes.onboardingAcao?.("update");
+      return;
+    }
     if (alvo.closest("[data-copiar-coord]")) {
       copiarCoordenada();
       return;
@@ -1868,7 +2044,8 @@ export function criarUi(doc: Document, acoes: AcoesUi, configInicial: ConfigCore
       return;
     }
     if (alvo && alvo.hasAttribute("data-idioma")) {
-      acoes.setConfig({ "cfg.lang": (alvo as HTMLSelectElement).value });
+      const lang = normalizarIdioma((alvo as HTMLSelectElement).value);
+      if (lang) acoes.setConfig({ "cfg.lang": lang });
       return;
     }
     if (alvo && alvo.hasAttribute("data-meta-tier")) {

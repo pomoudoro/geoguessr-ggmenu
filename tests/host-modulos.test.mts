@@ -370,8 +370,22 @@ test("hub: allow-list, validacao pura e patch de config estrito", () => {
   assert.equal(validarPatchConfigHub({ custom: { cooldown_s: 4 } }).ok, false);
   assert.equal(validarPatchConfigHub({ auto: { delay: 3001 } }).ok, false);
   assert.equal(validarPatchConfigHub({ auto: { jitter: -1 } }).ok, false);
-  assert.equal(validarPatchConfigHub({ cfg: { lang: "es" } }).ok, false);
+  assert.equal(validarPatchConfigHub({ cfg: { lang: "es" } }).ok, true);
+  assert.equal(validarPatchConfigHub({ cfg: { lang: "fr" } }).ok, true);
+  assert.equal(validarPatchConfigHub({ cfg: { lang: "de" } }).ok, true);
+  assert.equal(validarPatchConfigHub({ cfg: { lang: "it" } }).ok, false);
   assert.equal(validarPatchConfigHub({ cfg: { streamer: 1 } }).ok, false);
+  // Preset competitivo (opt-in) e modo de fila ranqueada aceitos pelo hub.
+  const comp = validarPatchConfigHub({ preset: "competitive" });
+  assert.equal(comp.ok, true);
+  if (comp.ok) assert.equal(comp.patch.preset, "competitive");
+  const compPlay = validarPatchConfigHub({ play: { mode: "competitive", max_hour: 3, cooldown_s: 60, max_loss: 3 } });
+  assert.equal(compPlay.ok, true);
+  if (compPlay.ok) {
+    assert.equal(compPlay.patch.play?.mode, "competitive");
+    assert.equal(compPlay.patch.play?.max_hour, 3);
+  }
+  assert.equal(validarPatchConfigHub({ play: { mode: "competitive", max_hour: 61 } }).ok, false);
   assert.equal(validarPatchConfigHub({}).ok, true);
 });
 

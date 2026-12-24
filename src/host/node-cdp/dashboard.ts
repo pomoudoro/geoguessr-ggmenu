@@ -15,6 +15,7 @@ import {
   type ResumoTelemetria,
 } from "./telemetry.js";
 import { LIMITE_CORPO_PONTE_BYTES, LIMITE_PONTE_POR_MINUTO_PADRAO, LimiteTaxaPonte, tokenPonteValido } from "./bridge.js";
+import type { Idioma } from "../../core/i18n.js";
 
 export interface HeatmapDados {
   colunas: number;
@@ -473,6 +474,7 @@ export function gerarDashboardHtml(dados: DadosDashboard): string {
               <option value="legit">Legit</option>
               <option value="auto-pin">Auto-pin</option>
               <option value="autoplay-solo">Autoplay solo</option>
+              <option value="competitive">Competitivo (opt-in)</option>
             </select>
           </label>
           <label>Modo
@@ -552,6 +554,9 @@ export function gerarDashboardHtml(dados: DadosDashboard): string {
             <select data-hub-campo="lang">
               <option value="pt">pt</option>
               <option value="en">en</option>
+              <option value="es">es</option>
+              <option value="fr">fr</option>
+              <option value="de">de</option>
             </select>
           </label>
           <label class="inline"><input type="checkbox" data-hub-campo="legit"> Legit</label>
@@ -922,6 +927,10 @@ function hubInit() {
   if (presetEl) presetEl.addEventListener("change", async function () {
     if (!presetEl.value) return;
     var escolhido = presetEl.value;
+    if (escolhido === "competitive") {
+      var okCompetitivo = window.confirm("Preset Competitivo (opt-in): exige assinatura e ativa auto-pin, humanizer e fila ranqueada Competitive Solo/Team (3/h, cooldown 60 s, para apos 3 derrotas). O host vai marcar, clicar GUESS e entrar em filas ranqueadas. Confirmar?");
+      if (!okCompetitivo) { presetEl.value = ""; return; }
+    }
     try {
       await hub("config", { preset: escolhido });
       hubDirty = false;
@@ -1065,7 +1074,7 @@ export type ResultadoValidacaoHub =
   | { ok: true; acao: AcaoHub; dados: Record<string, unknown> }
   | { ok: false; status: number; erro: string };
 
-export type PresetHub = "legit" | "auto-pin" | "autoplay-solo";
+export type PresetHub = "legit" | "auto-pin" | "autoplay-solo" | "competitive";
 
 export interface PatchPlayHub {
   on?: boolean;
@@ -1116,7 +1125,7 @@ export interface PatchAutoHub {
 }
 
 export interface PatchCfgHub {
-  lang?: "pt" | "en";
+  lang?: Idioma;
   streamer?: boolean;
 }
 
@@ -1164,7 +1173,12 @@ function lerEnumerado(obj: Record<string, unknown>, chave: string, opcoes: reado
 export function validarPatchConfigHub(dados: Record<string, unknown>): { ok: true; patch: PatchConfigHub } | { ok: false; motivo: string } {
   const patch: PatchConfigHub = {};
   if (dados.preset !== undefined) {
-    if (dados.preset !== "legit" && dados.preset !== "auto-pin" && dados.preset !== "autoplay-solo") {
+    if (
+      dados.preset !== "legit" &&
+      dados.preset !== "auto-pin" &&
+      dados.preset !== "autoplay-solo" &&
+      dados.preset !== "competitive"
+    ) {
       return { ok: false, motivo: "preset invalido" };
     }
     patch.preset = dados.preset;
@@ -1247,7 +1261,7 @@ export function validarPatchConfigHub(dados: Record<string, unknown>): { ok: tru
     if (o === null) return { ok: false, motivo: "cfg deve ser objeto" };
     const g: Record<string, unknown> = {};
     const erro = primeiroErro([
-      lerEnumerado(o, "lang", ["pt", "en"], g),
+      lerEnumerado(o, "lang", ["pt", "en", "es", "fr", "de"], g),
       lerBooleano(o, "streamer", g),
     ]);
     if (erro !== null) return { ok: false, motivo: `cfg.${erro}` };

@@ -60,6 +60,7 @@ export interface ArgsHost {
   emojiCooldownS: number;
   playerId: string | null;
   streamer: boolean;
+  lang: string;
   webhookUrl: string | null;
   bridgePort: number;
   bridgeToken: string | null;
@@ -128,6 +129,7 @@ export const USO_HOST = `Uso: node dist/host/node-cdp/cli.js [opcoes]
   --emoji-cooldown-s <n>     cooldown minimo entre reacoes em s, 5..120 (default 20)
   --player-id <id>           playerId proprio (default: descobre no localStorage do jogo)
   --streamer / --no-streamer modo streamer: HUD/painel limpos (default: desligado)
+  --lang <p>                 idioma do painel/HUD: pt|en|es|fr|de (default: pt)
   --webhook-url <url>        POST JSON em parada/falhas do autoplay (http/https)
   --bridge-port <n>          porta local da ponte de chat/automacao em 127.0.0.1 (0 desliga)
   --bridge-token <t>         token opcional da ponte (header x-bridge-token/Bearer)
@@ -205,6 +207,7 @@ export function parseArgsHost(argv: readonly string[]): ResultadoArgsHost {
     emojiCooldownS: 20,
     playerId: null,
     streamer: false,
+    lang: "pt",
     webhookUrl: null,
     bridgePort: 0,
     bridgeToken: null,
@@ -594,6 +597,15 @@ export function parseArgsHost(argv: readonly string[]): ResultadoArgsHost {
         args.playerId = v;
         break;
       }
+      case "--lang": {
+        const v = pegar();
+        if (v === null) return { ok: false, erro: "faltou valor para --lang" };
+        if (v !== "pt" && v !== "en" && v !== "es" && v !== "fr" && v !== "de") {
+          return { ok: false, erro: `--lang invalido: ${v}` };
+        }
+        args.lang = v;
+        break;
+      }
       case "--webhook-url": {
         const v = pegar();
         if (v === null) return { ok: false, erro: "faltou valor para --webhook-url" };
@@ -740,6 +752,7 @@ async function main(): Promise<void> {
     emojiCooldownS: args.emojiCooldownS,
     playerId: args.playerId,
     streamer: args.streamer,
+    lang: args.lang,
     webhookUrl: args.webhookUrl,
     bridgePort: args.bridgePort,
     bridgeToken: args.bridgeToken,

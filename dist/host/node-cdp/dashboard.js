@@ -426,6 +426,7 @@ export function gerarDashboardHtml(dados) {
               <option value="legit">Legit</option>
               <option value="auto-pin">Auto-pin</option>
               <option value="autoplay-solo">Autoplay solo</option>
+              <option value="competitive">Competitivo (opt-in)</option>
             </select>
           </label>
           <label>Modo
@@ -505,6 +506,9 @@ export function gerarDashboardHtml(dados) {
             <select data-hub-campo="lang">
               <option value="pt">pt</option>
               <option value="en">en</option>
+              <option value="es">es</option>
+              <option value="fr">fr</option>
+              <option value="de">de</option>
             </select>
           </label>
           <label class="inline"><input type="checkbox" data-hub-campo="legit"> Legit</label>
@@ -875,6 +879,10 @@ function hubInit() {
   if (presetEl) presetEl.addEventListener("change", async function () {
     if (!presetEl.value) return;
     var escolhido = presetEl.value;
+    if (escolhido === "competitive") {
+      var okCompetitivo = window.confirm("Preset Competitivo (opt-in): exige assinatura e ativa auto-pin, humanizer e fila ranqueada Competitive Solo/Team (3/h, cooldown 60 s, para apos 3 derrotas). O host vai marcar, clicar GUESS e entrar em filas ranqueadas. Confirmar?");
+      if (!okCompetitivo) { presetEl.value = ""; return; }
+    }
     try {
       await hub("config", { preset: escolhido });
       hubDirty = false;
@@ -1039,7 +1047,10 @@ function lerEnumerado(obj, chave, opcoes, alvo) {
 export function validarPatchConfigHub(dados) {
     const patch = {};
     if (dados.preset !== undefined) {
-        if (dados.preset !== "legit" && dados.preset !== "auto-pin" && dados.preset !== "autoplay-solo") {
+        if (dados.preset !== "legit" &&
+            dados.preset !== "auto-pin" &&
+            dados.preset !== "autoplay-solo" &&
+            dados.preset !== "competitive") {
             return { ok: false, motivo: "preset invalido" };
         }
         patch.preset = dados.preset;
@@ -1131,7 +1142,7 @@ export function validarPatchConfigHub(dados) {
             return { ok: false, motivo: "cfg deve ser objeto" };
         const g = {};
         const erro = primeiroErro([
-            lerEnumerado(o, "lang", ["pt", "en"], g),
+            lerEnumerado(o, "lang", ["pt", "en", "es", "fr", "de"], g),
             lerBooleano(o, "streamer", g),
         ]);
         if (erro !== null)

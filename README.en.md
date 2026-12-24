@@ -10,9 +10,9 @@
 
 **Overlay (HUD + panel) + keyless resolver + local minimap + AUTO-PIN/GUESS with humanized mouse + Humanizer + Quickplay Autoplay** for **GeoGuessr Duels** — both in the Steam app (via CDP, no injection) and as an MV3 extension for Chromium browsers (Chrome/Edge).
 
-> **100% keyless** · no API key · no injection · no telemetry · no admin · **PT/EN** · [README em português](README.md)
+> **100% keyless** · no API key · no injection · no telemetry · no admin · **PT/EN/ES/FR/DE** · [README em português](README.md)
 
-| `329` unit tests | `Node 24.15.0` portable runtime bundled | `Steam` app 3478870 | `Chrome/Edge` ≥ 116 |
+| `336` unit tests | `Node 24.15.0` portable runtime bundled | `Steam` app 3478870 | `Chrome/Edge` ≥ 116 |
 |---|---|---|---|
 | `node:test`, 0 fail | `node\node.exe` SHA-256 verified | CDP host + Core | MV3 extension |
 
@@ -52,7 +52,7 @@ Silent install: `geoguessr-menu-v1.2.0-setup.exe /silent /dir "C:\GeoGuessrMenu"
 1. Download `geoguessr-menu-v1.2.0.zip`, extract it (e.g. `C:\GeoGuessrMenu`) and run `instalar.bat` (or `instalar.bat -Verificar`). The portable Node 24 is included as `node\node.exe`.
 2. Open the game through one of the launchers (`iniciar-steam.bat`, `iniciar-steam-autopin.bat`, `iniciar-steam-auto.bat`, `iniciar-steam-auto-legit.bat`, `iniciar-steam-team.bat`, `iniciar-steam-nomove.bat` or `iniciar-steam-nmpz.bat`).
 
-In either option, the first-session tip shows in the HUD for ~10 s (`RShift painel · F7 pausa · F9 desliga`). Press `RShift` to open the panel and choose a preset (**Legit** / **Auto-pin** / **Autoplay solo**), the language (**PT/EN** in the header), the **META** tab (42-country tier list and clues) or enable "Avançado" for DIAG/CFG.
+In either option, the first-session tip shows in the HUD for ~10 s (`RShift painel · F7 pausa · F9 desliga`) and the panel opens a **3-card onboarding wizard** (welcome, Steam/game detection, update + extension helper). Press `RShift` to open the panel and choose a preset (**Legit** / **Auto-pin** / **Autoplay solo** / opt-in **Competitive**), the language (**PT/EN/ES/FR/DE** in the header), the **META** tab (42-country tier list and clues) or enable "Avançado" for DIAG/CFG. The launcher also auto-detects Steam/game, prints an update notice and shows a tray icon (`-SemTray` / `-SemUpdate` disable them).
 
 > Building from source: `npm ci && npm run build && npm run build:core && npm run build:ext && npm run empacotar && npm run build:installer` produces the ZIP and `.exe` in `release/`.
 
@@ -69,8 +69,8 @@ In either option, the first-session tip shows in the HUD for ~10 s (`RShift pain
 ## What it does
 
 - **Pano HUD**: pano ID, round, country, coordinates, distance to guess, source and resolution latency (2 lines, top-left).
-- **GG panel (`RShift`)**: dark "slate glass" UI with preset cards (**Legit**, **Auto-pin**, **Autoplay solo**), a **PT/EN** language selector in the header, live status + **Pause/Resume** + kill switch, 5 blocks (Resolver / AUTO / Humanizer / Autoplay / CUSTOM) and basic/Advanced grouping. Without "Advanced" you get 15 essential controls and 7 tabs (including **META**); "Advanced" reveals all 46 controls (42 editable + 4 buttons) and 9 tabs (`DIAG`/`CFG`). Preferences live in `localStorage` (`gg_core_cfg_v1`).
-- **PT/EN i18n**: panel, HUD, presets, tooltips and diagnostics are translated through a central dictionary (`src/core/i18n.ts`); `cfg.lang` defaults to `pt` and English is selected in the header. Data and existing IDs never change.
+- **GG panel (`RShift`)**: dark "slate glass" UI with preset cards (**Legit**, **Auto-pin**, **Autoplay solo**, **Competitive**), a **PT/EN/ES/FR/DE** language selector in the header, live status + **Pause/Resume** + kill switch, 5 blocks (Resolver / AUTO / Humanizer / Autoplay / CUSTOM) and basic/Advanced grouping. Without "Advanced" you get 15 essential controls and 7 tabs (including **META**); "Advanced" reveals all 46 controls (42 editable + 4 buttons) and 9 tabs (`DIAG`/`CFG`). Preferences live in `localStorage` (`gg_core_cfg_v1`).
+- **PT/EN/ES/FR/DE i18n**: panel, HUD, presets, tooltips, onboarding and diagnostics are translated through central dictionaries (`src/core/i18n.ts` + ES/FR/DE catalogs); `cfg.lang` defaults to `pt`, selected in the header or via host `--lang`. Data and existing IDs never change.
 - **META tier list**: a **META** tab with 42 countries in tiers **S/A/B/C**, plates, driving side, landscape, bollards, road lines and a clue; local search in PT or EN (accent-insensitive, any field) and tier filter, no network.
 - **Keyless resolver**: resolves country and approximate coordinates for the current pano through the public `GetMetadata` route (no API key), with a one-shot keyless fallback route (`rota: "b"|"c"`) when the primary route exhausts retries. Network source: `keyless-rpc`; `manual` is also supported. Local cache per `panoId` with TTL, expired-cache fallback at ×0.5 confidence, retry with backoff+jitter for `UPSTREAM`/`TIMEOUT`, **single-flight per `panoId`** (concurrent calls for the same pano share one fetch/cache/log) and status/reason diagnostics.
 - **Local minimap**: Web Mercator projection, pano/guess markers, guess line, haversine distance, zoom and styles — no external tiles; land/water mask that never shifts the final guess click.
@@ -82,8 +82,9 @@ In either option, the first-session tip shows in the HUD for ~10 s (`RShift pain
 - **Streamer mode and kill switch**: `--streamer` hides HUD/panel/tip; `F9` tears down the overlay and stops work immediately.
 - **Verifiable distribution**: deterministic ZIP with `ARQUIVOS.sha256` and an `.exe` installer whose payload is encrypted with **AES-256-CBC + HMAC-SHA256** (PBKDF2-HMAC-SHA256, 100k iterations), decrypted only in memory after HMAC validation; ZIP and `.exe` hashes ship as release assets.
 - **Local OCR + optional country model (Stage 4)**: embedded WASM OCR (`tesseract.js`, Apache-2.0, ~8.3 MB in `dist/ocr/`, `eng+por`) reads signs/street names/language from the pano screenshot with zero network; clue heuristics (`core/pistas.ts`) combine plates, TLD, phone, currency, script and country names (115-country centroids). The optional **GeoCLIP** pack (~210 MB, ONNX q4 via onnxruntime-web, MIT/Apache-2.0) is installed with one hub click, verified by pinned size + SHA-256, runs 100% locally (~30 s CPU), and is never required.
-- **Quality**: 329 unit tests (`node:test`), TypeScript/esbuild builds, GitHub Actions CI (tests, builds, `core.js` parity, keyless/browser-safe guards) and recorded live verification in [docs/TESTES.md](docs/TESTES.md).
-- **MV3 browser extension**: ships the same Core bundle plus a keyless service worker resolver and a bridge that detects the page `panoId`.
+- **Quality**: 336 unit tests (`node:test`, 335 pass + 1 optional skipped), TypeScript/esbuild builds, GitHub Actions CI (tests, builds, `core.js` parity, keyless/browser-safe guards) and recorded live verification in [docs/TESTES.md](docs/TESTES.md).
+- **Onboarding and launcher (Stage 5)**: first-run 3-card wizard (welcome/shortcuts, host-provided Steam/game detection, update + extension helper) persisted in `gg_core_onboarding_v1`; the launcher auto-detects Steam/game via registry + `libraryfolders.vdf`, starts Steam when closed, shows an update notice (local cache + GitHub, `-SemUpdate` disables), runs a tray icon with menu (dashboard HTML, logs, extension helper, exit; `-SemTray` disables) and `extensao.bat` validates hashes, opens the folder, copies the path and opens `edge://extensions`/`chrome://extensions`.
+- **MV3 browser extension**: ships the same Core bundle plus a keyless service worker resolver and a bridge that detects the page `panoId` on GeoGuessr and, through main-hook adapters, on open-source clones **OpenGuessr**, **WorldGuessr**, **FreeGuessr** and **Geotastic** (tile/embed/FreeGuessr wrapper URLs, WS/API JSON, DOM and resources; no network, never copies clone API keys from URLs).
 
 ---
 
@@ -141,10 +142,10 @@ Other launcher options: `-Jogo <exe>`, `-Porta <n>` (CDP, default 9222), `-Durac
 
 The extension is ready in `extension/dist/` (also included in the ZIP):
 
-1. Run `extensao.bat` or open `edge://extensions` / `chrome://extensions`.
+1. Run `extensao.bat` (validates hashes, opens the folder, copies the path and opens `edge://extensions` / `chrome://extensions`) or open the extensions page directly.
 2. Enable **Developer mode**.
 3. Click **Load unpacked** and select `extension/dist`.
-4. Open `https://www.geoguessr.com/`, sign in, and use the HUD and panel (`RShift`) as in the Steam app.
+4. Open `https://www.geoguessr.com/`, sign in, and use the HUD and panel (`RShift`) as in the Steam app. The manifest also matches OpenGuessr (`openguessr.com`), WorldGuessr (`worldguessr.com`), FreeGuessr (`freeguessr.com` + `guesswhereyouare.info` assets) and Geotastic (`geotastic.net`); live validation on clones requires accounts on those sites and has not been performed.
 
 ```text
   geoguessr.com page
@@ -243,7 +244,7 @@ On the ceded match the guess target is replaced by a random point 1,500–4,500 
 
 ## Host flags (advanced)
 
-`node dist\host\node-cdp\cli.js --help` lists everything, including: `--port`, `--core`, `--cache-dir`, `--log-dir`, `--selectors`, `--duration-ms`, `--connect-timeout-ms`, `--once`, `--onde/--no-onde`, `--auto-pin/--no-auto-pin`, `--auto-submit/--no-auto-submit`, `--auto-only-move/--no-auto-only-move`, `--auto-delay`, `--auto-jitter`, `--human/--no-human`, `--human-profile`, `--probe/--no-probe`, `--autoplay/--no-autoplay`, `--autoplay-mode`, `--autoplay-requeue/--no-autoplay-requeue`, `--autoplay-max-hour`, `--autoplay-cooldown-s`, `--autoplay-max-loss`, `--autoplay-legit/--no-autoplay-legit`, `--autoplay-legit-mode`, `--autoplay-legit-cada`, `--emoji-react/--no-emoji-react`, `--emoji-mode`, `--emoji-chance`, `--emoji-cooldown-s`, `--player-id`, `--streamer/--no-streamer`, `--webhook-url`, `--bridge-port`, `--bridge-token`, `--dashboard-port`, `--snapshots/--no-snapshots`, `--data-dir`, `--remote-config/--no-remote-config`, `--remote-config-url`, `--ocr/--no-ocr`, `--ocr-timeout-ms`, `--ia/--no-ia`, `--ia-timeout-ms`, `--geoclip-dir`.
+`node dist\host\node-cdp\cli.js --help` lists everything, including: `--port`, `--core`, `--cache-dir`, `--log-dir`, `--selectors`, `--duration-ms`, `--connect-timeout-ms`, `--once`, `--onde/--no-onde`, `--auto-pin/--no-auto-pin`, `--auto-submit/--no-auto-submit`, `--auto-only-move/--no-auto-only-move`, `--auto-delay`, `--auto-jitter`, `--human/--no-human`, `--human-profile`, `--probe/--no-probe`, `--autoplay/--no-autoplay`, `--autoplay-mode`, `--autoplay-requeue/--no-autoplay-requeue`, `--autoplay-max-hour`, `--autoplay-cooldown-s`, `--autoplay-max-loss`, `--autoplay-legit/--no-autoplay-legit`, `--autoplay-legit-mode`, `--autoplay-legit-cada`, `--emoji-react/--no-emoji-react`, `--emoji-mode`, `--emoji-chance`, `--emoji-cooldown-s`, `--player-id`, `--streamer/--no-streamer`, `--lang`, `--webhook-url`, `--bridge-port`, `--bridge-token`, `--dashboard-port`, `--snapshots/--no-snapshots`, `--data-dir`, `--remote-config/--no-remote-config`, `--remote-config-url`, `--ocr/--no-ocr`, `--ocr-timeout-ms`, `--ia/--no-ia`, `--ia-timeout-ms`, `--geoclip-dir`.
 
 Exit codes: `0` graceful shutdown, `1` invalid arguments, `2` CDP unreachable or preparation failure.
 
@@ -251,8 +252,9 @@ Exit codes: `0` graceful shutdown, `1` invalid arguments, `2` CDP unreachable or
 
 ## Testing status
 
-- **Unit tests**: `npm test` → **329 tests, 328 pass, 0 fail, 1 optional skipped** (the real GeoCLIP inference test runs when `GG_GEOCLIP_DIR` points to the installed pack; the real OCR test runs against `dist/ocr/` + `tests/fixtures/ocr-sample.png`). Suites: `core`, `features`, `etapa2`, `i18n-meta`, `host-cdp`, `host-modulos`, `resolver`, `ocr`, `geoclip`, `pistas`, plus resolver/metadata/cli updates.
+- **Unit tests**: `npm test` → **336 tests, 335 pass, 0 fail, 1 optional skipped** (the real GeoCLIP inference test runs when `GG_GEOCLIP_DIR` points to the installed pack; the real OCR test runs against `dist/ocr/` + `tests/fixtures/ocr-sample.png`). Suites: `core`, `features`, `etapa2`, `i18n-meta`, `host-cdp`, `host-modulos`, `resolver`, `ocr`, `geoclip`, `pistas`, `extension-adapters`, `launchers`, plus resolver/metadata/cli updates.
 - **v1.2.0 features**: PT/EN i18n, META tier list, dashboard hub (`POST /api/hub`) and resolver single-flight are unit/HTTP tested (token, rate limit, body limit, allow-list, strict config patch, HTML card).
+- **Stage 5 (5 languages, onboarding, tray, Competitive preset, clone adapters)**: unit/static tested; the Competitive preset's live ranked cycle requires an active subscription (only placement/league behavior was observed live earlier with the free account), and clone adapters have no live validation yet (no accounts/access on those sites). Stage 5 live session summary in [docs/TESTES.md](docs/TESTES.md) §15.
 - **Legit mode, Team, No Move/NMPZ**: implemented and covered by unit tests and launcher `-DryRun`; live multiplayer verification is blocked by the account restriction until 2026-12-31 (Quickplay/Competitive need a cleared account/subscription), so the real match cycle has not been observed yet.
 - **Live STEAM playtests** (2026-12-17 and 2026-12-24) and full limitations are recorded in [docs/TESTES.md](docs/TESTES.md). Kill switch `F9` was exercised live on 2026-12-24 on the singleplayer daily challenge. The installer has no commercial code-signing certificate, so SmartScreen may warn; verify the release hashes instead.
 
@@ -266,7 +268,7 @@ npm run build                         # tsc -> dist/host, dist/resolver, dist/co
 npm run build:ocr                     # rebuild embedded OCR runtime (dist/ocr/, ~8.3 MB)
 npm run build:core                    # esbuild -> dist/core/core.js (IIFE bundle)
 npm run build:ext                     # esbuild -> extension/dist/* + build-manifest.json
-npm test                              # build:test + node --test (329 tests)
+npm test                              # build:test + node --test (336 tests)
 npm run empacotar                     # portable Node + clean staging + deterministic release ZIP
 npm run build:installer               # packs again + builds encrypted release .exe
 ```
@@ -282,8 +284,8 @@ CI (`.github/workflows/ci.yml`) runs tests, builds, checks `dist/core/core.js` =
 - **No API key** in code, bundles or extension; the installer and packager fail if `AIza...` appears.
 - **Network source**: `keyless-rpc` — the public `GetMetadata` route (no key), with keyless fallback, used to discover pano country/coordinates; `manual` is a local alternative. OCR and GeoCLIP run 100% locally (no network during inference); the only optional download is the GeoCLIP pack, started by you in the hub and verified against pinned SHA-256 hashes.
 - **No telemetry**: nothing is sent to project servers. Cache (`data/cache/`) and logs (`data/logs/`) are local and Git-ignored.
-- **Update/remote config**: the host only makes HTTPS requests to GitHub (release API and signed envelope raw file) when `--remote-config` is on or through the hub button; no telemetry.
-- The host uses only the game's local CDP (`127.0.0.1:9222`); the extension requests only `storage` and host permissions for `geoguessr.com` and `maps.googleapis.com`.
+- **Update/remote config**: the host only makes HTTPS requests to GitHub (release API and signed envelope raw file) when `--remote-config` is on or through the hub/onboarding button; the launcher performs one lightweight GitHub `releases/latest` request at startup unless `-SemUpdate` (or `GG_NO_UPDATE=1`) is set; no telemetry.
+- The host uses only the game's local CDP (`127.0.0.1:9222`); the extension requests only `storage` and host permissions for `geoguessr.com`, `maps.googleapis.com`, OpenGuessr (`openguessr.com`), WorldGuessr (`worldguessr.com`), FreeGuessr (`freeguessr.com`, assets on `guesswhereyouare.info`) and Geotastic (`geotastic.net`). Clone names/domains are only manifest entries; no clone API key or cookie is read, copied or embedded.
 - The panel map is drawn locally (Web Mercator + haversine), with no external tiles.
 
 ---
