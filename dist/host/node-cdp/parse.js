@@ -390,6 +390,14 @@ export function montarExpressaoEntregarRespostaArmada(resposta) {
 export function montarExpressaoEntregarOnde(onde) {
     return `(() => { const core = window.__GG_CORE__; return core && typeof core.entregarOnde === "function" ? core.entregarOnde(${jsonParaExpressao(onde)}) : null; })()`;
 }
+/** Expressão que entrega pistas de OCR/heuristica ao core da pagina. */
+export function montarExpressaoEntregarPistas(entrada) {
+    return `(() => { const core = window.__GG_CORE__; return core && typeof core.entregarPistas === "function" ? core.entregarPistas(${jsonParaExpressao(entrada)}) : null; })()`;
+}
+/** Expressão que entrega o resultado do modelo local de pais ao core da pagina. */
+export function montarExpressaoEntregarIa(entrada) {
+    return `(() => { const core = window.__GG_CORE__; return core && typeof core.entregarIa === "function" ? core.entregarIa(${jsonParaExpressao(entrada)}) : null; })()`;
+}
 /** Expressão que lê a fila de auto-pins do host, sem consumir. */
 export function montarExpressaoLerAutoPins() {
     return "(globalThis.__ggAutoPinsHost || [])";

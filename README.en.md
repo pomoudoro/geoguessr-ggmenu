@@ -12,7 +12,7 @@
 
 > **100% keyless** · no API key · no injection · no telemetry · no admin · **PT/EN** · [README em português](README.md)
 
-| `293` unit tests | `Node 24.15.0` portable runtime bundled | `Steam` app 3478870 | `Chrome/Edge` ≥ 116 |
+| `329` unit tests | `Node 24.15.0` portable runtime bundled | `Steam` app 3478870 | `Chrome/Edge` ≥ 116 |
 |---|---|---|---|
 | `node:test`, 0 fail | `node\node.exe` SHA-256 verified | CDP host + Core | MV3 extension |
 
@@ -72,7 +72,7 @@ In either option, the first-session tip shows in the HUD for ~10 s (`RShift pain
 - **GG panel (`RShift`)**: dark "slate glass" UI with preset cards (**Legit**, **Auto-pin**, **Autoplay solo**), a **PT/EN** language selector in the header, live status + **Pause/Resume** + kill switch, 5 blocks (Resolver / AUTO / Humanizer / Autoplay / CUSTOM) and basic/Advanced grouping. Without "Advanced" you get 15 essential controls and 7 tabs (including **META**); "Advanced" reveals all 46 controls (42 editable + 4 buttons) and 9 tabs (`DIAG`/`CFG`). Preferences live in `localStorage` (`gg_core_cfg_v1`).
 - **PT/EN i18n**: panel, HUD, presets, tooltips and diagnostics are translated through a central dictionary (`src/core/i18n.ts`); `cfg.lang` defaults to `pt` and English is selected in the header. Data and existing IDs never change.
 - **META tier list**: a **META** tab with 42 countries in tiers **S/A/B/C**, plates, driving side, landscape, bollards, road lines and a clue; local search in PT or EN (accent-insensitive, any field) and tier filter, no network.
-- **Keyless resolver**: resolves country and approximate coordinates for the current pano through the public `GetMetadata` route (no API key). Single network source: `keyless-rpc`; `manual` is also supported. Local cache per `panoId` with TTL, expired-cache fallback at ×0.5 confidence, retry with backoff+jitter for `UPSTREAM`/`TIMEOUT`, **single-flight per `panoId`** (concurrent calls for the same pano share one fetch/cache/log) and status/reason diagnostics.
+- **Keyless resolver**: resolves country and approximate coordinates for the current pano through the public `GetMetadata` route (no API key), with a one-shot keyless fallback route (`rota: "b"|"c"`) when the primary route exhausts retries. Network source: `keyless-rpc`; `manual` is also supported. Local cache per `panoId` with TTL, expired-cache fallback at ×0.5 confidence, retry with backoff+jitter for `UPSTREAM`/`TIMEOUT`, **single-flight per `panoId`** (concurrent calls for the same pano share one fetch/cache/log) and status/reason diagnostics.
 - **Local minimap**: Web Mercator projection, pano/guess markers, guess line, haversine distance, zoom and styles — no external tiles; land/water mask that never shifts the final guess click.
 - **AUTO-PIN + GUESS**: places the resolved guess on the map and optionally clicks GUESS; by default only on Move rounds (`auto.only_move`). Retries and DOM fallback when CDP times out.
 - **Humanizer**: per-profile spatial offset (never 0 m; rare 0.5–3 km tail), lognormal delay (1.5–6 s), Bezier mouse with overshoot/micro-pauses, 60–140 ms press time, Street View camera actions (`zoom`, `drag`, `scan360`, `andar`) and minimap gestures.
@@ -81,7 +81,8 @@ In either option, the first-session tip shows in the HUD for ~10 s (`RShift pain
 - **Local dashboard and hub**: dark dashboard at `http://127.0.0.1:8765/` (KPIs, heatmap, country performance, urgency/time, autoplay, map clicks and rounds) plus a **Control Center** card (autoplay on/off, pause/resume, preset/mode/legit/emoji/language, status and recent logs) backed by `POST /api/hub`. Telemetry JSONL, PNG+JSON snapshots, optional webhook and a local HTTP bridge (`127.0.0.1:8787`).
 - **Streamer mode and kill switch**: `--streamer` hides HUD/panel/tip; `F9` tears down the overlay and stops work immediately.
 - **Verifiable distribution**: deterministic ZIP with `ARQUIVOS.sha256` and an `.exe` installer whose payload is encrypted with **AES-256-CBC + HMAC-SHA256** (PBKDF2-HMAC-SHA256, 100k iterations), decrypted only in memory after HMAC validation; ZIP and `.exe` hashes ship as release assets.
-- **Quality**: 293 unit tests (`node:test`), TypeScript/esbuild builds, GitHub Actions CI (tests, builds, `core.js` parity, keyless/browser-safe guards) and recorded live verification in [docs/TESTES.md](docs/TESTES.md).
+- **Local OCR + optional country model (Stage 4)**: embedded WASM OCR (`tesseract.js`, Apache-2.0, ~8.3 MB in `dist/ocr/`, `eng+por`) reads signs/street names/language from the pano screenshot with zero network; clue heuristics (`core/pistas.ts`) combine plates, TLD, phone, currency, script and country names (115-country centroids). The optional **GeoCLIP** pack (~210 MB, ONNX q4 via onnxruntime-web, MIT/Apache-2.0) is installed with one hub click, verified by pinned size + SHA-256, runs 100% locally (~30 s CPU), and is never required.
+- **Quality**: 329 unit tests (`node:test`), TypeScript/esbuild builds, GitHub Actions CI (tests, builds, `core.js` parity, keyless/browser-safe guards) and recorded live verification in [docs/TESTES.md](docs/TESTES.md).
 - **MV3 browser extension**: ships the same Core bundle plus a keyless service worker resolver and a bridge that detects the page `panoId`.
 
 ---
@@ -200,7 +201,9 @@ Held keys do not repeat; invalid or reserved keybinds (`F3`, `F4`, `F7`) are rej
 
 With `--dashboard-port 8765`, `http://127.0.0.1:8765/` (and `/api/dados`) renders an inline-HTML dashboard (no external dependencies): 8 KPIs, Web Mercator click heatmap, country performance, urgency distribution, guess timing, autoplay summary, map clicks, round table, and the **Control Center** card (hub). The page is also written to `data/dashboard.html`.
 
-`POST /api/hub` accepts JSON `{"acao": "...", ...}` (≤ 4 KB), with the optional token from `--bridge-token` (`x-bridge-token` or `Authorization: Bearer`), a rate limit of ~90 req/min, and the allow-list `status`, `logs`, `autoplay-on`, `autoplay-off`, `pausar`, `retomar`, `config`, `emoji`, `update-check`, `update-instalar`, `update-rollback`, `remote-config-refresh`. Responses are `200 {"ok":true,"acao":"...","resultado":...}` or `4xx/5xx {"ok":false,"erro":"..."}`. `config` validates types/ranges strictly (no silent coercion; invalid fields return `{ok:false, motivo}` inside `resultado`), applies the patch and reapplies the effective config to Core. Without `aoAcao` (standalone server), `POST /api/hub` returns `503 hub indisponivel`. Everything stays bound to `127.0.0.1`.
+`POST /api/hub` accepts JSON `{"acao": "...", ...}` (≤ 4 KB), with the optional token from `--bridge-token` (`x-bridge-token` or `Authorization: Bearer`), a rate limit of ~90 req/min, and the allow-list `status`, `logs`, `autoplay-on`, `autoplay-off`, `pausar`, `retomar`, `config`, `emoji`, `update-check`, `update-instalar`, `update-rollback`, `remote-config-refresh`, `ocr-on`, `ocr-off`, `ia-on`, `ia-off`, `geoclip-install`, `geoclip-remove`. Responses are `200 {"ok":true,"acao":"...","resultado":...}` or `4xx/5xx {"ok":false,"erro":"..."}`. `config` validates types/ranges strictly (no silent coercion; invalid fields return `{ok:false, motivo}` inside `resultado`), applies the patch and reapplies the effective config to Core. Without `aoAcao` (standalone server), `POST /api/hub` returns `503 hub indisponivel`. Everything stays bound to `127.0.0.1`.
+
+**Local OCR and GeoCLIP (Stage 4)**: `ocr-on`/`ocr-off` and `ia-on`/`ia-off` toggle the embedded OCR and the local model at runtime (`ia-on` refuses with `geoclip-nao-instalado` until the pack exists); `geoclip-install` downloads the ~210 MB pack into `<data-dir>/pacotes/geoclip/`, verifying each file's size + SHA-256 and logging progress; `geoclip-remove` deletes the pack and turns IA off. The dashboard exposes **OCR** and **IA geo** chips/buttons and `status` includes `extras.ocr` / `extras.ia`. OCR text is parsed locally into clues (plates, language, TLD, phone, currency, script, country names); the GeoCLIP pack returns top-3 candidate coordinates/country labels. Neither sends images or text anywhere.
 
 ---
 
@@ -240,7 +243,7 @@ On the ceded match the guess target is replaced by a random point 1,500–4,500 
 
 ## Host flags (advanced)
 
-`node dist\host\node-cdp\cli.js --help` lists everything, including: `--port`, `--core`, `--cache-dir`, `--log-dir`, `--selectors`, `--duration-ms`, `--connect-timeout-ms`, `--once`, `--onde/--no-onde`, `--auto-pin/--no-auto-pin`, `--auto-submit/--no-auto-submit`, `--auto-only-move/--no-auto-only-move`, `--auto-delay`, `--auto-jitter`, `--human/--no-human`, `--human-profile`, `--probe/--no-probe`, `--autoplay/--no-autoplay`, `--autoplay-mode`, `--autoplay-requeue/--no-autoplay-requeue`, `--autoplay-max-hour`, `--autoplay-cooldown-s`, `--autoplay-max-loss`, `--autoplay-legit/--no-autoplay-legit`, `--autoplay-legit-mode`, `--autoplay-legit-cada`, `--emoji-react/--no-emoji-react`, `--emoji-mode`, `--emoji-chance`, `--emoji-cooldown-s`, `--player-id`, `--streamer/--no-streamer`, `--webhook-url`, `--bridge-port`, `--bridge-token`, `--dashboard-port`, `--snapshots/--no-snapshots`, `--data-dir`, `--remote-config/--no-remote-config`, `--remote-config-url`.
+`node dist\host\node-cdp\cli.js --help` lists everything, including: `--port`, `--core`, `--cache-dir`, `--log-dir`, `--selectors`, `--duration-ms`, `--connect-timeout-ms`, `--once`, `--onde/--no-onde`, `--auto-pin/--no-auto-pin`, `--auto-submit/--no-auto-submit`, `--auto-only-move/--no-auto-only-move`, `--auto-delay`, `--auto-jitter`, `--human/--no-human`, `--human-profile`, `--probe/--no-probe`, `--autoplay/--no-autoplay`, `--autoplay-mode`, `--autoplay-requeue/--no-autoplay-requeue`, `--autoplay-max-hour`, `--autoplay-cooldown-s`, `--autoplay-max-loss`, `--autoplay-legit/--no-autoplay-legit`, `--autoplay-legit-mode`, `--autoplay-legit-cada`, `--emoji-react/--no-emoji-react`, `--emoji-mode`, `--emoji-chance`, `--emoji-cooldown-s`, `--player-id`, `--streamer/--no-streamer`, `--webhook-url`, `--bridge-port`, `--bridge-token`, `--dashboard-port`, `--snapshots/--no-snapshots`, `--data-dir`, `--remote-config/--no-remote-config`, `--remote-config-url`, `--ocr/--no-ocr`, `--ocr-timeout-ms`, `--ia/--no-ia`, `--ia-timeout-ms`, `--geoclip-dir`.
 
 Exit codes: `0` graceful shutdown, `1` invalid arguments, `2` CDP unreachable or preparation failure.
 
@@ -248,7 +251,7 @@ Exit codes: `0` graceful shutdown, `1` invalid arguments, `2` CDP unreachable or
 
 ## Testing status
 
-- **Unit tests**: `npm test` → **293 tests, 293 pass, 0 fail** (`core`, `features`, `etapa2`, `i18n-meta`, `host-cdp`, `host-modulos`, `resolver`).
+- **Unit tests**: `npm test` → **329 tests, 328 pass, 0 fail, 1 optional skipped** (the real GeoCLIP inference test runs when `GG_GEOCLIP_DIR` points to the installed pack; the real OCR test runs against `dist/ocr/` + `tests/fixtures/ocr-sample.png`). Suites: `core`, `features`, `etapa2`, `i18n-meta`, `host-cdp`, `host-modulos`, `resolver`, `ocr`, `geoclip`, `pistas`, plus resolver/metadata/cli updates.
 - **v1.2.0 features**: PT/EN i18n, META tier list, dashboard hub (`POST /api/hub`) and resolver single-flight are unit/HTTP tested (token, rate limit, body limit, allow-list, strict config patch, HTML card).
 - **Legit mode, Team, No Move/NMPZ**: implemented and covered by unit tests and launcher `-DryRun`; live multiplayer verification is blocked by the account restriction until 2026-12-31 (Quickplay/Competitive need a cleared account/subscription), so the real match cycle has not been observed yet.
 - **Live STEAM playtests** (2026-12-17 and 2026-12-24) and full limitations are recorded in [docs/TESTES.md](docs/TESTES.md). Kill switch `F9` was exercised live on 2026-12-24 on the singleplayer daily challenge. The installer has no commercial code-signing certificate, so SmartScreen may warn; verify the release hashes instead.
@@ -259,10 +262,11 @@ Exit codes: `0` graceful shutdown, `1` invalid arguments, `2` CDP unreachable or
 
 ```bash
 npm ci                                # devDependencies (esbuild, typescript, @types/node)
-npm run build                         # tsc -> dist/host, dist/resolver, dist/core
+npm run build                         # tsc -> dist/host, dist/resolver, dist/core + tools/build-ocr.mjs -> dist/ocr
+npm run build:ocr                     # rebuild embedded OCR runtime (dist/ocr/, ~8.3 MB)
 npm run build:core                    # esbuild -> dist/core/core.js (IIFE bundle)
 npm run build:ext                     # esbuild -> extension/dist/* + build-manifest.json
-npm test                              # build:test + node --test (293 tests)
+npm test                              # build:test + node --test (329 tests)
 npm run empacotar                     # portable Node + clean staging + deterministic release ZIP
 npm run build:installer               # packs again + builds encrypted release .exe
 ```
@@ -276,7 +280,7 @@ CI (`.github/workflows/ci.yml`) runs tests, builds, checks `dist/core/core.js` =
 ## Privacy and keyless mode
 
 - **No API key** in code, bundles or extension; the installer and packager fail if `AIza...` appears.
-- **Single network source**: `keyless-rpc` — the public `GetMetadata` route (no key) used to discover pano country/coordinates; `manual` is a local alternative.
+- **Network source**: `keyless-rpc` — the public `GetMetadata` route (no key), with keyless fallback, used to discover pano country/coordinates; `manual` is a local alternative. OCR and GeoCLIP run 100% locally (no network during inference); the only optional download is the GeoCLIP pack, started by you in the hub and verified against pinned SHA-256 hashes.
 - **No telemetry**: nothing is sent to project servers. Cache (`data/cache/`) and logs (`data/logs/`) are local and Git-ignored.
 - **Update/remote config**: the host only makes HTTPS requests to GitHub (release API and signed envelope raw file) when `--remote-config` is on or through the hub button; no telemetry.
 - The host uses only the game's local CDP (`127.0.0.1:9222`); the extension requests only `storage` and host permissions for `geoguessr.com` and `maps.googleapis.com`.

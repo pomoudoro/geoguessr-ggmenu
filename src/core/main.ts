@@ -29,10 +29,13 @@ import {
   montarDiagnostico,
   montarPedidoAuto,
   podeDispararAuto,
+  reduzirIa,
   reduzirOnde,
   reduzirPalpite,
   reduzirPano,
+  reduzirPistas,
   reduzirResposta,
+  sanitizarIa,
   registrarAuto,
   registrarErroInterno,
   registrarFrame,
@@ -54,10 +57,13 @@ import {
   type DecisaoAuto,
   type EntradaHistorico,
   type EstadoCore,
+  type IaAtual,
   type PedidoAutoPin,
+  type PistasAtuais,
   type ResumoAutoplayCore,
   type StorageLike,
 } from "./nucleo.js";
+import { analisarPistas, resumoPistas } from "./pistas.js";
 import {
   baixarTexto,
   criarUi,
@@ -103,6 +109,8 @@ export interface ApiCore {
   entregarPano(entrada: unknown): EstadoCore;
   entregarResposta(entrada: unknown): EstadoCore;
   entregarOnde(entrada: unknown): EstadoCore;
+  entregarPistas(entrada: unknown): EstadoCore;
+  entregarIa(entrada: unknown): EstadoCore;
   entregarPalpite(entrada: unknown, lng?: unknown): EstadoCore;
   entregarFrame(evento: unknown): EstadoCore;
   registrarFrame(evento: unknown): EstadoCore;
@@ -633,6 +641,88 @@ export function iniciarCore(): ApiCore {
     }
   }
 
+  /** Pano alvo de uma entrega auxiliar (OCR/IA): stale quando diferir do atual. */
+  function panoAuxiliarValido(entrada: Record<string, unknown>): string | null | "stale" {
+    const atual = store.estado.pano?.panoId ?? null;
+    const informado = typeof entrada.panoId === "string" ? entrada.panoId.trim() : "";
+    if (informado !== "" && atual !== null && informado !== atual) return "stale";
+    return atual;
+  }
+
+  function entregarPistas(entrada: unknown): EstadoCore {
+    try {
+      const atual = store.estado;
+      if (!atual.ativo || atual.morto) return clonarEstado(atual);
+      const e = (entrada !== null && typeof entrada === "object" && !Array.isArray(entrada)
+        ? entrada
+        : {}) as Record<string, unknown>;
+      const pano = panoAuxiliarValido(e);
+      if (pano === "stale") {
+        registrarHistorico({ panoId: typeof e.panoId === "string" ? e.panoId : null, auto: "pistas-ignorada", motivo: "stale" });
+        return clonarEstado(atual);
+      }
+      if (typeof e.texto !== "string") return clonarEstado(atual);
+      const resultado = analisarPistas(e.texto);
+      if (resultado.texto === "") return clonarEstado(atual);
+      const confBruta = e.confianca;
+      const confianca_ocr =
+        typeof confBruta === "number" && Number.isFinite(confBruta)
+          ? Math.max(0, Math.min(100, Math.round(confBruta * 10) / 10))
+          : null;
+      const durBruta = e.duracao_ms;
+      const duracao_ms =
+        typeof durBruta === "number" && Number.isFinite(durBruta) && durBruta >= 0 ? Math.round(durBruta) : null;
+      const pistas: PistasAtuais = {
+        ...resultado,
+        fonte: e.fonte === "ocr" ? "ocr" : "heuristica",
+        confianca_ocr,
+        duracao_ms,
+        ts: typeof e.ts === "string" && e.ts !== "" ? e.ts : new Date().toISOString(),
+      };
+      const novo = reduzirPistas(atual, pistas);
+      definir(novo);
+      registrarHistorico({
+        panoId: novo.pano?.panoId ?? null,
+        rodada: novo.pano?.rodada ?? null,
+        auto: "pistas",
+        motivo: `${pistas.fonte} · ${resumoPistas(pistas) || "sem pistas"}`,
+      });
+      return clonarEstado(store.estado);
+    } catch (erro) {
+      return contarErroInterno("entregarPistas", erro);
+    }
+  }
+
+  function entregarIa(entrada: unknown): EstadoCore {
+    try {
+      const atual = store.estado;
+      if (!atual.ativo || atual.morto) return clonarEstado(atual);
+      const e = (entrada !== null && typeof entrada === "object" && !Array.isArray(entrada)
+        ? entrada
+        : {}) as Record<string, unknown>;
+      const pano = panoAuxiliarValido(e);
+      if (pano === "stale") {
+        registrarHistorico({ panoId: typeof e.panoId === "string" ? e.panoId : null, auto: "ia-ignorada", motivo: "stale" });
+        return clonarEstado(atual);
+      }
+      const ia: IaAtual | null = sanitizarIa(e);
+      if (ia === null) return clonarEstado(atual);
+      const novo = reduzirIa(atual, ia);
+      definir(novo);
+      registrarHistorico({
+        panoId: novo.pano?.panoId ?? null,
+        rodada: novo.pano?.rodada ?? null,
+        auto: "ia",
+        motivo: ia.ok
+          ? `${ia.candidatos[0]?.lat.toFixed(3)},${ia.candidatos[0]?.lng.toFixed(3)} (${Math.round((ia.candidatos[0]?.prob ?? 0) * 100)}%)`
+          : `erro: ${ia.erro ?? "ia-falhou"}`,
+      });
+      return clonarEstado(store.estado);
+    } catch (erro) {
+      return contarErroInterno("entregarIa", erro);
+    }
+  }
+
   function entregarPalpite(entrada: unknown, lng?: unknown): EstadoCore {
     try {
       const atual = store.estado;
@@ -1008,6 +1098,8 @@ export function iniciarCore(): ApiCore {
     entregarPano,
     entregarResposta,
     entregarOnde,
+    entregarPistas,
+    entregarIa,
     entregarPalpite,
     entregarFrame,
     registrarFrame: entregarFrame,

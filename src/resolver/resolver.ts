@@ -39,7 +39,7 @@ import {
   type RespostaErro,
   type RespostaResolve,
 } from "./contract.js";
-import { fetchRotaB, type ResultadoMetadata } from "./metadata-client.js";
+import { fetchRotaB, fetchRotaC, type ResultadoMetadata } from "./metadata-client.js";
 import { normalizePanoId } from "./pano.js";
 import { RateLimiter } from "./ratelimit.js";
 
@@ -64,6 +64,8 @@ export interface OpcoesResolver {
   logTentativa?: (linha: Record<string, unknown>) => void;
   /** RNG injetavel para o jitter do backoff; default `Math.random`. */
   aleatorio?: () => number;
+  /** Tenta a rota publica alternativa (photometa/v1) quando a rota B falha; default `true`. */
+  rotasFallback?: boolean;
 }
 
 const MAX_RETRIES_PADRAO = 2;
@@ -116,6 +118,7 @@ export class Resolver {
   readonly #dormir: (ms: number) => Promise<void>;
   readonly #logTentativa: ((linha: Record<string, unknown>) => void) | undefined;
   readonly #aleatorio: () => number;
+  readonly #rotasFallback: boolean;
   /** Single-flight por panoId: resolve uma vez para chamadas concorrentes do mesmo pano. */
   readonly #voos = new Map<string, Promise<ResultadoRede>>();
 
@@ -138,6 +141,7 @@ export class Resolver {
     this.#dormir = opcoes.dormir ?? dormirPadrao;
     this.#logTentativa = opcoes.logTentativa;
     this.#aleatorio = opcoes.aleatorio ?? Math.random;
+    this.#rotasFallback = opcoes.rotasFallback !== false;
   }
 
   #jitter01(): number {
@@ -270,6 +274,7 @@ export class Resolver {
       n: number,
       t: ResultadoMetadata,
       retentando: boolean,
+      rota: "b" | "c" = "b",
     ): void => {
       if (this.#logTentativa === undefined) return;
       try {
@@ -277,6 +282,7 @@ export class Resolver {
           ts: this.#relogio().toISOString(),
           panoId,
           tentativa: n,
+          rota,
           ok: t.ok,
           erro: t.ok ? null : t.erro,
           status: t.ok ? null : (t.status ?? null),
@@ -312,6 +318,15 @@ export class Resolver {
       tentativa = await this.#buscarRotaB(panoId);
       registrarTentativa(nTentativa, tentativa, !tentativa.ok && usadas < this.#retries);
     }
+    // Fallback free: se a rota B (GetMetadata) falhou (inclusive quota/upstream/timeout),
+    // tenta a rota publica alternativa photometa/v1 antes de cair no cache expirado.
+    if (!tentativa.ok && this.#rotasFallback) {
+      await limiter.adquirir(1);
+      nTentativa++;
+      const alternativa = await this.#buscarRotaC(panoId);
+      registrarTentativa(nTentativa, alternativa, false, "c");
+      if (alternativa.ok) tentativa = alternativa;
+    }
     const ts = agora.toISOString();
     const latencia_ms = Math.max(0, Math.round(performance.now() - inicio));
     if (tentativa.ok) {
@@ -330,5 +345,9 @@ export class Resolver {
 
   #buscarRotaB(panoId: string): Promise<ResultadoMetadata> {
     return fetchRotaB({ panoId, fetchImpl: this.#fetchImpl, timeoutMs: this.#timeoutMs });
+  }
+
+  #buscarRotaC(panoId: string): Promise<ResultadoMetadata> {
+    return fetchRotaC({ panoId, fetchImpl: this.#fetchImpl, timeoutMs: this.#timeoutMs });
   }
 }

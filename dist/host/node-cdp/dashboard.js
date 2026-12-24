@@ -527,6 +527,15 @@ export function gerarDashboardHtml(dados) {
         <div class="hub-acoes">
           <input type="password" id="hubToken" placeholder="x-bridge-token" autocomplete="off" aria-label="Token" style="flex:1;min-width:110px">
         </div>
+        <div class="sub-bloco">OCR local e modelo de pa&iacute;s (100% offline)</div>
+        <div class="hub-acoes">
+          <button type="button" data-hub-acao="ocr-on">OCR on</button>
+          <button type="button" data-hub-acao="ocr-off">OCR off</button>
+          <button type="button" data-hub-acao="ia-on">IA on</button>
+          <button type="button" data-hub-acao="ia-off">IA off</button>
+          <button type="button" data-hub-acao="geoclip-install">Instalar GeoCLIP (~210 MB)</button>
+          <button type="button" data-hub-acao="geoclip-remove">Remover GeoCLIP</button>
+        </div>
         <div class="sub-bloco">Atualiza&ccedil;&atilde;o e config remota</div>
         <div class="hub-acoes">
           <button type="button" data-hub-acao="update-check">Verificar update</button>
@@ -547,6 +556,8 @@ export function gerarDashboardHtml(dados) {
         <div class="chip"><span>Vers&atilde;o</span><b id="hubVersao">-</b></div>
         <div class="chip"><span>Update</span><b id="hubUpdate">-</b></div>
         <div class="chip"><span>Config remota</span><b id="hubRemota">-</b></div>
+        <div class="chip"><span>OCR</span><b id="hubOcr">-</b></div>
+        <div class="chip"><span>IA geo</span><b id="hubIa">-</b></div>
       </div>
     </div>
   </section>
@@ -768,6 +779,19 @@ function hubPreencher(res) {
       ? (cr.fonte + (cr.versao ? " v" + cr.versao : "") + (cr.rotas ? " rotas:" + cr.rotas : "") + (cr.seletores ? " sel" : ""))
       : "-";
   }
+  var ex = res.extras || {};
+  var ocr = ex.ocr || {};
+  var ia = ex.ia || {};
+  var ocrEl2 = document.getElementById("hubOcr");
+  if (ocrEl2) {
+    var ocrSt = ocr.status || {};
+    ocrEl2.textContent = ocr.ativo ? ("on" + (ocrSt.disponivel ? "" : " (sem runtime)")) : (ocrSt.disponivel ? "off (pronto)" : "off");
+  }
+  var iaEl2 = document.getElementById("hubIa");
+  if (iaEl2) {
+    var pct = ia.total_bytes ? Math.round(((ia.bytes || 0) / ia.total_bytes) * 100) : 0;
+    iaEl2.textContent = ia.instalando ? ("instalando " + pct + "%") : ia.ativo ? "on" : (ia.instalado ? "off (pacote ok)" : (ia.parcial ? "parcial " + pct + "%" : "pacote ausente"));
+  }
   var cfg = res.config || {};
   var play = cfg.play || {};
   var human = cfg.human || null;
@@ -863,6 +887,8 @@ function hubInit() {
     b.addEventListener("click", async function () {
       var acao = b.getAttribute("data-hub-acao");
       try {
+        if (acao === "geoclip-install") hubMsg("baixando GeoCLIP (~210 MB)...", "");
+        if (acao === "geoclip-remove") hubMsg("removendo GeoCLIP...", "");
         var res = await hub(acao);
         await hubAtualizar();
         var msg = acao + " ok";
@@ -870,6 +896,8 @@ function hubInit() {
         else if (acao === "update-instalar" && res) {
           if (res.atualizado === true) msg = "atualizado para v" + res.versaoNova + " - reinicie o host";
           else if (res.atualizado === false) msg = "sem atualizacao (" + (res.atual || "") + ")";
+        } else if (acao === "geoclip-install" && res) {
+          msg = "GeoCLIP instalado (" + Math.round((res.bytes || 0) / 1048576) + " MB)";
         }
         hubMsg(msg, res && res.ok === false ? "bad" : "ok");
       } catch (e) { hubMsg(String(e && e.message || e), "bad"); }
@@ -964,6 +992,12 @@ export const ACOES_HUB = [
     "update-instalar",
     "update-rollback",
     "remote-config-refresh",
+    "ocr-on",
+    "ocr-off",
+    "ia-on",
+    "ia-off",
+    "geoclip-install",
+    "geoclip-remove",
 ];
 export function acaoHubValida(v) {
     return typeof v === "string" && ACOES_HUB.includes(v);

@@ -1,0 +1,30 @@
+{
+  "runtime": "tesseract.js 6.0.1 (Apache-2.0)",
+  "core": "tesseract.js-core simd-lstm (Apache-2.0)",
+  "linguas": [
+    "eng",
+    "por"
+  ],
+  "arquivos": {
+    "runtime.cjs": {
+      "bytes": 435727,
+      "sha256": "b9f47a0849b28cc0eb4315d7af3cd241224b3fdb37a704c2ff74fefba73b8185"
+    },
+    "worker.cjs": {
+      "bytes": 655564,
+      "sha256": "9f3635ae45ebdd871d70c2a9f78f5120518a3a3e86550f0681cb9e3e2208112c"
+    },
+    "tesseract-core-simd-lstm.wasm": {
+      "bytes": 2871377,
+      "sha256": "187d76742dfc0d8929f0b49a619f145bb6370730776c7bd0d3e20c6b2098808d"
+    },
+    "eng.traineddata.gz": {
+      "bytes": 2952873,
+      "sha256": "45b4cb346724ac1774f1c36f42f182b887bcdb28ebe63e6fff90ac41f3fcff91"
+    },
+    "por.traineddata.gz": {
+      "bytes": 1392239,
+      "sha256": "dacebc1386ddaaf8389f81094236cca0d690897cde693d48cbdaa881c86e2b4c"
+    }
+  }
+}

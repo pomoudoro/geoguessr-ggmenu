@@ -67,6 +67,11 @@ export const USO_HOST = `Uso: node dist/host/node-cdp/cli.js [opcoes]
   --data-dir <dir>           diretorio de estado/dashboard/snapshots (default data)
   --remote-config / --no-remote-config  seletores/rotas remotos assinados (default: ligado)
   --remote-config-url <url>  URL do envelope gg-assinado-v1 (default raw GitHub do repo)
+  --ocr / --no-ocr           OCR local embutido (tesseract WASM) no pano (default: desligado)
+  --ocr-timeout-ms <n>       timeout do OCR por pano em ms, 500..120000 (default 20000)
+  --ia / --no-ia             modelo local GeoCLIP no pano; exige pacote instalado (default: desligado)
+  --ia-timeout-ms <n>        timeout da inferencia IA por pano em ms, 1000..300000 (default 120000)
+  --geoclip-dir <dir>        diretorio do pacote GeoCLIP (default <data-dir>/pacotes/geoclip)
   --help                     mostra esta ajuda`;
 function inteiro(texto, minimo, maximo) {
     if (!/^\d+$/.test(texto))
@@ -137,6 +142,11 @@ export function parseArgsHost(argv) {
         dataDir: "data",
         remoteConfig: true,
         remoteConfigUrl: URL_CONFIG_REMOTA_PADRAO,
+        ocr: false,
+        ia: false,
+        ocrTimeoutMs: 20_000,
+        iaTimeoutMs: 120_000,
+        geoclipDir: null,
         help: false,
     };
     let i = 0;
@@ -269,6 +279,22 @@ export function parseArgsHost(argv) {
         }
         if (arg === "--no-snapshots") {
             args.snapshots = false;
+            continue;
+        }
+        if (arg === "--ocr") {
+            args.ocr = true;
+            continue;
+        }
+        if (arg === "--no-ocr") {
+            args.ocr = false;
+            continue;
+        }
+        if (arg === "--ia") {
+            args.ia = true;
+            continue;
+        }
+        if (arg === "--no-ia") {
+            args.ia = false;
             continue;
         }
         const valor = i < argv.length ? (argv[i] ?? "") : null;
@@ -605,6 +631,35 @@ export function parseArgsHost(argv) {
                 args.dashboardPort = n;
                 break;
             }
+            case "--ocr-timeout-ms": {
+                const v = pegar();
+                if (v === null)
+                    return { ok: false, erro: "faltou valor para --ocr-timeout-ms" };
+                const n = inteiro(v, 500, 120_000);
+                if (n === null)
+                    return { ok: false, erro: `--ocr-timeout-ms invalido: ${v}` };
+                args.ocrTimeoutMs = n;
+                break;
+            }
+            case "--ia-timeout-ms": {
+                const v = pegar();
+                if (v === null)
+                    return { ok: false, erro: "faltou valor para --ia-timeout-ms" };
+                const n = inteiro(v, 1000, 300_000);
+                if (n === null)
+                    return { ok: false, erro: `--ia-timeout-ms invalido: ${v}` };
+                args.iaTimeoutMs = n;
+                break;
+            }
+            case "--geoclip-dir": {
+                const v = pegar();
+                if (v === null)
+                    return { ok: false, erro: "faltou valor para --geoclip-dir" };
+                if (v.trim() === "" || v.length > 260)
+                    return { ok: false, erro: `--geoclip-dir invalido: ${v}` };
+                args.geoclipDir = v.trim();
+                break;
+            }
             case "--data-dir": {
                 const v = pegar();
                 if (v === null)
@@ -699,6 +754,11 @@ async function main() {
         dataDir: args.dataDir,
         remoteConfig: args.remoteConfig,
         remoteConfigUrl: args.remoteConfigUrl,
+        ocr: args.ocr,
+        ia: args.ia,
+        ocrTimeoutMs: args.ocrTimeoutMs,
+        iaTimeoutMs: args.iaTimeoutMs,
+        geoclipDir: args.geoclipDir ?? undefined,
         raizPacote: fileURLToPath(new URL("../../../", import.meta.url)),
         sinal: ctrl.signal,
     });

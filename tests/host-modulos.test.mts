@@ -305,8 +305,16 @@ test("hub: allow-list, validacao pura e patch de config estrito", () => {
     "update-instalar",
     "update-rollback",
     "remote-config-refresh",
+    "ocr-on",
+    "ocr-off",
+    "ia-on",
+    "ia-off",
+    "geoclip-install",
+    "geoclip-remove",
   ]);
   assert.equal(acaoHubValida("status"), true);
+  assert.equal(acaoHubValida("ocr-on"), true);
+  assert.equal(acaoHubValida("geoclip-install"), true);
   assert.equal(acaoHubValida("exec"), false);
   assert.equal(acaoHubValida(1), false);
 

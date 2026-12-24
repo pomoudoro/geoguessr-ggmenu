@@ -6,7 +6,8 @@
  * página. Kill switch (F9) em ≤100 ms: timers, listeners e host removidos;
  * chamadas posteriores viram no-op.
  */
-import { CONFIG_PADRAO, IDS_CONTROLES, STEAM_APPID, VERSAO_CORE, aplicarKill, aplicarPatch, aplicarPreset, calcularAtrasoMs, carregarConfig, clonarConfig, clonarEstado, criarEstado, decidirAutoPano, dicaPendente, entradaHistorico, haversineM, marcarDicaVista, MemoryStorageCore, montarDiagnostico, montarPedidoAuto, podeDispararAuto, reduzirOnde, reduzirPalpite, reduzirPano, reduzirResposta, registrarAuto, registrarErroInterno, registrarFrame, registrarPin, respostaAceitavel, resumoAsar, resumoVersoes, salvarConfig, sanitizarOnde, sanitizarPalpite, sanitizarPano, sanitizarResposta, sanitizarResumoAutoplay, StoreCore, teclaDoEvento, textoDicaHud, Historico, } from "./nucleo.js";
+import { CONFIG_PADRAO, IDS_CONTROLES, STEAM_APPID, VERSAO_CORE, aplicarKill, aplicarPatch, aplicarPreset, calcularAtrasoMs, carregarConfig, clonarConfig, clonarEstado, criarEstado, decidirAutoPano, dicaPendente, entradaHistorico, haversineM, marcarDicaVista, MemoryStorageCore, montarDiagnostico, montarPedidoAuto, podeDispararAuto, reduzirIa, reduzirOnde, reduzirPalpite, reduzirPano, reduzirPistas, reduzirResposta, sanitizarIa, registrarAuto, registrarErroInterno, registrarFrame, registrarPin, respostaAceitavel, resumoAsar, resumoVersoes, salvarConfig, sanitizarOnde, sanitizarPalpite, sanitizarPano, sanitizarResposta, sanitizarResumoAutoplay, StoreCore, teclaDoEvento, textoDicaHud, Historico, } from "./nucleo.js";
+import { analisarPistas, resumoPistas } from "./pistas.js";
 import { baixarTexto, criarUi, } from "./ui.js";
 import { extrairGameStateV2, mesclarGameStateV2, resumoGameStateV2, } from "./gamestate.js";
 import { criarPersonalidadeSessao, janelaRangeHumano, planejarOrcamentoTempo, RESERVA_HOST_CORE_MS, resolverPerfilHumano, sortearAtrasoHumanoMs, sortearPontoCedido, sortearPontoHumano, } from "./humanizer.js";
@@ -508,6 +509,91 @@ export function iniciarCore() {
             return contarErroInterno("entregarOnde", erro);
         }
     }
+    /** Pano alvo de uma entrega auxiliar (OCR/IA): stale quando diferir do atual. */
+    function panoAuxiliarValido(entrada) {
+        const atual = store.estado.pano?.panoId ?? null;
+        const informado = typeof entrada.panoId === "string" ? entrada.panoId.trim() : "";
+        if (informado !== "" && atual !== null && informado !== atual)
+            return "stale";
+        return atual;
+    }
+    function entregarPistas(entrada) {
+        try {
+            const atual = store.estado;
+            if (!atual.ativo || atual.morto)
+                return clonarEstado(atual);
+            const e = (entrada !== null && typeof entrada === "object" && !Array.isArray(entrada)
+                ? entrada
+                : {});
+            const pano = panoAuxiliarValido(e);
+            if (pano === "stale") {
+                registrarHistorico({ panoId: typeof e.panoId === "string" ? e.panoId : null, auto: "pistas-ignorada", motivo: "stale" });
+                return clonarEstado(atual);
+            }
+            if (typeof e.texto !== "string")
+                return clonarEstado(atual);
+            const resultado = analisarPistas(e.texto);
+            if (resultado.texto === "")
+                return clonarEstado(atual);
+            const confBruta = e.confianca;
+            const confianca_ocr = typeof confBruta === "number" && Number.isFinite(confBruta)
+                ? Math.max(0, Math.min(100, Math.round(confBruta * 10) / 10))
+                : null;
+            const durBruta = e.duracao_ms;
+            const duracao_ms = typeof durBruta === "number" && Number.isFinite(durBruta) && durBruta >= 0 ? Math.round(durBruta) : null;
+            const pistas = {
+                ...resultado,
+                fonte: e.fonte === "ocr" ? "ocr" : "heuristica",
+                confianca_ocr,
+                duracao_ms,
+                ts: typeof e.ts === "string" && e.ts !== "" ? e.ts : new Date().toISOString(),
+            };
+            const novo = reduzirPistas(atual, pistas);
+            definir(novo);
+            registrarHistorico({
+                panoId: novo.pano?.panoId ?? null,
+                rodada: novo.pano?.rodada ?? null,
+                auto: "pistas",
+                motivo: `${pistas.fonte} · ${resumoPistas(pistas) || "sem pistas"}`,
+            });
+            return clonarEstado(store.estado);
+        }
+        catch (erro) {
+            return contarErroInterno("entregarPistas", erro);
+        }
+    }
+    function entregarIa(entrada) {
+        try {
+            const atual = store.estado;
+            if (!atual.ativo || atual.morto)
+                return clonarEstado(atual);
+            const e = (entrada !== null && typeof entrada === "object" && !Array.isArray(entrada)
+                ? entrada
+                : {});
+            const pano = panoAuxiliarValido(e);
+            if (pano === "stale") {
+                registrarHistorico({ panoId: typeof e.panoId === "string" ? e.panoId : null, auto: "ia-ignorada", motivo: "stale" });
+                return clonarEstado(atual);
+            }
+            const ia = sanitizarIa(e);
+            if (ia === null)
+                return clonarEstado(atual);
+            const novo = reduzirIa(atual, ia);
+            definir(novo);
+            registrarHistorico({
+                panoId: novo.pano?.panoId ?? null,
+                rodada: novo.pano?.rodada ?? null,
+                auto: "ia",
+                motivo: ia.ok
+                    ? `${ia.candidatos[0]?.lat.toFixed(3)},${ia.candidatos[0]?.lng.toFixed(3)} (${Math.round((ia.candidatos[0]?.prob ?? 0) * 100)}%)`
+                    : `erro: ${ia.erro ?? "ia-falhou"}`,
+            });
+            return clonarEstado(store.estado);
+        }
+        catch (erro) {
+            return contarErroInterno("entregarIa", erro);
+        }
+    }
     function entregarPalpite(entrada, lng) {
         try {
             const atual = store.estado;
@@ -884,6 +970,8 @@ export function iniciarCore() {
         entregarPano,
         entregarResposta,
         entregarOnde,
+        entregarPistas,
+        entregarIa,
         entregarPalpite,
         entregarFrame,
         registrarFrame: entregarFrame,

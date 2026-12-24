@@ -10,9 +10,9 @@
  * Resposta de erro:
  *   { v: 1, reqId, ok: false, erro, latencia_ms }
  *
- * O Resolver é 100% keyless: a única fonte de rede é a rota B (`GetMetadata`,
- * RPC interno do Maps, sem API key). `manual` cobre entradas postas no cache
- * pelo Core.
+ * O Resolver é 100% keyless: as fontes de rede são rotas públicas do Maps sem
+ * API key (rota B `GetMetadata` RPC e fallback rota C `photometa/v1`).
+ * `manual` cobre entradas postas no cache pelo Core.
  */
 export const CONTRATO_VERSAO = 1;
 /** Origem da coordenada (§4.3): rota B keyless ou entrada manual. */

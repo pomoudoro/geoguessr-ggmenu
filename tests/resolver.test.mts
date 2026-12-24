@@ -277,7 +277,7 @@ test("cache expirado + rede falhando: fallback offline devolve entrada com confi
     ts: T0.toISOString(),
   });
   assert.equal(r.confianca, 0.45);
-  assert.equal(chamadas.length, 3, "tentou refetch (1 + 2 retries) antes do fallback");
+  assert.equal(chamadas.length, 4, "3 tentativas na rota B + 1 fallback na rota C");
 });
 
 test("cache expirado + falha com fallbackExpirado:false → erro TIMEOUT", async () => {
@@ -301,7 +301,7 @@ test("cache expirado + falha com fallbackExpirado:false → erro TIMEOUT", async
   const { latencia_ms, ...resto } = r;
   conferirLatencia(latencia_ms);
   assert.deepEqual(resto, { v: 1, reqId: 16, ok: false, erro: "TIMEOUT" });
-  assert.equal(chamadas.length, 3);
+  assert.equal(chamadas.length, 4, "3 na rota B + 1 fallback na rota C");
 });
 
 test("cache expirado + 500: fallback devolve entrada expirada com confianca 0.45", async () => {
@@ -439,7 +439,7 @@ test("429 duas vezes: registra backoff uma vez, tenta 2× e devolve OVER_QUERY_L
   const { latencia_ms, ...resto } = r;
   conferirLatencia(latencia_ms);
   assert.deepEqual(resto, { v: 1, reqId: 61, ok: false, erro: "OVER_QUERY_LIMIT" });
-  assert.equal(chamadas.length, 2, "tentativa inicial + uma retentativa");
+  assert.equal(chamadas.length, 3, "tentativa inicial + uma retentativa na rota B + fallback na rota C");
   assert.deepEqual(relogioRl.esperas, [250]);
   assert.equal(limiter.tentativaBackoff, 1);
 });
@@ -822,7 +822,7 @@ test("retry UPSTREAM/TIMEOUT: backoff+jitter injetados, sucesso na 2ª/3ª e dia
   assert.equal(esperas2.length, 1);
   assert.equal(esperas2[0], 75, "base 100 * 0.75 no r=0");
 
-  // retries:0 desliga retentativa (1 chamada só).
+  // retries:0 desliga retentativa na rota B (1 chamada) e ainda tenta a rota C (1 chamada).
   const chamadasZero: Chamada[] = [];
   const r3Resolver = new Resolver({
     cache: new CacheResolver(new MemoryStorage()),
@@ -832,7 +832,7 @@ test("retry UPSTREAM/TIMEOUT: backoff+jitter injetados, sucesso na 2ª/3ª e dia
   });
   const r3 = await r3Resolver.resolver({ v: 1, tipo: "resolve", panoId: PANO, reqId: 92 });
   assert.equal(r3.ok, false);
-  assert.equal(chamadasZero.length, 1);
+  assert.equal(chamadasZero.length, 2, "1 rota B + 1 fallback rota C");
 });
 
 test("single-flight: chamadas concorrentes do mesmo pano compartilham uma unica busca e cache", async () => {
@@ -900,10 +900,10 @@ test("single-flight: chamadas concorrentes do mesmo pano compartilham uma unica 
   const [e1, e2] = await Promise.all([f1, f2]);
   assert.equal(e1.ok, false);
   assert.equal(e2.ok, false);
-  assert.equal(chamadasFalha.length, 1);
+  assert.equal(chamadasFalha.length, 2, "1 voo compartilhado: rota B + fallback rota C");
   const e3 = await resolverFalha.resolver({ v: 1, tipo: "resolve", panoId: PANO, reqId: 112 });
   assert.equal(e3.ok, false);
-  assert.equal(chamadasFalha.length, 2, "apos o voo falhar, nova chamada tenta de novo");
+  assert.equal(chamadasFalha.length, 4, "apos o voo falhar, nova chamada tenta de novo (B + C)");
 });
 
 test("RespostaErro não carrega pais (UPSTREAM)", async () => {
@@ -914,4 +914,121 @@ test("RespostaErro não carrega pais (UPSTREAM)", async () => {
   const r = await resolver.resolver({ v: 1, tipo: "resolve", panoId: PANO, reqId: 82 });
   assert.equal(r.ok, false);
   assert.equal("pais" in r, false);
+});
+
+test("fallback rota C (photometa/v1): rota B 500 vira sucesso keyless, grava cache e próxima é hit", async () => {
+  const cache = new CacheResolver(new MemoryStorage());
+  const chamadas: Chamada[] = [];
+  const logs: Record<string, unknown>[] = [];
+  let agoraMs = T0.getTime();
+  const resolver = new Resolver({
+    cache,
+    fetchImpl: fetchFake((url) => {
+      if (ehRotaB(url)) return new Response("", { status: 500 });
+      if (url.includes("/maps/photometa/v1") && url.includes(PANO)) {
+        return new Response(")]}'\n" + JSON.stringify(payloadRotaB(PANO, DADOS_ROTA_B)), {
+          status: 200,
+        });
+      }
+      return new Response("", { status: 404 });
+    }, chamadas),
+    relogio: () => new Date(agoraMs),
+    dormir: async () => {},
+    retries: 0,
+    log: (linha) => logs.push(linha),
+  });
+
+  const r = await resolver.resolver({ v: 1, tipo: "resolve", panoId: PANO, reqId: 120 });
+  assert.equal(r.ok, true);
+  if (!r.ok) return;
+  const { latencia_ms, ...resto } = r;
+  conferirLatencia(latencia_ms);
+  assert.deepEqual(resto, {
+    v: 1,
+    reqId: 120,
+    ok: true,
+    panoId: PANO,
+    lat: LAT,
+    lng: LNG,
+    pais: "RW",
+    fonte: "keyless-rpc",
+    cache: "miss",
+    confianca: 0.9,
+    status: "OK",
+    ts: T0.toISOString(),
+  });
+  assert.equal(chamadas.length, 2, "1 rota B (500) + 1 rota C (200)");
+  assert.ok(ehRotaB(chamadas[0]?.url ?? ""));
+  assert.match(chamadas[1]?.url ?? "", /^https:\/\/www\.google\.com\/maps\/photometa\/v1\?/);
+  assert.equal(chamadas[1]?.init?.method, "GET");
+  assert.equal(logs.length, 1);
+  assert.equal(cache.get(PANO, T0).estado, "hit");
+
+  agoraMs += 60_000;
+  const r2 = await resolver.resolver({ v: 1, tipo: "resolve", panoId: PANO, reqId: 121 });
+  assert.equal(r2.ok, true);
+  if (r2.ok) assert.equal(r2.cache, "hit");
+  assert.equal(chamadas.length, 2, "cache hit não chama rede");
+});
+
+test("fallback rota C: cobre 429/timeout da rota B; se C falhar preserva o erro da rota B", async () => {
+  // Rota B 429 → retentativa 429 → rota C 200.
+  const chamadas: Chamada[] = [];
+  const limiter = new RateLimiter({
+    backoffBaseMs: 10,
+    relogio: new RelogioFake(),
+  });
+  const resolver = new Resolver({
+    cache: new CacheResolver(new MemoryStorage()),
+    rateLimiter: limiter,
+    fetchImpl: fetchFake((url) => {
+      if (ehRotaB(url)) return new Response("quota", { status: 429 });
+      return new Response(JSON.stringify(payloadRotaB(PANO, DADOS_ROTA_B)), { status: 200 });
+    }, chamadas),
+    relogio: () => new Date(T0.getTime()),
+    logTentativa: () => {},
+  });
+  const r = await resolver.resolver({ v: 1, tipo: "resolve", panoId: PANO, reqId: 122 });
+  assert.equal(r.ok, true);
+  assert.equal(chamadas.length, 3, "2 rota B (429 + retry) + 1 rota C");
+  assert.equal(chamadas[2]?.init?.method, "GET");
+
+  // Rota B TIMEOUT + rota C UPSTREAM → erro final continua TIMEOUT (rota B).
+  const diag: Record<string, unknown>[] = [];
+  const resolver2 = new Resolver({
+    cache: new CacheResolver(new MemoryStorage()),
+    fetchImpl: fetchFake((url) => {
+      if (ehRotaB(url)) throw new Error("offline");
+      return new Response("", { status: 503 });
+    }),
+    retries: 0,
+    dormir: async () => {},
+    logTentativa: (linha) => diag.push(linha),
+  });
+  const r2 = await resolver2.resolver({ v: 1, tipo: "resolve", panoId: PANO, reqId: 123 });
+  assert.equal(r2.ok, false);
+  if (!r2.ok) assert.equal(r2.erro, "TIMEOUT");
+  assert.deepEqual(
+    diag.map((d) => [d.rota, d.tentativa, d.ok, d.erro]),
+    [
+      ["b", 0, false, "TIMEOUT"],
+      ["c", 1, false, "UPSTREAM"],
+    ],
+  );
+});
+
+test("rotasFallback:false desliga a rota C e mantém só a rota B", async () => {
+  const chamadas: Chamada[] = [];
+  const resolver = new Resolver({
+    cache: new CacheResolver(new MemoryStorage()),
+    fetchImpl: fetchFake(() => new Response("", { status: 500 }), chamadas),
+    retries: 0,
+    dormir: async () => {},
+    rotasFallback: false,
+  });
+  const r = await resolver.resolver({ v: 1, tipo: "resolve", panoId: PANO, reqId: 124 });
+  assert.equal(r.ok, false);
+  if (!r.ok) assert.equal(r.erro, "UPSTREAM");
+  assert.equal(chamadas.length, 1);
+  assert.ok(ehRotaB(chamadas[0]?.url ?? ""));
 });

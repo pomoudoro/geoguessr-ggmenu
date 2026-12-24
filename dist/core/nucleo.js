@@ -12,6 +12,7 @@
  * é sempre keyless, então o default é `keyless-rpc` (divergência documentada).
  */
 import { normalizarIdioma, t } from "./i18n.js";
+import { resumoPistas } from "./pistas.js";
 import { janelaRangeHumano, RANGES_HUMANO, RANGES_HUMANO_SCORE, } from "./humanizer.js";
 export { RANGES_HUMANO };
 export const VERSAO_CORE = "1.2.0";
@@ -1123,6 +1124,8 @@ export function criarEstado(agora = new Date()) {
         pano: null,
         resposta: null,
         palpite: null,
+        pistas: null,
+        ia: null,
         contadores: {
             eventos: 0,
             panos: 0,
@@ -1141,6 +1144,20 @@ export function clonarEstado(estado) {
         pano: estado.pano ? { ...estado.pano } : null,
         resposta: estado.resposta ? { ...estado.resposta } : null,
         palpite: estado.palpite ? { ...estado.palpite } : null,
+        pistas: estado.pistas
+            ? {
+                ...estado.pistas,
+                candidatos: estado.pistas.candidatos.map((c) => ({ ...c, motivos: [...c.motivos] })),
+                idiomas: estado.pistas.idiomas.map((i) => ({ ...i })),
+                tlds: [...estado.pistas.tlds],
+                telefones: [...estado.pistas.telefones],
+                placas: [...estado.pistas.placas],
+                evidencias: estado.pistas.evidencias.map((e) => ({ ...e })),
+            }
+            : null,
+        ia: estado.ia
+            ? { ...estado.ia, candidatos: estado.ia.candidatos.map((c) => ({ ...c })) }
+            : null,
         contadores: { ...estado.contadores },
         ultimaAuto: estado.ultimaAuto ? { ...estado.ultimaAuto } : null,
     };
@@ -1260,6 +1277,59 @@ export function sanitizarPalpite(entrada, agora = new Date()) {
         ts: typeof e.ts === "string" && e.ts !== "" ? e.ts : agora.toISOString(),
     };
 }
+/** Sanitiza o resultado do modelo local (IA) vindo do host/API. */
+export function sanitizarIa(entrada, agora = new Date()) {
+    if (entrada === null || typeof entrada !== "object" || Array.isArray(entrada))
+        return null;
+    const e = entrada;
+    const okBruto = e.ok === true;
+    const candidatos = [];
+    if (okBruto && Array.isArray(e.candidatos)) {
+        for (const bruto of e.candidatos) {
+            if (candidatos.length >= 5)
+                break;
+            if (bruto === null || typeof bruto !== "object" || Array.isArray(bruto))
+                continue;
+            const c = bruto;
+            // Reaproveita coordenadaValida (declarada abaixo; hoisted).
+            if (!coordenadaValida(c.lat, c.lng))
+                continue;
+            const prob = typeof c.prob === "number" && Number.isFinite(c.prob) ? Math.min(1, Math.max(0, c.prob)) : 0;
+            if (!(prob > 0))
+                continue;
+            const paisBruto = typeof c.pais === "string" ? c.pais.trim().toUpperCase() : "";
+            const pais = /^[A-Z]{2}$/.test(paisBruto) ? paisBruto : null;
+            candidatos.push({ lat: c.lat, lng: c.lng, prob, pais });
+        }
+        candidatos.sort((a, b) => b.prob - a.prob);
+    }
+    const ok = okBruto && candidatos.length > 0;
+    const erroBruto = typeof e.erro === "string" ? e.erro.trim().slice(0, 120) : "";
+    if (!ok && !okBruto && erroBruto === "")
+        return null;
+    if (!ok && okBruto) {
+        // ok=true sem candidato valido vira erro explicito, nunca estado "ok" vazio.
+        return {
+            ok: false,
+            candidatos: [],
+            erro: "sem-candidatos",
+            duracao_ms: duracaoMsValida(e.duracao_ms),
+            modelo: typeof e.modelo === "string" && e.modelo.trim() !== "" ? e.modelo.trim().slice(0, 60) : "geoclip",
+            ts: typeof e.ts === "string" && e.ts !== "" ? e.ts : agora.toISOString(),
+        };
+    }
+    return {
+        ok,
+        candidatos: ok ? candidatos : [],
+        erro: ok ? null : erroBruto || "ia-falhou",
+        duracao_ms: duracaoMsValida(e.duracao_ms),
+        modelo: typeof e.modelo === "string" && e.modelo.trim() !== "" ? e.modelo.trim().slice(0, 60) : "geoclip",
+        ts: typeof e.ts === "string" && e.ts !== "" ? e.ts : agora.toISOString(),
+    };
+}
+function duracaoMsValida(v) {
+    return typeof v === "number" && Number.isFinite(v) && v >= 0 ? Math.round(v) : null;
+}
 export function reduzirPano(estado, pano, locOn) {
     const c = estado.contadores;
     return {
@@ -1268,9 +1338,19 @@ export function reduzirPano(estado, pano, locOn) {
         pano,
         resposta: null,
         palpite: null,
+        pistas: null,
+        ia: null,
         ultimaAuto: null,
         contadores: { ...c, eventos: c.eventos + 1, panos: c.panos + 1 },
     };
+}
+/** Aplica pistas de OCR/heuristicas ao pano atual (puro; o chamador valida o pano). */
+export function reduzirPistas(estado, pistas) {
+    return { ...estado, pistas };
+}
+/** Aplica o resultado do modelo local de pais ao pano atual. */
+export function reduzirIa(estado, ia) {
+    return { ...estado, ia };
 }
 export function reduzirResposta(estado, resposta) {
     const c = estado.contadores;
@@ -1408,6 +1488,7 @@ export function montarLinhasHud(estado, config) {
         }
         else
             linha2 = t("en", "hud.aguardando");
+        linha2 += sufixoPistasHud(estado, lang);
         return { linha1, linha2 };
     }
     const linha1 = `PANO ${truncarPanoId(pano?.panoId ?? null)} · RODADA ${pano?.rodada ?? "—"}/${pano?.total ?? "—"} · PAIS ${pais}`;
@@ -1441,7 +1522,24 @@ export function montarLinhasHud(estado, config) {
     else {
         linha2 = "aguardando pano";
     }
+    linha2 += sufixoPistasHud(estado, lang);
     return { linha1, linha2 };
+}
+/** Sufixo compacto no HUD para pistas de OCR/IA; vazio quando nao ha dados. */
+function sufixoPistasHud(estado, lang) {
+    const partes = [];
+    const p = estado.pistas;
+    if (p !== null && p.candidatos.length > 0) {
+        partes.push(t(lang, "hud.pistasOcrBase", { v: resumoPistas(p) }));
+    }
+    const ia = estado.ia;
+    if (ia !== null && ia.ok && ia.candidatos.length > 0) {
+        const top = ia.candidatos[0];
+        if (top) {
+            partes.push(t(lang, "hud.pistasIa", { pct: Math.round(top.prob * 100) }));
+        }
+    }
+    return partes.length > 0 ? ` · ${partes.join(" · ")}` : "";
 }
 export function resumoContadores(estado, lang = "pt") {
     const c = estado.contadores;

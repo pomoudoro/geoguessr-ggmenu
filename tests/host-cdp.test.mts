@@ -10,8 +10,10 @@ import {
   jsonParaExpressao,
   mesclarMetaRodada,
   montarExpressaoConsumirAutoPins,
+  montarExpressaoEntregarIa,
   montarExpressaoEntregarOnde,
   montarExpressaoEntregarPano,
+  montarExpressaoEntregarPistas,
   montarExpressaoEntregarResposta,
   montarExpressaoLerAutoPins,
   montarExpressaoLerTimerRodada,
@@ -284,6 +286,38 @@ test("expressões de entrega e fila AUTO", () => {
   assert.ok(onde.includes("2QXQ+7R2 Rio de Janeiro, RJ"));
   const ondeEscapado = montarExpressaoEntregarOnde({ panoId: CANONICO, texto: "</script>\u2028" });
   assert.ok(!ondeEscapado.includes("<"), "sem < cru na expressao do onde");
+  const pistas = montarExpressaoEntregarPistas({ panoId: CANONICO, texto: "Rua das Flores 123", fonte: "ocr" });
+  assert.match(pistas, /__GG_CORE__/);
+  assert.match(pistas, /entregarPistas\(/);
+  assert.ok(pistas.includes(JSON.stringify(CANONICO)));
+  assert.ok(pistas.includes("Rua das Flores 123"));
+  assert.ok(!montarExpressaoEntregarPistas({ texto: "</script>" }).includes("<"), "sem < cru em pistas");
+  const ia = montarExpressaoEntregarIa({
+    panoId: CANONICO,
+    ok: true,
+    candidatos: [{ lat: 48.85, lng: 2.35, prob: 0.5, pais: "FR" }],
+  });
+  assert.match(ia, /__GG_CORE__/);
+  assert.match(ia, /entregarIa\(/);
+  assert.ok(ia.includes(JSON.stringify(CANONICO)));
+  assert.ok(ia.includes('"pais":"FR"'));
+  // Executa as expressoes num core simulado minimo.
+  const janela: Record<string, unknown> = {
+    __GG_CORE__: {
+      entregarPistas: (v: unknown) => ({ ecoPistas: v }),
+      entregarIa: (v: unknown) => ({ ecoIa: v }),
+    },
+  };
+  const resPistas = new Function("window", `return ${montarExpressaoEntregarPistas({ panoId: "p1", texto: "abc" })}`)(
+    janela,
+  ) as { ecoPistas?: unknown };
+  assert.deepEqual(resPistas.ecoPistas, { panoId: "p1", texto: "abc" });
+  const resIa = new Function("window", `return ${montarExpressaoEntregarIa({ panoId: "p1", ok: false })}`)(
+    janela,
+  ) as { ecoIa?: unknown };
+  assert.deepEqual(resIa.ecoIa, { panoId: "p1", ok: false });
+  const semCore = new Function("window", `return ${montarExpressaoEntregarPistas({})}`)({});
+  assert.equal(semCore, null);
   assert.match(montarExpressaoLerAutoPins(), /__ggAutoPinsHost/);
   const consumir = montarExpressaoConsumirAutoPins();
   assert.match(consumir, /__ggAutoPinsHost/);
@@ -458,6 +492,50 @@ test("parseArgsHost: defaults, flags, ajuda e erros", () => {
   assert.equal(ajuda.ok, true);
   if (ajuda.ok) assert.equal(ajuda.args.help, true);
   assert.ok(USO_HOST.includes("--once"));
+
+  // Flags da Etapa 4 (OCR embutido e IA local GeoCLIP)
+  const extrasPadrao = parseArgsHost([]);
+  assert.equal(extrasPadrao.ok, true);
+  if (extrasPadrao.ok) {
+    assert.equal(extrasPadrao.args.ocr, false);
+    assert.equal(extrasPadrao.args.ia, false);
+    assert.equal(extrasPadrao.args.ocrTimeoutMs, 20_000);
+    assert.equal(extrasPadrao.args.iaTimeoutMs, 120_000);
+    assert.equal(extrasPadrao.args.geoclipDir, null);
+  }
+  const extrasOn = parseArgsHost([
+    "--ocr", "--ocr-timeout-ms", "15000",
+    "--ia", "--ia-timeout-ms", "90000",
+    "--geoclip-dir", "D:/models/geoclip",
+  ]);
+  assert.equal(extrasOn.ok, true);
+  if (extrasOn.ok) {
+    assert.equal(extrasOn.args.ocr, true);
+    assert.equal(extrasOn.args.ocrTimeoutMs, 15000);
+    assert.equal(extrasOn.args.ia, true);
+    assert.equal(extrasOn.args.iaTimeoutMs, 90000);
+    assert.equal(extrasOn.args.geoclipDir, "D:/models/geoclip");
+  }
+  const extrasOff = parseArgsHost(["--ocr", "--no-ocr", "--ia", "--no-ia"]);
+  assert.equal(extrasOff.ok, true);
+  if (extrasOff.ok) {
+    assert.equal(extrasOff.args.ocr, false);
+    assert.equal(extrasOff.args.ia, false);
+  }
+  for (const argv of [
+    ["--ocr-timeout-ms", "100"],
+    ["--ocr-timeout-ms", "abc"],
+    ["--ocr-timeout-ms"],
+    ["--ia-timeout-ms", "500"],
+    ["--ia-timeout-ms", "400000"],
+    ["--geoclip-dir", ""],
+    ["--geoclip-dir"],
+  ]) {
+    assert.equal(parseArgsHost(argv).ok, false, `rejeita ${argv.join(" ")}`);
+  }
+  for (const flag of ["--ocr", "--no-ocr", "--ia", "--no-ia", "--ocr-timeout-ms", "--ia-timeout-ms", "--geoclip-dir"]) {
+    assert.ok(USO_HOST.includes(flag), `ajuda cita ${flag}`);
+  }
   for (const flag of [
     "--onde", "--no-onde", "--chrome", "--maps-port", "--onde-timeout-ms",
     "--auto-pin", "--no-auto-pin", "--auto-submit", "--no-auto-submit",

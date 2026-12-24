@@ -878,7 +878,7 @@ test("online com falha (HTTP 500): erros UPSTREAM, p50 null, exit 1", async (t) 
   });
   assert.equal(stderr, "");
   assert.equal(codigo, 1);
-  assert.equal(chamadas.length, 6, "2 panos x 3 tentativas (inicial + 2 retries UPSTREAM)");
+  assert.equal(chamadas.length, 8, "2 panos x (3 tentativas rota B + 1 fallback rota C)");
 
   const doc = lerSaida(out);
   assert.equal(doc.modo, "online");

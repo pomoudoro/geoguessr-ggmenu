@@ -13,6 +13,7 @@
  */
 
 import { type Idioma, normalizarIdioma, t } from "./i18n.js";
+import { type ResultadoPistas, resumoPistas } from "./pistas.js";
 import {
   janelaRangeHumano,
   RANGES_HUMANO,
@@ -1162,6 +1163,32 @@ export interface UltimaAuto {
   ts: string;
 }
 
+/** Resultado do OCR/heuristicas locais para o pano atual (S4). */
+export interface PistasAtuais extends ResultadoPistas {
+  fonte: "ocr" | "heuristica";
+  /** Confianca media do OCR (0-100) quando veio do host; senao null. */
+  confianca_ocr: number | null;
+  duracao_ms: number | null;
+  ts: string;
+}
+
+export interface IaCandidato {
+  lat: number;
+  lng: number;
+  prob: number;
+  pais: string | null;
+}
+
+/** Saida do modelo local opcional de pais (GeoCLIP ONNX) para o pano atual. */
+export interface IaAtual {
+  ok: boolean;
+  candidatos: IaCandidato[];
+  erro: string | null;
+  duracao_ms: number | null;
+  modelo: string;
+  ts: string;
+}
+
 export interface EstadoCore {
   ativo: boolean;
   morto: boolean;
@@ -1169,6 +1196,8 @@ export interface EstadoCore {
   pano: PanoAtual | null;
   resposta: RespostaAtual | null;
   palpite: PalpiteAtual | null;
+  pistas: PistasAtuais | null;
+  ia: IaAtual | null;
   contadores: Contadores;
   ultimaAuto: UltimaAuto | null;
   iniciadoEm: string;
@@ -1182,6 +1211,8 @@ export function criarEstado(agora: Date = new Date()): EstadoCore {
     pano: null,
     resposta: null,
     palpite: null,
+    pistas: null,
+    ia: null,
     contadores: {
       eventos: 0,
       panos: 0,
@@ -1201,6 +1232,20 @@ export function clonarEstado(estado: EstadoCore): EstadoCore {
     pano: estado.pano ? { ...estado.pano } : null,
     resposta: estado.resposta ? { ...estado.resposta } : null,
     palpite: estado.palpite ? { ...estado.palpite } : null,
+    pistas: estado.pistas
+      ? {
+          ...estado.pistas,
+          candidatos: estado.pistas.candidatos.map((c) => ({ ...c, motivos: [...c.motivos] })),
+          idiomas: estado.pistas.idiomas.map((i) => ({ ...i })),
+          tlds: [...estado.pistas.tlds],
+          telefones: [...estado.pistas.telefones],
+          placas: [...estado.pistas.placas],
+          evidencias: estado.pistas.evidencias.map((e) => ({ ...e })),
+        }
+      : null,
+    ia: estado.ia
+      ? { ...estado.ia, candidatos: estado.ia.candidatos.map((c) => ({ ...c })) }
+      : null,
     contadores: { ...estado.contadores },
     ultimaAuto: estado.ultimaAuto ? { ...estado.ultimaAuto } : null,
   };
@@ -1334,6 +1379,55 @@ export function sanitizarPalpite(
   };
 }
 
+/** Sanitiza o resultado do modelo local (IA) vindo do host/API. */
+export function sanitizarIa(entrada: unknown, agora: Date = new Date()): IaAtual | null {
+  if (entrada === null || typeof entrada !== "object" || Array.isArray(entrada)) return null;
+  const e = entrada as Record<string, unknown>;
+  const okBruto = e.ok === true;
+  const candidatos: IaCandidato[] = [];
+  if (okBruto && Array.isArray(e.candidatos)) {
+    for (const bruto of e.candidatos) {
+      if (candidatos.length >= 5) break;
+      if (bruto === null || typeof bruto !== "object" || Array.isArray(bruto)) continue;
+      const c = bruto as Record<string, unknown>;
+      // Reaproveita coordenadaValida (declarada abaixo; hoisted).
+      if (!coordenadaValida(c.lat, c.lng)) continue;
+      const prob = typeof c.prob === "number" && Number.isFinite(c.prob) ? Math.min(1, Math.max(0, c.prob)) : 0;
+      if (!(prob > 0)) continue;
+      const paisBruto = typeof c.pais === "string" ? c.pais.trim().toUpperCase() : "";
+      const pais = /^[A-Z]{2}$/.test(paisBruto) ? paisBruto : null;
+      candidatos.push({ lat: c.lat as number, lng: c.lng as number, prob, pais });
+    }
+    candidatos.sort((a, b) => b.prob - a.prob);
+  }
+  const ok = okBruto && candidatos.length > 0;
+  const erroBruto = typeof e.erro === "string" ? e.erro.trim().slice(0, 120) : "";
+  if (!ok && !okBruto && erroBruto === "") return null;
+  if (!ok && okBruto) {
+    // ok=true sem candidato valido vira erro explicito, nunca estado "ok" vazio.
+    return {
+      ok: false,
+      candidatos: [],
+      erro: "sem-candidatos",
+      duracao_ms: duracaoMsValida(e.duracao_ms),
+      modelo: typeof e.modelo === "string" && e.modelo.trim() !== "" ? e.modelo.trim().slice(0, 60) : "geoclip",
+      ts: typeof e.ts === "string" && e.ts !== "" ? e.ts : agora.toISOString(),
+    };
+  }
+  return {
+    ok,
+    candidatos: ok ? candidatos : [],
+    erro: ok ? null : erroBruto || "ia-falhou",
+    duracao_ms: duracaoMsValida(e.duracao_ms),
+    modelo: typeof e.modelo === "string" && e.modelo.trim() !== "" ? e.modelo.trim().slice(0, 60) : "geoclip",
+    ts: typeof e.ts === "string" && e.ts !== "" ? e.ts : agora.toISOString(),
+  };
+}
+
+function duracaoMsValida(v: unknown): number | null {
+  return typeof v === "number" && Number.isFinite(v) && v >= 0 ? Math.round(v) : null;
+}
+
 export function reduzirPano(
   estado: EstadoCore,
   pano: PanoAtual,
@@ -1346,9 +1440,21 @@ export function reduzirPano(
     pano,
     resposta: null,
     palpite: null,
+    pistas: null,
+    ia: null,
     ultimaAuto: null,
     contadores: { ...c, eventos: c.eventos + 1, panos: c.panos + 1 },
   };
+}
+
+/** Aplica pistas de OCR/heuristicas ao pano atual (puro; o chamador valida o pano). */
+export function reduzirPistas(estado: EstadoCore, pistas: PistasAtuais): EstadoCore {
+  return { ...estado, pistas };
+}
+
+/** Aplica o resultado do modelo local de pais ao pano atual. */
+export function reduzirIa(estado: EstadoCore, ia: IaAtual): EstadoCore {
+  return { ...estado, ia };
 }
 
 export function reduzirResposta(estado: EstadoCore, resposta: RespostaAtual): EstadoCore {
@@ -1499,6 +1605,7 @@ export function montarLinhasHud(estado: EstadoCore, config: ConfigCore): LinhasH
       }
       linha2 = partes.join(" · ");
     } else linha2 = t("en", "hud.aguardando");
+    linha2 += sufixoPistasHud(estado, lang);
     return { linha1, linha2 };
   }
   const linha1 = `PANO ${truncarPanoId(pano?.panoId ?? null)} · RODADA ${pano?.rodada ?? "—"}/${pano?.total ?? "—"} · PAIS ${pais}`;
@@ -1526,7 +1633,25 @@ export function montarLinhasHud(estado: EstadoCore, config: ConfigCore): LinhasH
   } else {
     linha2 = "aguardando pano";
   }
+  linha2 += sufixoPistasHud(estado, lang);
   return { linha1, linha2 };
+}
+
+/** Sufixo compacto no HUD para pistas de OCR/IA; vazio quando nao ha dados. */
+function sufixoPistasHud(estado: EstadoCore, lang: Idioma): string {
+  const partes: string[] = [];
+  const p = estado.pistas;
+  if (p !== null && p.candidatos.length > 0) {
+    partes.push(t(lang, "hud.pistasOcrBase", { v: resumoPistas(p) }));
+  }
+  const ia = estado.ia;
+  if (ia !== null && ia.ok && ia.candidatos.length > 0) {
+    const top = ia.candidatos[0];
+    if (top) {
+      partes.push(t(lang, "hud.pistasIa", { pct: Math.round(top.prob * 100) }));
+    }
+  }
+  return partes.length > 0 ? ` · ${partes.join(" · ")}` : "";
 }
 
 export function resumoContadores(estado: EstadoCore, lang: Idioma = "pt"): string {

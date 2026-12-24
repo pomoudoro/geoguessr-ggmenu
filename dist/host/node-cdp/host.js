@@ -13,10 +13,12 @@ import { Resolver } from "../../resolver/resolver.js";
 import { ClienteCDP } from "./cdp.js";
 import { estadoMapaCalibracao, expandirMiniMapaDom, executarAutoPinNoDom, geoParaPixelMiniMapa, geoParaPixelMiniMapaTransformado, interpretarEstadoMapa, interpretarSetasPano, montarExpressaoEstadoMapaMiniMapa, montarExpressaoRestaurarMapaMiniMapa, montarExpressaoSetasPano, pixelCliqueEfetivo, pixelParaGeoMiniMapa, pixelParaGeoMiniMapaTransformado, sondarMiniMapaDom, validarPinoAuto, validarSeletoresAuto, } from "./dom.js";
 import { decodificarPngBase64 } from "./png.js";
+import { OcrLocal } from "./ocr.js";
+import { GeoClipLocal, dirGeoClipPadrao, instalarGeoClip, removerGeoClip, statusGeoClip, } from "./geoclip.js";
 import { BuscadorOnde, ONDE_CHROME_PADRAO, ONDE_TIMEOUT_PADRAO_MS, escolherPortaOnde } from "./onde.js";
 import { CONFIG_REMOTA_PADRAO, URL_CONFIG_REMOTA_PADRAO, aplicarRotasRemotas, resolverConfigRemota, } from "./remote-config.js";
 import { API_RELEASE_PADRAO, aplicarAtualizacao, baixarAtualizacao, lerEstadoUpdates, lerVersaoPacote, rollbackAtualizacao, salvarEstadoUpdates, salvarPacoteBaixado, verificarAtualizacao, } from "./update.js";
-import { AUTO_PIN_BINDING, extrairEmoteChatWS, extrairEventoDueloWS, extrairMetaDaRodada, extrairPanoIdDeLocationHealth, extrairPanoIdsDeFrameWS, mesclarMetaRodada, montarExpressaoAplicarConfigAuto, montarExpressaoCliqueDom, montarExpressaoConsumirAutoPins, montarExpressaoConsultarAutoplay, montarExpressaoDescobrirSelfId, montarExpressaoVisibilidade, montarExpressaoEntregarAutoplay, montarExpressaoEntregarGameState, montarExpressaoEntregarOnde, montarExpressaoEntregarPalpite, montarExpressaoEntregarPano, montarExpressaoEntregarResposta, montarExpressaoEntregarRespostaArmada, montarExpressaoEstadoPickerEmote, montarExpressaoInstalarAutoPin, montarExpressaoLerTimerRodada, montarExpressaoProntidaoAuto, montarExpressaoSlotsEmote, montarExpressaoSondaTela, montarExpressaoVerificarCore, normalizarPanoIdFlexivel, selecionarAlvos, } from "./parse.js";
+import { AUTO_PIN_BINDING, extrairEmoteChatWS, extrairEventoDueloWS, extrairMetaDaRodada, extrairPanoIdDeLocationHealth, extrairPanoIdsDeFrameWS, mesclarMetaRodada, montarExpressaoAplicarConfigAuto, montarExpressaoCliqueDom, montarExpressaoConsumirAutoPins, montarExpressaoConsultarAutoplay, montarExpressaoDescobrirSelfId, montarExpressaoVisibilidade, montarExpressaoEntregarAutoplay, montarExpressaoEntregarGameState, montarExpressaoEntregarIa, montarExpressaoEntregarOnde, montarExpressaoEntregarPalpite, montarExpressaoEntregarPistas, montarExpressaoEntregarPano, montarExpressaoEntregarResposta, montarExpressaoEntregarRespostaArmada, montarExpressaoEstadoPickerEmote, montarExpressaoInstalarAutoPin, montarExpressaoLerTimerRodada, montarExpressaoProntidaoAuto, montarExpressaoSlotsEmote, montarExpressaoSondaTela, montarExpressaoVerificarCore, normalizarPanoIdFlexivel, selecionarAlvos, } from "./parse.js";
 import { EMOJI_GG, EMOJI_POR_HOTKEY, escolherSlotEmoji, normalizarConfigEmoji, normalizarEmote, planejarReacaoEmoji, podeEnviarEmojiAgora, } from "./emoji.js";
 import { normalizarSnapshotTela } from "../../core/tela.js";
 import { SondaModo } from "../../core/mode-probe.js";
@@ -123,6 +125,8 @@ const AUTO_READY_PRAZO_MS = 12000;
 const AUTO_SETTLE_POS_EXPANSAO_MS = 1000;
 /** Atrasa o ONDE (Chrome aux) para não disputar o event loop com o timer AUTO. */
 const AUTO_ONDE_ATRASO_MS = 1200;
+/** Espera o pano renderizar antes do screenshot de OCR/IA (fora do caminho crítico). */
+const PANO_EXTRAS_ATRASO_MS = 450;
 class HostSteam {
     #porta;
     #corePath;
@@ -172,6 +176,15 @@ class HostSteam {
     #rotasRemotas = [];
     #configRemotaEstado = { fonte: "local", versao: 0, rotas: 0, seletores: false, motivo: null, atualizadoEm: null };
     #updateEmAndamento = false;
+    #ocrAtivo;
+    #iaAtivo;
+    #ocrTimeoutMs;
+    #iaTimeoutMs;
+    #geoclipDir;
+    #ocr;
+    #ia;
+    #extrasEmAndamento = new Set();
+    #geoclipInstalando = false;
     #playerId = null;
     #selfIdDescoberto = false;
     #emojiTimer = null;
@@ -365,6 +378,14 @@ class HostSteam {
         this.#raizPacote = rp !== "" ? rp : process.cwd();
         const va = typeof opcoes.versaoAtual === "string" ? opcoes.versaoAtual.trim() : "";
         this.#versaoAtual = va !== "" ? va : lerVersaoPacote(this.#raizPacote) ?? "0.0.0";
+        this.#ocrAtivo = opcoes.ocr === true;
+        this.#iaAtivo = opcoes.ia === true;
+        this.#ocrTimeoutMs = clampIntV(opcoes.ocrTimeoutMs, 20_000, 500, 120_000);
+        this.#iaTimeoutMs = clampIntV(opcoes.iaTimeoutMs, 120_000, 1000, 300_000);
+        const gcd = typeof opcoes.geoclipDir === "string" ? opcoes.geoclipDir.trim() : "";
+        this.#geoclipDir = gcd !== "" ? gcd : dirGeoClipPadrao(this.#dataDir);
+        this.#ocr = opcoes.ocrLocal ?? new OcrLocal();
+        this.#ia = opcoes.geoclipLocal ?? new GeoClipLocal({ dir: this.#geoclipDir });
         if (this.#humanAtivo || this.#autoplayConfig.on) {
             this.#sessaoHumana = new SessaoHumanizada(regrasDaSessaoHumana(this.#humanConfig));
         }
@@ -546,6 +567,219 @@ class HostSteam {
         catch (erro) {
             this.#log("snapshot", { tipo, rodada, ok: false, motivo: mensagem(erro) });
         }
+    }
+    /**
+     * Captura o pano atual em PNG para OCR/IA. Recorta a regiao central da
+     * janela (fora do HUD/painel) quando o layout esta disponivel; qualquer
+     * falha/timeout vira `{ok:false}` e nunca derruba o host.
+     */
+    async #capturarPngPano() {
+        const cdp = this.#cdp;
+        const page = this.#sessaoPagina();
+        if (cdp === null || page === null)
+            return { ok: false, motivo: "sem sessao de pagina" };
+        let clip;
+        try {
+            const m = await cdp.enviarBruto("Page.getLayoutMetrics", {}, page.sessionId, 2500);
+            const r = (m.result ?? {});
+            const vp = (r.cssVisualViewport ?? r.cssLayoutViewport ?? r.visualViewport ?? r.layoutViewport ?? null);
+            if (vp !== null) {
+                const w = typeof vp.clientWidth === "number" ? vp.clientWidth : 0;
+                const h = typeof vp.clientHeight === "number" ? vp.clientHeight : 0;
+                if (w >= 320 && h >= 240) {
+                    // Regiao central: 84% da largura e 76% da altura (corta HUD superior,
+                    // minimapa e painel lateral sem perder o conteudo do pano).
+                    clip = {
+                        x: Math.round(w * 0.08),
+                        y: Math.round(h * 0.1),
+                        width: Math.round(w * 0.84),
+                        height: Math.round(h * 0.76),
+                        scale: 1,
+                    };
+                }
+            }
+        }
+        catch {
+            clip = undefined;
+        }
+        const params = {
+            format: "png",
+            captureBeyondViewport: false,
+            fromSurface: true,
+        };
+        if (clip !== undefined)
+            params.clip = clip;
+        try {
+            const resp = await cdp.enviarBruto("Page.captureScreenshot", params, page.sessionId, 6000);
+            if (resp.error !== undefined) {
+                // Fallback sem clip em caso de recorte invalido/layout mudando.
+                if (clip !== undefined) {
+                    const resp2 = await cdp.enviarBruto("Page.captureScreenshot", { format: "png", captureBeyondViewport: false, fromSurface: true }, page.sessionId, 6000);
+                    if (resp2.error === undefined && typeof resp2.result?.data === "string" && resp2.result.data !== "") {
+                        return { ok: true, png: Buffer.from(resp2.result.data, "base64") };
+                    }
+                }
+                return { ok: false, motivo: resp.error.message ?? "erro CDP" };
+            }
+            const data = resp.result?.data;
+            if (typeof data !== "string" || data.length === 0)
+                return { ok: false, motivo: "sem dados" };
+            return { ok: true, png: Buffer.from(data, "base64") };
+        }
+        catch (erro) {
+            return { ok: false, motivo: mensagem(erro) };
+        }
+    }
+    /** Agenda OCR/IA para o pano entregue, fora da fila critica do host. */
+    #agendarExtrasPano(panoId, rodada) {
+        if (!this.#ocrAtivo && !this.#iaAtivo)
+            return;
+        if (this.#extrasEmAndamento.has(panoId))
+            return;
+        this.#extrasEmAndamento.add(panoId);
+        void (async () => {
+            try {
+                if (PANO_EXTRAS_ATRASO_MS > 0)
+                    await this.#dormir(PANO_EXTRAS_ATRASO_MS);
+                if (this.#encerrar)
+                    return;
+                if (panoId !== this.#ultimoPano) {
+                    this.#log("extras-pulado", { panoId, rodada, motivo: "pano-desatualizado" });
+                    return;
+                }
+                await this.#processarExtrasPano(panoId, rodada);
+            }
+            catch (erro) {
+                this.#log("error", { onde: "extras-pano", panoId, motivo: mensagem(erro) });
+            }
+            finally {
+                this.#extrasEmAndamento.delete(panoId);
+            }
+        })();
+    }
+    async #processarExtrasPano(panoId, rodada) {
+        const cap = await this.#capturarPngPano();
+        if (!cap.ok) {
+            this.#log("extras-captura", { panoId, rodada, ok: false, motivo: cap.motivo });
+            return;
+        }
+        const tarefas = [];
+        if (this.#ocrAtivo)
+            tarefas.push(this.#executarOcrPano(panoId, rodada, cap.png));
+        if (this.#iaAtivo)
+            tarefas.push(this.#executarIaPano(panoId, rodada, cap.png));
+        await Promise.allSettled(tarefas);
+    }
+    async #executarOcrPano(panoId, rodada, png) {
+        let r;
+        try {
+            r = await this.#ocr.reconhecer(png, { timeoutMs: this.#ocrTimeoutMs });
+        }
+        catch (erro) {
+            r = {
+                ok: false,
+                texto: "",
+                confianca: null,
+                duracao_ms: null,
+                idiomas: [],
+                erro: mensagem(erro).slice(0, 160),
+            };
+        }
+        if (!r.ok) {
+            this.#log("ocr", {
+                panoId,
+                rodada,
+                ok: false,
+                motivo: r.erro ?? "ocr-falhou",
+                duracao_ms: r.duracao_ms,
+                entregue: false,
+            });
+            return;
+        }
+        if (r.texto.trim() === "") {
+            this.#log("ocr", {
+                panoId,
+                rodada,
+                ok: true,
+                chars: 0,
+                confianca: r.confianca,
+                duracao_ms: r.duracao_ms,
+                entregue: false,
+                motivo: "sem-texto",
+            });
+            return;
+        }
+        const av = await this.#avaliar(montarExpressaoEntregarPistas({
+            panoId,
+            texto: r.texto,
+            fonte: "ocr",
+            confianca: r.confianca,
+            duracao_ms: r.duracao_ms,
+            ts: new Date().toISOString(),
+        }));
+        const entregue = av.ok && av.valor !== null && av.valor !== undefined;
+        this.#log("ocr", {
+            panoId,
+            rodada,
+            ok: true,
+            chars: r.texto.length,
+            confianca: r.confianca,
+            duracao_ms: r.duracao_ms,
+            entregue,
+            motivo: entregue ? null : av.motivo,
+        });
+    }
+    async #executarIaPano(panoId, rodada, png) {
+        let r;
+        try {
+            r = await this.#ia.reconhecer(png, { topK: 3, timeoutMs: this.#iaTimeoutMs });
+        }
+        catch (erro) {
+            r = {
+                ok: false,
+                candidatos: [],
+                erro: mensagem(erro).slice(0, 160),
+                duracao_ms: 0,
+                modelo: "geoclip",
+            };
+        }
+        const top = r.candidatos[0];
+        const av = await this.#avaliar(montarExpressaoEntregarIa({
+            panoId,
+            ok: r.ok,
+            candidatos: r.candidatos,
+            erro: r.erro,
+            duracao_ms: r.duracao_ms,
+            modelo: r.modelo,
+            ts: new Date().toISOString(),
+        }));
+        const entregue = av.ok && av.valor !== null && av.valor !== undefined;
+        this.#log("ia", {
+            panoId,
+            rodada,
+            ok: r.ok,
+            candidatos: r.candidatos.length,
+            top_pais: top?.pais ?? null,
+            top_prob: top ? Math.round(top.prob * 1000) / 1000 : null,
+            erro: r.erro,
+            duracao_ms: r.duracao_ms,
+            entregue,
+            motivo: entregue ? null : av.motivo,
+        });
+    }
+    #statusGeoClipHub() {
+        const st = statusGeoClip(this.#geoclipDir);
+        return {
+            instalado: st.instalado,
+            parcial: st.parcial,
+            bytes: st.bytes,
+            total_bytes: st.total_bytes,
+            faltando: st.faltando,
+            versao: st.versao,
+            licenca: st.licenca,
+            instalando: this.#geoclipInstalando,
+            caminho: st.caminho,
+        };
     }
     /** Regenera o snapshot HTML do dashboard em `<dataDir>/dashboard.html`. */
     #regenerarDashboard() {
@@ -1885,8 +2119,13 @@ class HostSteam {
             if (resposta.ok) {
                 this.#agendarOndeAuto(panoId, resposta.lat, resposta.lng, metaFinal.rodada ?? null, auto.autoPronto);
             }
+            if (entreguePano)
+                this.#agendarExtrasPano(panoId, metaFinal.rodada ?? null);
             if (this.#once)
                 this.#encerrarCom("once");
+        }
+        else if (entreguePano) {
+            this.#agendarExtrasPano(panoId, metaFinal.rodada ?? null);
         }
     }
     /**
@@ -4144,6 +4383,10 @@ class HostSteam {
                 estado: lerEstadoUpdates(this.#dataDir),
             },
             configRemota: { ...this.#configRemotaEstado },
+            extras: {
+                ocr: { ativo: this.#ocrAtivo, status: this.#ocr.status(), timeout_ms: this.#ocrTimeoutMs },
+                ia: { ativo: this.#iaAtivo, timeout_ms: this.#iaTimeoutMs, ...this.#statusGeoClipHub() },
+            },
             logs: this.#logsRecentes.slice(-20),
         };
     }
@@ -4290,6 +4533,52 @@ class HostSteam {
             return await this.#instalarUpdateHub();
         if (acao === "update-rollback")
             return await this.#rollbackUpdateHub();
+        if (acao === "ocr-on" || acao === "ocr-off") {
+            this.#ocrAtivo = acao === "ocr-on";
+            this.#log("hub-acao", { acao, ok: true, ocr: this.#ocrAtivo });
+            return this.#statusHub();
+        }
+        if (acao === "ia-on" || acao === "ia-off") {
+            if (acao === "ia-on" && !statusGeoClip(this.#geoclipDir).completo) {
+                this.#log("hub-acao", { acao, ok: false, motivo: "geoclip-nao-instalado" });
+                return { ok: false, motivo: "geoclip-nao-instalado" };
+            }
+            this.#iaAtivo = acao === "ia-on";
+            this.#log("hub-acao", { acao, ok: true, ia: this.#iaAtivo });
+            return this.#statusHub();
+        }
+        if (acao === "geoclip-install") {
+            if (this.#geoclipInstalando)
+                return { ok: false, motivo: "instalacao-em-andamento" };
+            this.#geoclipInstalando = true;
+            this.#log("geoclip-install", { inicio: true, total_bytes: statusGeoClip(this.#geoclipDir).total_bytes });
+            try {
+                const r = await instalarGeoClip(this.#geoclipDir, {
+                    fetchImpl: this.#fetchImpl,
+                    timeoutMs: 600_000,
+                    onProgresso: (p) => this.#log("geoclip-progresso", p),
+                });
+                this.#log("geoclip-install", { ok: r.ok, motivo: r.motivo, instalado: r.status.instalado });
+                return {
+                    ok: r.ok,
+                    motivo: r.motivo,
+                    instalado: r.status.instalado,
+                    bytes: r.status.bytes,
+                    total_bytes: r.status.total_bytes,
+                    geoclip: this.#statusGeoClipHub(),
+                };
+            }
+            finally {
+                this.#geoclipInstalando = false;
+            }
+        }
+        if (acao === "geoclip-remove") {
+            if (this.#iaAtivo)
+                this.#iaAtivo = false;
+            const r = removerGeoClip(this.#geoclipDir);
+            this.#log("geoclip-remove", { ok: r.ok, motivo: r.motivo });
+            return { ...this.#statusHub(), geoclip: this.#statusGeoClipHub() };
+        }
         if (acao === "pausar" || acao === "retomar" || acao === "emoji") {
             const r = await this.#acaoPonte(acao, dados);
             this.#log("hub-acao", { acao, ok: r.ok === true, motivo: typeof r.motivo === "string" ? r.motivo : null });
@@ -4474,6 +4763,18 @@ class HostSteam {
         catch {
             /* persistencia best-effort */
         }
+        try {
+            await this.#ocr.fechar();
+        }
+        catch {
+            /* worker OCR ja encerrado */
+        }
+        try {
+            await this.#ia.fechar();
+        }
+        catch {
+            /* sessoes ONNX ja liberadas */
+        }
         const dashSrv = this.#dashboardServidor;
         this.#dashboardServidor = null;
         if (dashSrv !== null) {
@@ -4543,6 +4844,8 @@ class HostSteam {
             snapshots: this.#snapshotsAtivo,
             dashboardPort: this.#dashboardPorta,
             bridgePort: this.#bridgePorta,
+            ocr: this.#ocrAtivo,
+            ia: this.#iaAtivo,
         });
         await this.#iniciarServidores();
         const aoAbortar = () => this.#encerrarCom("sinal");

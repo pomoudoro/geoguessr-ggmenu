@@ -12,7 +12,7 @@
 
 > **100% keyless** · sem API key · sem injeção · sem telemetria · zero admin · **PT/EN** · [English README](README.en.md)
 
-| `293` testes unitários | `Node 24.15.0` portátil embutido | `Steam` app 3478870 | `Chrome/Edge` ≥ 116 |
+| `329` testes unitários | `Node 24.15.0` portátil embutido | `Steam` app 3478870 | `Chrome/Edge` ≥ 116 |
 |---|---|---|---|
 | `node:test`, 0 fail | `node\node.exe` verificado por SHA-256 | host CDP + Core | extensão MV3 |
 
@@ -74,10 +74,11 @@ Em qualquer opção, a dica de primeira sessão aparece no HUD por ~10 s (`RShif
 ## Diferenciais
 
 - **Zero configuração**: o pacote traz Node.js 24 portátil (`node\node.exe`), `dist/` e a extensão já compilados; não precisa de `npm install`, Node no PATH, admin ou runtime extra. O `.exe` instala tudo em uma pasta do usuário e cria os atalhos.
-- **100% keyless e sem telemetria**: nenhuma API key, nenhum servidor do projeto, nenhum dado sai da máquina; a única rede é a rota pública `GetMetadata` do próprio GeoGuessr (e cache local).
+- **100% keyless e sem telemetria**: nenhuma API key, nenhum servidor do projeto, nenhum dado sai da máquina; a rede é a rota pública `GetMetadata` do próprio GeoGuessr (com fallback keyless e cache local) e, só se você clicar em instalar, o download único do pacote opcional GeoCLIP (Hugging Face/jsDelivr). OCR e IA rodam 100% locais, offline.
 - **Sem injeção no jogo**: o host usa apenas o CDP local (`127.0.0.1:9222`) do app Steam; a extensão MV3 roda com o mesmo `core.js` (mesmo SHA-256) no navegador.
 - **Três perfis prontos e honestos**: **Legit** (jogo normal: só overlay/HUD/painel/mini-mapa, zero automação), **Auto-pin** (marca + GUESS + humanizer) e **Autoplay solo** (fila Quickplay + emojis, com **modo legit** opcional), com aliases para configs antigas e presets que não quebram ao mexer em mapa/atalhos.
-- **Resolver robusto**: país e coordenadas por pano, cache por `panoId` com TTL, fallback para cache expirado (`confiança ×0.5`), retry com backoff+jitter para `UPSTREAM`/`TIMEOUT` e **single-flight por `panoId`** (chamadas concorrentes do mesmo pano compartilham uma única busca/cache/log), confiança e latência no HUD.
+- **Resolver robusto**: país e coordenadas por pano, cache por `panoId` com TTL, fallback para cache expirado (`confiança ×0.5`), retry com backoff+jitter para `UPSTREAM`/`TIMEOUT`, **rota keyless alternativa** (rota B → rota C `photometa/v1` → cache) e **single-flight por `panoId`** (chamadas concorrentes do mesmo pano compartilham uma única busca/cache/log), confiança e latência no HUD.
+- **OCR local + modelo de país opcional (Etapa 4)**: OCR WASM embutido (`tesseract.js`, Apache-2.0, ~8,3 MB em `dist/ocr/`, línguas `eng+por`) lê placas/ruas/idioma do screenshot do pano sem rede; heurísticas de pistas (`core/pistas.ts`) cruzam placas, TLD, telefone, moeda, script e nomes de país. Pacote opcional **GeoCLIP** (~210 MB, ONNX q4 via onnxruntime-web, licença MIT/Apache-2.0) é instalado em 1 clique no hub, com SHA-256 fixo, inferência 100% local (~30 s CPU) e nunca é obrigatório.
 - **Mini-mapa próprio**: projeção Web Mercator, marcador/linha/distância, zoom e estilos sem tiles externos, com máscara terra/água e preservação do alvo exato no clique final.
 - **Humanização de verdade**: offset espacial por perfil (nunca 0 m), timing lognormal, mouse Bézier com overshoot, pressão variável, câmera (zoom/pan/drag/scan) e gestos no mini-mapa — com mãos humanas e correção de pixel para o clique cair onde foi resolvido.
 - **Autoplay com guardrails**: fluxo completo Quickplay solo/team, resultado real, cooldown, requeue, teto por hora, parada por sequência de derrotas, pausa/retomada por F7, persistência de estado/sessão entre reinícios, aborto seguro em tela desconhecida/ranked e **modo legit** determinístico (cede 1 partida por ciclo), com perfis adaptados para Team Duels 2v2, No Move e NMPZ.
@@ -85,7 +86,7 @@ Em qualquer opção, a dica de primeira sessão aparece no HUD por ~10 s (`RShif
 - **PT/EN + Meta**: dicionário central (`src/core/i18n.ts`), seletor de idioma no cabeçalho do painel (`cfg.lang`, padrão `pt`), HUD/presets/diagnóstico traduzidos e aba **META** com 42 países (tiers S/A/B/C, placas, direção, paisagem, bollards, linhas e dica) e busca local PT/EN.
 - **Modo streamer e kill switch**: `--streamer` esconde HUD/painel/dica; `F9` derruba o overlay e para a operação na hora.
 - **Distribuição verificável**: ZIP determinístico com `ARQUIVOS.sha256` e instalador `.exe` com payload cifrado em **AES-256-CBC + HMAC-SHA256** (PBKDF2-HMAC-SHA256, 100 mil iterações), decifrado só em memória após validar o HMAC; os hashes do ZIP e do `.exe` acompanham os anexos da release.
-- **Qualidade**: 293 testes unitários (`node:test`), builds TypeScript/esbuild, CI no GitHub Actions (testes, builds, paridade `core.js`, guarda keyless/browser-safe), validação do menu e verificação ao vivo registrada em [docs/TESTES.md](docs/TESTES.md).
+- **Qualidade**: 329 testes unitários (`node:test`), builds TypeScript/esbuild, CI no GitHub Actions (testes, builds, paridade `core.js`, guarda keyless/browser-safe), validação do menu e verificação ao vivo registrada em [docs/TESTES.md](docs/TESTES.md).
 
 ---
 
@@ -95,7 +96,9 @@ Em qualquer opção, a dica de primeira sessão aparece no HUD por ~10 s (`RShif
 - **Painel GG (RShift)**: visual escuro “slate glass” com presets em cartões (**Legit**, **Auto-pin**, **Autoplay solo**) com subtítulo e marca de ativo, seletor de idioma **PT/EN** no cabeçalho, cabeçalho com estado real + **Pausar/Retomar** + kill switch, 5 blocos (Resolver / AUTO / Humanizer / Autoplay / CUSTOM) com switches e agrupamento básico/Avançado. Sem “Avançado” ficam 15 controles essenciais (inclui Marcador, Linha do palpite, Distância, Zoom e Estilo do mapa) e 7 abas (com **META**); “Avançado” revela os 46 controles (42 editáveis + 4 botões) e as 9 abas (`DIAG`/`CFG`) — preferências salvas em `localStorage` (`gg_core_cfg_v1`).
 - **Idioma PT/EN**: tudo no painel, HUD, presets, tooltips e diagnóstico pode ser exibido em português (padrão) ou inglês pelo seletor no cabeçalho (`cfg.lang`); dados e ids existentes não mudam.
 - **Meta (tier list)**: aba **META** com 42 países em tiers **S/A/B/C**, placas, lado de direção, paisagem, bollards, linhas de estrada e dica; busca local em PT ou EN (sem acentos, por qualquer campo) e filtro por tier, sem rede.
-- **Resolver keyless**: descobre país e coordenadas aproximadas do pano atual pela rota pública `GetMetadata` (sem API key). Fonte única de rede: `keyless-rpc`; existe também a fonte `manual`. Cache local por `panoId` com TTL configurável, fallback de cache expirado com confiança ×0.5, retry com backoff+jitter para `UPSTREAM`/`TIMEOUT`, single-flight por `panoId` e log de status/motivo.
+- **Resolver keyless**: descobre país e coordenadas aproximadas do pano atual pela rota pública `GetMetadata` (sem API key). Se a rota B esgotar os retries, o resolver tenta uma vez a rota C keyless (`GetMetadata` em `/photometa/v1`, `rota: "b"|"c"` no log) e grava o acerto no cache (`fonte:"keyless-rpc"`, confiança 0.9, replay offline nos testes). Fonte de rede: `keyless-rpc`; existe também a fonte `manual`. Cache local por `panoId` com TTL configurável, fallback de cache expirado com confiança ×0.5, retry com backoff+jitter para `UPSTREAM`/`TIMEOUT`, single-flight por `panoId` e log de status/motivo.
+- **OCR local e pistas**: com `--ocr` (ou **OCR on** no hub), o host captura o pano (recorte central, timeouts curtos e fallback sem recorte) e entrega o texto reconhecido ao Core (`entregarPistas`), que extrai placas, DDI, moeda, TLD, alfabeto e nomes de país com centróides (115 países) e mostra cartões **OCR** e **IA** na aba de localização do painel. O OCR é opcional e nunca bloqueia o fluxo do pano.
+- **Modelo de país local (IA)**: com `--ia` e o pacote **GeoCLIP** instalado pelo hub (**Instalar GeoCLIP (~210 MB)**), o host roda o modelo ONNX local sobre o mesmo screenshot, entrega top-3 coordenadas/país ao Core (`entregarIa`) e registra `ia` no log (sem texto/imagem do pano). O download valida tamanho e SHA-256 de cada arquivo em staging `.parcial` atômico; `Remover GeoCLIP` apaga o pacote.
 - **Mapa local**: marcador do pano, marcador do palpite, linha entre eles, distância (haversine) e projeção Web Mercator — sem tiles externos.
 - **AUTO-PIN + GUESS**: marca o palpite no mapa e (opcionalmente) clica em GUESS; por padrão só age em rodadas de movimento (`auto.only_move`). Clique com retry e fallback DOM quando o CDP expira; backoff sem consumir rate limit.
 - **Humanizer**: offset espacial realista por perfil (nunca 0 m; cauda rara de 0,5–3 km), atraso lognormal 1,5–6 s, mouse Bézier com overshoot/micro-pausas, pressão 60–140 ms, câmera variada (`zoom`, `drag`, `scan360`, `andar` com fallback) e gestos no mini-mapa (zoom/arrasto) com máscara terra/água — o clique final **nunca** é desviado pela máscara.
@@ -381,7 +384,7 @@ Com `--dashboard-port 8765`, `http://127.0.0.1:8765/` (e `/api/dados`) mostra o 
 POST /api/hub        corpo JSON {"acao": "...", ...}  (<= 4 KB)
 token opcional       header x-bridge-token ou Authorization: Bearer <token> (mesmo --bridge-token)
 rate limit           ~90 req/min por servidor (429 acima)
-acoes                status | logs | autoplay-on | autoplay-off | pausar | retomar | config | emoji | update-check | update-instalar | update-rollback | remote-config-refresh
+acoes                status | logs | autoplay-on | autoplay-off | pausar | retomar | config | emoji | update-check | update-instalar | update-rollback | remote-config-refresh | ocr-on | ocr-off | ia-on | ia-off | geoclip-install | geoclip-remove
 resposta             200 {"ok":true,"acao":"...","resultado":...} | 4xx/5xx {"ok":false,"erro":"..."}
 ```
 
@@ -390,6 +393,8 @@ resposta             200 {"ok":true,"acao":"...","resultado":...} | 4xx/5xx {"ok
 ---
 
 **Update e config remota (Etapa 2)**: `update-check` consulta `/releases/latest` no GitHub (unico request, sem telemetria); `update-instalar` baixa o ZIP + `.sha256` + `.sig`, exige SHA-256 e assinatura Ed25519 com a chave fixada em `src/host/node-cdp/assinatura.ts`, faz backup em `data/updates/` e aplica no pacote (nunca toca `node/` nem `data/`); `update-rollback` restaura o backup. `remote-config-refresh` busca o envelope assinado `config/remoto.json` (seletores de auto-pin + aliases de rota), valida a assinatura, grava cache local e usa fallback remota -> cache -> padrao; o host carrega essa config no boot (`--remote-config` / `--no-remote-config`). A chave privada de assinatura fica fora do repositorio (`~/.opencode/keys/ggmenu-ed25519.pem`, usada por `tools/assinatura.mjs`).
+
+**OCR local e GeoCLIP (Etapa 4)**: `ocr-on`/`ocr-off` e `ia-on`/`ia-off` ligam/desligam o OCR embutido e o modelo local no host (o `ia-on` recusa com `geoclip-nao-instalado` sem o pacote); `geoclip-install` baixa o pacote (~210 MB) para `<data-dir>/pacotes/geoclip/` com progresso no log e verifica tamanho + SHA-256 de cada arquivo; `geoclip-remove` apaga o pacote e desliga a IA. O dashboard mostra chips **OCR** e **IA geo** e os botões correspondentes; `status` inclui `extras.ocr` e `extras.ia`.
 
 ---
 
@@ -529,6 +534,11 @@ Estados e decisões aparecem em `data/logs/autoplay-*.jsonl`.
 | `--data-dir <dir>` | `data` | Diretório de estado/dashboard/snapshots |
 | `--remote-config` / `--no-remote-config` | ligado | Seletores/rotas remotos assinados (fallback: cache local e depois `data/selectors.json`) |
 | `--remote-config-url <url>` | raw GitHub do repo | URL do envelope `gg-assinado-v1` |
+| `--ocr` / `--no-ocr` | desligado | OCR local embutido (`dist/ocr/`, tesseract.js WASM `eng+por`) no screenshot do pano |
+| `--ocr-timeout-ms <n>` | `20000` | Timeout do OCR por pano (500–120000 ms) |
+| `--ia` / `--no-ia` | desligado | Modelo local GeoCLIP no screenshot do pano (exige pacote instalado) |
+| `--ia-timeout-ms <n>` | `120000` | Timeout da inferência GeoCLIP por pano (1000–300000 ms) |
+| `--geoclip-dir <dir>` | `<data-dir>/pacotes/geoclip` | Diretório do pacote GeoCLIP |
 
 Códigos de saída do host: `0` encerramento gracioso (inclui flag de parada/`--duration-ms`), `1` argumentos inválidos, `2` CDP inacessível ou falha de preparação.
 
@@ -538,7 +548,7 @@ Códigos de saída do host: `0` encerramento gracioso (inclui flag de parada/`--
 
 Resumo (detalhes, horários, contagens e limitações em [docs/TESTES.md](docs/TESTES.md)):
 
-- **Testes unitários**: `npm test` → **293 testes, 293 pass, 0 fail** (inclui `tests/core.test.mts`, `tests/features.test.mts`, `tests/i18n-meta.test.mts`, `tests/host-cdp.test.mts`, `tests/host-modulos.test.mts`, `tests/resolver.test.mts` e `tests/etapa2.test.mts`).
+- **Testes unitários**: `npm test` → **329 testes, 328 pass, 0 fail, 1 opcional** (o teste de inferência real do GeoCLIP roda com `GG_GEOCLIP_DIR` apontando para o pacote; sem a variável fica skipped). Inclui `tests/core.test.mts`, `tests/features.test.mts`, `tests/i18n-meta.test.mts`, `tests/host-cdp.test.mts`, `tests/host-modulos.test.mts`, `tests/resolver.test.mts`, `tests/etapa2.test.mts`, `tests/ocr.test.mts`, `tests/geoclip.test.mts` e `tests/pistas.test.mts`; o OCR real também roda contra `dist/ocr/` + fixture `tests/fixtures/ocr-sample.png`.
 - **i18n PT/EN, aba META, hub local e single-flight do Resolver (v1.2.0)**: cobertos por testes unitários e HTTP (validação de token/rate limit/corpo, allow-list, patch estrito, endpoints do dashboard e HTML da central), além dos 288 testes no total.
 - **Modo legit e perfis Team/No Move/NMPZ (2026-12-24)**: implementados e cobertos por testes unitários e `-DryRun` do iniciador; a verificação ao vivo ficou bloqueada pela restrição da conta em Multiplayer até 31/12/2026 (Quickplay/Competitive exigem conta liberada/assinatura), então o ciclo real desses modos ainda não foi observado em partida.
 - **Validação do menu**: `npm run validate:menu` → OK (artefatos de auditoria do plano de desenvolvimento; fora do pacote).
@@ -670,7 +680,7 @@ npm ci                                # instala devDependencies (esbuild, typesc
 npm run build                         # tsc -> dist/host, dist/resolver, dist/core (modulos)
 npm run build:core                    # esbuild -> dist/core/core.js (bundle IIFE)
 npm run build:ext                     # esbuild -> extension/dist/* + build-manifest.json (copia core.js)
-npm test                              # build:test + node --test (293 testes)
+npm test                              # build:test + node --test (329 testes)
 npm run empacotar                     # baixa/verifica Node portatil + staging limpo + release/geoguessr-menu-v<versao>.zip deterministico
 npm run build:installer               # empacota de novo + gera release/geoguessr-menu-v<versao>-setup.exe (payload AES-256 + HMAC-SHA256)
 ```
@@ -686,7 +696,7 @@ O `tools/build-installer.mjs` compila `tools/installer/Instalador.cs` (C# 5, `cs
 ## Privacidade e modo keyless
 
 - **Nenhuma API key** no código, no bundle ou na extensão. A varredura do instalador e do empacotador falha se encontrar o padrão `AIza...`.
-- **Fonte única de rede**: `keyless-rpc` — a rota pública `GetMetadata` (sem chave) usada para descobrir país/coordenadas do pano; alternativa `manual`.
+- **Fonte de rede**: `keyless-rpc` — a rota pública `GetMetadata` (sem chave), com fallback keyless, usada para descobrir país/coordenadas do pano; alternativa `manual`. OCR e GeoCLIP rodam 100% locais (sem rede durante a inferência); o único download opcional é o pacote GeoCLIP, iniciado por você no hub, com SHA-256 fixo.
 - **Sem telemetria**: nada é enviado a servidores do projeto. Cache (`data/cache/`) e logs (`data/logs/`) ficam locais e são ignorados pelo Git.
 - **Update/config remota**: o host so faz request HTTPS ao GitHub (API de releases e raw do envelope assinado) quando `--remote-config` esta ligado ou pelo botao do hub; nada de telemetria.
 - O host usa apenas o CDP local do jogo (`127.0.0.1:9222`); a extensão usa apenas as permissões `storage` e `host_permissions` de `geoguessr.com` e `maps.googleapis.com`.

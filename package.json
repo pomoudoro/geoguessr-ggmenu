@@ -8,7 +8,8 @@
     "node": ">=24"
   },
   "scripts": {
-    "build": "tsc -p tsconfig.build.json",
+    "build": "tsc -p tsconfig.build.json && node tools/build-ocr.mjs",
+    "build:ocr": "node tools/build-ocr.mjs",
     "build:core": "esbuild src/core/main.ts --bundle --format=iife --target=es2020 --outfile=dist/core/core.js",
     "build:ext": "node tools/build-extension.mjs",
     "build:test": "tsc -p tsconfig.json",
@@ -20,8 +21,11 @@
     "build:installer": "node tools/build-installer.mjs"
   },
   "devDependencies": {
+    "@tesseract.js-data/eng": "^1.0.0",
+    "@tesseract.js-data/por": "^1.0.0",
     "@types/node": "^26.6.12",
     "esbuild": "^0.28.2",
+    "tesseract.js": "^6.0.1",
     "typescript": "^7.0.2"
   }
 }

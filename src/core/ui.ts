@@ -68,6 +68,7 @@ import {
   textoMeta,
   type TierMeta,
 } from "./tierlist.js";
+import { resumoPistas } from "./pistas.js";
 
 export interface ExtrasUi {
   frames?: number;
@@ -540,6 +541,19 @@ const CSS = `
   color: var(--gg-text2); font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 10px; font-weight: 500; letter-spacing: 0; text-transform: none; word-break: break-all; text-align: right;
 }
+.gg-pistas-lista { display: flex; flex-direction: column; gap: 5px; font-size: 11px; color: var(--gg-text2); }
+.gg-pista { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.gg-pista b { color: var(--gg-text); font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11px; }
+.gg-pista small { color: var(--gg-muted); font-size: 9.5px; text-align: right; word-break: break-word; }
+.gg-pistas-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 7px; }
+.gg-tag {
+  padding: 1px 6px; border-radius: 5px; border: 1px solid var(--gg-line);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 9.5px; color: var(--gg-text2);
+}
+.gg-pistas-texto {
+  margin: 6px 0 0; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 10px; color: var(--gg-muted); max-height: 52px; overflow: auto; white-space: pre-wrap; word-break: break-word;
+}
 
 .gg-banner {
   display: flex; align-items: flex-start; gap: 8px; margin: 0; padding: 8px 10px;
@@ -750,6 +764,23 @@ function htmlExtrasAntes(aba: AbaCore, lang: Idioma): string {
     <div class="gg-dado"><span>${escaparAtributo(tt(lang, "ui.latencia"))}</span><b data-resumo-latencia>—</b></div>
   </div>
   <div class="gg-rodape-cartao"><span>${escaparAtributo(tt(lang, "ui.pano"))}</span><code data-resumo-pano>—</code></div>
+</div>
+<div class="gg-cartao" data-pistas-card>
+  <div class="gg-cartao-cab">
+    <span class="gg-cartao-titulo">${escaparAtributo(tt(lang, "ui.pistasTitulo"))}</span>
+    <span class="gg-selo" data-pistas-selo>—</span>
+  </div>
+  <div class="gg-pistas-lista" data-pistas-lista><span class="gg-nota-rodape">${escaparAtributo(tt(lang, "ui.pistasVazio"))}</span></div>
+  <div class="gg-pistas-tags" data-pistas-tags></div>
+  <pre class="gg-pistas-texto" data-pistas-texto style="display:none"></pre>
+</div>
+<div class="gg-cartao" data-ia-card>
+  <div class="gg-cartao-cab">
+    <span class="gg-cartao-titulo">${escaparAtributo(tt(lang, "ui.iaTitulo"))}</span>
+    <span class="gg-selo" data-ia-selo>—</span>
+  </div>
+  <div class="gg-pistas-lista" data-ia-lista><span class="gg-nota-rodape">${escaparAtributo(tt(lang, "ui.iaVazio"))}</span></div>
+  <div class="gg-rodape-cartao"><span data-ia-modelo>—</span><span data-ia-tempo></span></div>
 </div>`;
     case "mapa":
       return `<div class="gg-cartao gg-mapa"><canvas width="480" height="220" data-canvas></canvas><div class="gg-mapa-rodape"><span class="gg-legenda" data-legenda>${escaparAtributo(tt(lang, "ui.legenda", { real: "—", palpite: "—" }))}</span><strong class="gg-dist" data-dist>${escaparAtributo(tt(lang, "ui.distLine", { dist: "—" }))}</strong></div></div>`;
@@ -1190,6 +1221,18 @@ export function criarUi(doc: Document, acoes: AcoesUi, configInicial: ConfigCore
         modo: estado.pano?.modo ?? "—",
       }),
       tt(lang, "diagui.resposta", { v: respostaTxt }),
+      tt(lang, "diagui.pistas", {
+        v: estado.pistas
+          ? `${estado.pistas.fonte} · ${resumoPistas(estado.pistas) || "—"}${estado.pistas.confianca_ocr !== null ? ` · ocr ${estado.pistas.confianca_ocr}%` : ""}`
+          : "—",
+      }),
+      tt(lang, "diagui.ia", {
+        v: estado.ia
+          ? estado.ia.ok && estado.ia.candidatos[0]
+            ? `${estado.ia.modelo} · ${Math.round(estado.ia.candidatos[0].prob * 100)}% · ${estado.ia.duracao_ms ?? "—"} ms`
+            : `erro ${estado.ia.erro ?? "—"}`
+          : "—",
+      }),
       tt(lang, "diagui.auto", { v: auto ? `${auto.acao}: ${auto.motivo}` : "—" }),
       tt(lang, "diagui.frames", { frames: extras.frames ?? 0, estado: config.diag.frames ? "on" : "off" }),
       tt(lang, "diagui.versoes", { exe: VERSOES_APP.exe, pacote: VERSOES_APP.pacote, ipc: VERSOES_APP.ipc }),
@@ -1217,6 +1260,111 @@ export function criarUi(doc: Document, acoes: AcoesUi, configInicial: ConfigCore
       linha.textContent = partes.filter((p) => p !== "").join(" ");
       hist.appendChild(linha);
     }
+  }
+
+  function atualizarPistas(estado: EstadoCore, config: ConfigCore): void {
+    const lang = langDe(config);
+    const p = estado.pistas;
+    const selo = q<HTMLElement>("[data-pistas-selo]");
+    const lista = q<HTMLElement>("[data-pistas-lista]");
+    const tags = q<HTMLElement>("[data-pistas-tags]");
+    const textoEl = q<HTMLElement>("[data-pistas-texto]");
+    if (selo) {
+      selo.textContent = p
+        ? `${p.fonte}${p.confianca_ocr !== null ? ` · ${Math.round(p.confianca_ocr)}%` : ""}${p.duracao_ms !== null ? ` · ${p.duracao_ms} ms` : ""}`
+        : "—";
+    }
+    if (lista) {
+      lista.textContent = "";
+      if (!p) {
+        const vazio = doc.createElement("span");
+        vazio.className = "gg-nota-rodape";
+        vazio.textContent = tt(lang, "ui.pistasVazio");
+        lista.appendChild(vazio);
+      } else if (p.candidatos.length === 0) {
+        const vazio = doc.createElement("span");
+        vazio.className = "gg-nota-rodape";
+        vazio.textContent = tt(lang, "ui.pistasSemPistas");
+        lista.appendChild(vazio);
+      } else {
+        for (const c of p.candidatos.slice(0, 3)) {
+          const linha = doc.createElement("div");
+          linha.className = "gg-pista";
+          const nome = doc.createElement("b");
+          nome.textContent = `${c.pais} ${c.nome} · ${Math.round(c.confianca * 100)}%`;
+          linha.appendChild(nome);
+          const motivos = doc.createElement("small");
+          motivos.textContent = c.motivos.slice(0, 3).join(" · ");
+          linha.appendChild(motivos);
+          lista.appendChild(linha);
+        }
+      }
+    }
+    if (tags) {
+      tags.textContent = "";
+      if (p) {
+        const itens: string[] = [];
+        if (p.idiomas.length > 0) {
+          itens.push(`${tt(lang, "ui.pistasIdiomas")}: ${p.idiomas.slice(0, 3).map((i) => `${i.idioma} ${i.pontos}`).join(", ")}`);
+        }
+        if (p.placas.length > 0) itens.push(`${tt(lang, "ui.pistasPlacas")}: ${p.placas.slice(0, 3).join(", ")}`);
+        if (p.tlds.length > 0) itens.push(`${tt(lang, "ui.pistasTlds")}: ${p.tlds.slice(0, 3).map((t) => `.${t}`).join(" ")}`);
+        if (p.telefones.length > 0) itens.push(`${tt(lang, "ui.pistasTelefones")}: ${p.telefones.slice(0, 3).join(" ")}`);
+        for (const item of itens) {
+          const tag = doc.createElement("span");
+          tag.className = "gg-tag";
+          tag.textContent = item;
+          tags.appendChild(tag);
+        }
+      }
+    }
+    if (textoEl) {
+      if (p && p.texto !== "") {
+        textoEl.style.display = "";
+        textoEl.textContent = p.texto.slice(0, 400);
+        textoEl.title = tt(lang, "ui.pistasTexto");
+      } else {
+        textoEl.style.display = "none";
+        textoEl.textContent = "";
+      }
+    }
+
+    const ia = estado.ia;
+    const iaSelo = q<HTMLElement>("[data-ia-selo]");
+    const iaLista = q<HTMLElement>("[data-ia-lista]");
+    if (iaSelo) {
+      iaSelo.textContent = ia ? (ia.ok ? "GeoCLIP" : "off") : "—";
+    }
+    if (iaLista) {
+      iaLista.textContent = "";
+      if (!ia) {
+        const vazio = doc.createElement("span");
+        vazio.className = "gg-nota-rodape";
+        vazio.textContent = tt(lang, "ui.iaVazio");
+        iaLista.appendChild(vazio);
+      } else if (!ia.ok) {
+        const erro = doc.createElement("span");
+        erro.className = "gg-nota-rodape";
+        erro.textContent = tt(lang, "ui.iaErro", { erro: ia.erro ?? "—" });
+        iaLista.appendChild(erro);
+      } else {
+        for (const c of ia.candidatos.slice(0, 3)) {
+          const linha = doc.createElement("div");
+          linha.className = "gg-pista";
+          const coord = doc.createElement("b");
+          const base = tt(lang, "ui.iaCandidato", {
+            lat: c.lat.toFixed(3),
+            lng: c.lng.toFixed(3),
+            pct: Math.round(c.prob * 100),
+          });
+          coord.textContent = c.pais ? `${c.pais} · ${base}` : base;
+          linha.appendChild(coord);
+          iaLista.appendChild(linha);
+        }
+      }
+    }
+    setTexto("[data-ia-modelo]", ia ? tt(lang, "ui.iaModelo", { v: ia.modelo }) : "—");
+    setTexto("[data-ia-tempo]", ia?.duracao_ms !== null && ia?.duracao_ms !== undefined ? tt(lang, "ui.iaTempo", { ms: ia.duracao_ms }) : "");
   }
 
   function atualizarResumo(estado: EstadoCore, config: ConfigCore, extras: ExtrasUi = {}): void {
@@ -1524,6 +1672,7 @@ export function criarUi(doc: Document, acoes: AcoesUi, configInicial: ConfigCore
     atualizarCabecalhoPresets(estado, config, extras);
     sincronizarControles(config);
     atualizarResumo(estado, config, extras);
+    atualizarPistas(estado, config);
     atualizarDiag(estado, config, extras);
     atualizarMapa(estado, config);
   }

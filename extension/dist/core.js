@@ -42,6 +42,28 @@
     "ui.distancia": ["Dist\xE2ncia", "Distance"],
     "ui.latencia": ["Lat\xEAncia", "Latency"],
     "ui.pano": ["Pano", "Pano"],
+    "ui.pistasTitulo": ["Pistas (OCR local)", "Clues (local OCR)"],
+    "ui.pistasVazio": [
+      "Sem OCR nesta rodada (host: --ocr ou --ia)",
+      "No OCR this round (host: --ocr or --ia)"
+    ],
+    "ui.pistasPaises": ["Pa\xEDses prov\xE1veis", "Likely countries"],
+    "ui.pistasIdiomas": ["Idiomas", "Languages"],
+    "ui.pistasPlacas": ["Placas", "Plates"],
+    "ui.pistasTlds": ["Dom\xEDnios", "Domains"],
+    "ui.pistasTelefones": ["Telefones", "Phones"],
+    "ui.pistasTexto": ["Texto OCR", "OCR text"],
+    "ui.pistasSemPistas": ["sem pistas textuais", "no textual clues"],
+    "ui.pistasMotivos": ["motivos", "reasons"],
+    "ui.iaTitulo": ["IA local (GeoCLIP)", "Local AI (GeoCLIP)"],
+    "ui.iaVazio": [
+      "Pacote IA opcional n\xE3o instalado \xB7 baixe no hub local (1 clique, ~210 MB)",
+      "Optional AI pack not installed \xB7 download in local hub (1 click, ~210 MB)"
+    ],
+    "ui.iaErro": ["IA falhou: {erro}", "AI failed: {erro}"],
+    "ui.iaModelo": ["modelo {v}", "model {v}"],
+    "ui.iaTempo": ["{ms} ms", "{ms} ms"],
+    "ui.iaCandidato": ["{lat}, {lng} \xB7 {pct}%", "{lat}, {lng} \xB7 {pct}%"],
     "ui.semCoordenada": ["sem coordenada", "no coordinate"],
     "ui.real": ["real", "actual"],
     "ui.palpiteLower": ["palpite", "guess"],
@@ -163,6 +185,8 @@
     ],
     "hud.off": ["locator off \xB7 F3 liga \xB7 F4 HUD", "locator off \xB7 F3 toggles \xB7 F4 HUD"],
     "hud.aguardando": ["aguardando pano", "waiting for pano"],
+    "hud.pistasOcrBase": ["OCR {v}", "OCR {v}"],
+    "hud.pistasIa": ["IA {pct}%", "AI {pct}%"],
     "hud.resolvendo": ["resolvendo {pano}\u2026", "resolving {pano}\u2026"],
     "hud.erro": ["ERRO {erro} \xB7 {latencia}", "ERROR {erro} \xB7 {latencia}"],
     "hud.conf": ["conf {v}", "conf {v}"],
@@ -222,6 +246,8 @@
     ],
     "diagui.respostaErro": ["erro {erro}", "error {erro}"],
     "diagui.auto": ["auto {v}", "auto {v}"],
+    "diagui.pistas": ["pistas {v}", "clues {v}"],
+    "diagui.ia": ["IA local {v}", "local AI {v}"],
     "diagui.frames": ["frames {frames} \xB7 diag.frames {estado}", "frames {frames} \xB7 diag.frames {estado}"],
     "diagui.versoes": [
       "versoes exe {exe} \xB7 pacote {pacote} \xB7 ipc {ipc}",
@@ -541,6 +567,1573 @@
     if (lang !== "en") return padraoPt;
     const chave = `tab.${aba}`;
     return chave in TEXTOS ? t("en", chave) : padraoPt;
+  }
+
+  // src/core/pistas.ts
+  var PISTAS_TEXTO_MAX = 2e3;
+  var PAISES_BASE = [
+    ["BR", "Brasil", -14.235, -51.925],
+    ["AR", "Argentina", -38.416, -63.616],
+    ["CL", "Chile", -35.675, -71.543],
+    ["UY", "Uruguai", -32.522, -55.765],
+    ["PY", "Paraguai", -23.442, -58.443],
+    ["BO", "Bolivia", -16.29, -63.589],
+    ["PE", "Peru", -9.19, -75.015],
+    ["EC", "Equador", -1.831, -78.183],
+    ["CO", "Colombia", 4.571, -74.297],
+    ["VE", "Venezuela", 6.424, -66.59],
+    ["GY", "Guiana", 4.86, -58.93],
+    ["SR", "Suriname", 3.919, -56.027],
+    ["MX", "Mexico", 23.635, -102.553],
+    ["US", "Estados Unidos", 37.09, -95.712],
+    ["CA", "Canada", 56.13, -106.347],
+    ["GT", "Guatemala", 15.783, -90.23],
+    ["CR", "Costa Rica", 9.748, -83.754],
+    ["PA", "Panama", 8.538, -80.783],
+    ["CU", "Cuba", 21.522, -77.781],
+    ["DO", "Republica Dominicana", 18.736, -70.163],
+    ["PR", "Porto Rico", 18.22, -66.59],
+    ["JM", "Jamaica", 18.11, -77.3],
+    ["HT", "Haiti", 18.97, -72.29],
+    ["HN", "Honduras", 15.2, -86.24],
+    ["NI", "Nicaragua", 12.87, -85.21],
+    ["SV", "El Salvador", 13.79, -88.9],
+    ["BZ", "Belize", 17.19, -88.5],
+    ["GB", "Reino Unido", 55.38, -3.44],
+    ["IE", "Irlanda", 53.41, -8.24],
+    ["FR", "Franca", 46.228, 2.214],
+    ["DE", "Alemanha", 51.166, 10.452],
+    ["IT", "Italia", 41.87, 12.57],
+    ["ES", "Espanha", 40.46, -3.75],
+    ["PT", "Portugal", 39.4, -8.22],
+    ["NL", "Paises Baixos", 52.13, 5.29],
+    ["BE", "Belgica", 50.5, 4.47],
+    ["LU", "Luxemburgo", 49.82, 6.13],
+    ["CH", "Suica", 46.82, 8.23],
+    ["AT", "Austria", 47.52, 14.55],
+    ["PL", "Polonia", 51.92, 19.15],
+    ["CZ", "Republica Tcheca", 49.82, 15.47],
+    ["SK", "Eslovaquia", 48.67, 19.7],
+    ["HU", "Hungria", 47.16, 19.5],
+    ["RO", "Romenia", 45.94, 24.97],
+    ["BG", "Bulgaria", 42.73, 25.49],
+    ["GR", "Grecia", 39.07, 21.82],
+    ["HR", "Croacia", 45.1, 15.2],
+    ["SI", "Eslovenia", 46.15, 14.99],
+    ["RS", "Servia", 44.02, 21.01],
+    ["BA", "Bosnia", 43.92, 17.68],
+    ["ME", "Montenegro", 42.71, 19.37],
+    ["MK", "Macedonia do Norte", 41.61, 21.75],
+    ["AL", "Albania", 41.15, 20.17],
+    ["TR", "Turquia", 38.96, 35.24],
+    ["RU", "Russia", 61.52, 105.32],
+    ["UA", "Ucrania", 48.38, 31.17],
+    ["BY", "Belarus", 53.71, 27.95],
+    ["MD", "Moldavia", 47.41, 28.37],
+    ["LT", "Lituania", 55.17, 23.88],
+    ["LV", "Letonia", 56.88, 24.6],
+    ["EE", "Estonia", 58.6, 25.01],
+    ["FI", "Finlandia", 61.92, 25.75],
+    ["SE", "Suecia", 60.13, 18.64],
+    ["NO", "Noruega", 60.47, 8.47],
+    ["DK", "Dinamarca", 56.26, 9.5],
+    ["IS", "Islandia", 64.96, -19.02],
+    ["GE", "Georgia", 42.32, 43.36],
+    ["AM", "Armenia", 40.07, 45.04],
+    ["AZ", "Azerbaijao", 40.14, 47.58],
+    ["KZ", "Cazaquistao", 48.02, 66.92],
+    ["UZ", "Uzbequistao", 41.38, 64.59],
+    ["MN", "Mongolia", 46.86, 103.85],
+    ["JP", "Japao", 36.2, 138.25],
+    ["KR", "Coreia do Sul", 35.91, 127.77],
+    ["CN", "China", 35.86, 104.2],
+    ["TW", "Taiwan", 23.7, 120.96],
+    ["HK", "Hong Kong", 22.32, 114.17],
+    ["TH", "Tailandia", 15.87, 100.99],
+    ["VN", "Vietna", 14.06, 108.28],
+    ["LA", "Laos", 19.86, 102.5],
+    ["KH", "Camboja", 12.57, 104.99],
+    ["MM", "Mianmar", 21.91, 95.96],
+    ["MY", "Malasia", 4.21, 101.98],
+    ["SG", "Singapura", 1.35, 103.82],
+    ["ID", "Indonesia", -0.79, 113.92],
+    ["PH", "Filipinas", 12.88, 121.77],
+    ["IN", "India", 20.59, 78.96],
+    ["PK", "Paquistao", 30.38, 69.35],
+    ["BD", "Bangladesh", 23.68, 90.36],
+    ["LK", "Sri Lanka", 7.87, 80.77],
+    ["NP", "Nepal", 28.39, 84.12],
+    ["AU", "Australia", -25.27, 133.78],
+    ["NZ", "Nova Zelandia", -40.9, 174.89],
+    ["ZA", "Africa do Sul", -30.56, 22.94],
+    ["EG", "Egito", 26.82, 30.8],
+    ["MA", "Marrocos", 31.79, -7.09],
+    ["DZ", "Argelia", 28.03, 1.66],
+    ["TN", "Tunisia", 33.89, 9.54],
+    ["NG", "Nigeria", 9.08, 8.68],
+    ["KE", "Quenia", -0.02, 37.91],
+    ["GH", "Gana", 7.95, -1.02],
+    ["SN", "Senegal", 14.5, -14.45],
+    ["ET", "Etiopia", 9.15, 40.49],
+    ["TZ", "Tanzania", -6.37, 34.89],
+    ["UG", "Uganda", 1.37, 32.29],
+    ["IL", "Israel", 31.05, 34.85],
+    ["JO", "Jordania", 30.59, 36.24],
+    ["LB", "Libano", 33.85, 35.86],
+    ["SA", "Arabia Saudita", 23.89, 45.08],
+    ["AE", "Emirados Arabes Unidos", 23.42, 53.85],
+    ["QA", "Catar", 25.35, 51.18],
+    ["KW", "Kuwait", 29.31, 47.48],
+    ["OM", "Oma", 21.51, 55.92],
+    ["IQ", "Iraque", 33.22, 43.68],
+    ["IR", "Ira", 32.43, 53.69],
+    ["CY", "Chipre", 35.13, 33.43],
+    ["MT", "Malta", 35.94, 14.38]
+  ];
+  var MAPA_PAISES = new Map(
+    PAISES_BASE.map(([id, nome, lat, lng]) => [id, { id, nome, lat, lng }])
+  );
+  function normalizarPistas(texto3) {
+    return texto3.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9+./@:_-]+/g, " ").replace(/\s+/g, " ").trim();
+  }
+  var IDIOMAS = [
+    {
+      idioma: "pt",
+      palavras: [
+        "rua",
+        "avenida",
+        "estrada",
+        "rodovia",
+        "praca",
+        "travessa",
+        "bairro",
+        "municipio",
+        "cidade",
+        "saude",
+        "farmacia",
+        "padaria",
+        "acougue",
+        "mercado",
+        "supermercado",
+        "escola",
+        "igreja",
+        "posto",
+        "hospital",
+        "delegacia",
+        "prefeitura",
+        "correios",
+        "entrada",
+        "saida",
+        "proibido",
+        "estacionamento",
+        "atencao",
+        "cuidado",
+        "perigo",
+        "trabalho",
+        "servico",
+        "endereco",
+        "telefone",
+        "obrigado",
+        "bom dia",
+        "nao",
+        "rua da",
+        "rua dos",
+        "avenida brasil",
+        "praca da"
+      ],
+      paises: [["BR", 1], ["PT", 0.55]]
+    },
+    {
+      idioma: "es",
+      palavras: [
+        "calle",
+        "avenida",
+        "carretera",
+        "plaza",
+        "barrio",
+        "ciudad",
+        "salud",
+        "farmacia",
+        "panaderia",
+        "carniceria",
+        "mercado",
+        "supermercado",
+        "escuela",
+        "iglesia",
+        "hospital",
+        "policia",
+        "municipalidad",
+        "correo",
+        "entrada",
+        "salida",
+        "prohibido",
+        "estacionamiento",
+        "atencion",
+        "cuidado",
+        "peligro",
+        "trabajo",
+        "servicio",
+        "direccion",
+        "telefono",
+        "gracias",
+        "buenos dias",
+        "no",
+        "calle de",
+        "avenida de"
+      ],
+      paises: [["ES", 1], ["AR", 0.75], ["MX", 0.75], ["CO", 0.7], ["CL", 0.7], ["PE", 0.65], ["UY", 0.65], ["PY", 0.6], ["BO", 0.55], ["EC", 0.55], ["VE", 0.55], ["GT", 0.5], ["CR", 0.5], ["PA", 0.5], ["CU", 0.5], ["DO", 0.5], ["HN", 0.45], ["NI", 0.45], ["SV", 0.45]]
+    },
+    {
+      idioma: "fr",
+      palavras: [
+        "rue",
+        "avenue",
+        "boulevard",
+        "route",
+        "place",
+        "quartier",
+        "ville",
+        "sante",
+        "pharmacie",
+        "boulangerie",
+        "boucherie",
+        "marche",
+        "supermarche",
+        "ecole",
+        "eglise",
+        "hopital",
+        "police",
+        "mairie",
+        "poste",
+        "entree",
+        "sortie",
+        "interdit",
+        "stationnement",
+        "attention",
+        "danger",
+        "travail",
+        "service",
+        "adresse",
+        "telephone",
+        "merci",
+        "bonjour",
+        "fromagerie",
+        "brasserie",
+        "coiffeur",
+        "tabac",
+        "impasse",
+        "chemin",
+        "rond point"
+      ],
+      paises: [["FR", 1], ["BE", 0.4], ["CH", 0.35], ["CA", 0.3], ["LU", 0.25]]
+    },
+    {
+      idioma: "de",
+      palavras: [
+        "strasse",
+        "strassen",
+        "platz",
+        "weg",
+        "gasse",
+        "stadt",
+        "dorf",
+        "apotheke",
+        "backerei",
+        "metzgerei",
+        "markt",
+        "supermarkt",
+        "schule",
+        "kirche",
+        "krankenhaus",
+        "polizei",
+        "rathaus",
+        "post",
+        "eingang",
+        "ausgang",
+        "verboten",
+        "parken",
+        "achtung",
+        "gefahr",
+        "arbeit",
+        "dienst",
+        "adresse",
+        "telefon",
+        "danke",
+        "guten tag",
+        "bahnhof",
+        "hauptstrasse",
+        "bahnstrasse",
+        "gartenstrasse",
+        "bergstrasse"
+      ],
+      paises: [["DE", 1], ["AT", 0.85], ["CH", 0.6]]
+    },
+    {
+      idioma: "it",
+      palavras: [
+        "via",
+        "viale",
+        "piazza",
+        "corso",
+        "strada",
+        "borgo",
+        "citta",
+        "farmacia",
+        "panetteria",
+        "macelleria",
+        "mercato",
+        "supermercato",
+        "scuola",
+        "chiesa",
+        "ospedale",
+        "polizia",
+        "comune",
+        "posta",
+        "entrata",
+        "uscita",
+        "vietato",
+        "parcheggio",
+        "attenzione",
+        "pericolo",
+        "lavoro",
+        "servizio",
+        "indirizzo",
+        "telefono",
+        "grazie",
+        "buongiorno",
+        "trattoria",
+        "gelateria",
+        "tabaccheria"
+      ],
+      paises: [["IT", 1], ["CH", 0.35], ["MT", 0.15]]
+    },
+    {
+      idioma: "nl",
+      palavras: [
+        "straat",
+        "laan",
+        "weg",
+        "plein",
+        "gracht",
+        "stad",
+        "dorp",
+        "apotheek",
+        "bakkerij",
+        "slagerij",
+        "markt",
+        "supermarkt",
+        "school",
+        "kerk",
+        "ziekenhuis",
+        "politie",
+        "gemeente",
+        "postkantoor",
+        "ingang",
+        "uitgang",
+        "verboden",
+        "parkeren",
+        "let op",
+        "gevaar",
+        "werk",
+        "dienst",
+        "adres",
+        "telefoon",
+        "bedankt",
+        "goedemorgen"
+      ],
+      paises: [["NL", 1], ["BE", 0.7]]
+    },
+    {
+      idioma: "pl",
+      palavras: [
+        "ulica",
+        "aleja",
+        "plac",
+        "rynek",
+        "miasto",
+        "apteka",
+        "piekarnia",
+        "sklep",
+        "szkola",
+        "kosciol",
+        "szpital",
+        "policja",
+        "poczta",
+        "wejscie",
+        "wyjscie",
+        "zakaz",
+        "parking",
+        "uwaga",
+        "niebezpieczenstwo",
+        "praca",
+        "usluga",
+        "adres",
+        "telefon",
+        "dziekuje",
+        "dzien dobry"
+      ],
+      paises: [["PL", 1]]
+    },
+    {
+      idioma: "cs",
+      palavras: [
+        "ulice",
+        "namesti",
+        "trida",
+        "mesto",
+        "lekarna",
+        "pekarna",
+        "obchod",
+        "skola",
+        "kostel",
+        "nemocnice",
+        "policie",
+        "posta",
+        "vstup",
+        "vychod",
+        "zakaz",
+        "parkovani",
+        "pozor",
+        "nebezpeci",
+        "prace",
+        "sluzba",
+        "adresa",
+        "telefon",
+        "dekuji",
+        "dobry den"
+      ],
+      paises: [["CZ", 1], ["SK", 0.6]]
+    },
+    {
+      idioma: "sk",
+      palavras: [
+        "ulica",
+        "namestie",
+        "trieda",
+        "mesto",
+        "lekaren",
+        "pekaren",
+        "obchod",
+        "skola",
+        "kostol",
+        "nemocnica",
+        "policia",
+        "posta",
+        "vstup",
+        "vychod",
+        "zakaz",
+        "parkovanie",
+        "pozor",
+        "nebezpecenstvo",
+        "praca",
+        "sluzba",
+        "adresa",
+        "telefon",
+        "dakujem",
+        "dobry den"
+      ],
+      paises: [["SK", 1], ["CZ", 0.6]]
+    },
+    {
+      idioma: "hu",
+      palavras: [
+        "utca",
+        "ut",
+        "ter",
+        "korut",
+        "varos",
+        "gyogyszertar",
+        "pekarie",
+        "bolt",
+        "piac",
+        "iskola",
+        "templom",
+        "korhaz",
+        "rendorseg",
+        "posta",
+        "bejarat",
+        "kijarat",
+        "tilos",
+        "parkolo",
+        "figyelem",
+        "veszely",
+        "munka",
+        "szolgaltatas",
+        "cim",
+        "telefon",
+        "koszonom",
+        "jo napot"
+      ],
+      paises: [["HU", 1]]
+    },
+    {
+      idioma: "ro",
+      palavras: [
+        "strada",
+        "bulevardul",
+        "piata",
+        "oras",
+        "farmacie",
+        "brutarie",
+        "piata",
+        "supermarket",
+        "scoala",
+        "biserica",
+        "spital",
+        "politie",
+        "primarie",
+        "posta",
+        "intrare",
+        "iesire",
+        "interzis",
+        "parcare",
+        "atentie",
+        "pericol",
+        "munca",
+        "serviciu",
+        "adresa",
+        "telefon",
+        "multumesc",
+        "buna ziua"
+      ],
+      paises: [["RO", 1], ["MD", 0.6]]
+    },
+    {
+      idioma: "tr",
+      palavras: [
+        "sokak",
+        "cadde",
+        "cadde",
+        "bulvar",
+        "meydan",
+        "sehir",
+        "eczane",
+        "firin",
+        "market",
+        "okul",
+        "cami",
+        "hastane",
+        "polis",
+        "belediye",
+        "postane",
+        "giris",
+        "cikis",
+        "yasak",
+        "park",
+        "dikkat",
+        "tehlike",
+        "is",
+        "hizmet",
+        "adres",
+        "telefon",
+        "tesekkurler",
+        "merhaba",
+        "mahalle"
+      ],
+      paises: [["TR", 1], ["CY", 0.2]]
+    },
+    {
+      idioma: "sv",
+      palavras: [
+        "gata",
+        "vagen",
+        "torg",
+        "stad",
+        "apotek",
+        "bageri",
+        "marknad",
+        "skola",
+        "kyrka",
+        "sjukhus",
+        "polis",
+        "kommun",
+        "post",
+        "ingang",
+        "utgang",
+        "forbjudet",
+        "parkering",
+        "varning",
+        "fara",
+        "arbete",
+        "tjanst",
+        "adress",
+        "telefon",
+        "tack",
+        "god dag"
+      ],
+      paises: [["SE", 1], ["FI", 0.3]]
+    },
+    {
+      idioma: "no",
+      palavras: [
+        "gate",
+        "veien",
+        "plass",
+        "by",
+        "apotek",
+        "bakeri",
+        "marked",
+        "skole",
+        "kirke",
+        "sykehus",
+        "politi",
+        "kommune",
+        "post",
+        "inngang",
+        "utgang",
+        "forbudt",
+        "parkering",
+        "advarsel",
+        "fare",
+        "arbeid",
+        "tjeneste",
+        "adresse",
+        "telefon",
+        "takk",
+        "god dag"
+      ],
+      paises: [["NO", 1]]
+    },
+    {
+      idioma: "da",
+      palavras: [
+        "gade",
+        "vej",
+        "plads",
+        "by",
+        "apotek",
+        "bageri",
+        "marked",
+        "skole",
+        "kirke",
+        "hospital",
+        "politi",
+        "kommune",
+        "post",
+        "indgang",
+        "udgang",
+        "forbudt",
+        "parkering",
+        "advarsel",
+        "fare",
+        "arbejde",
+        "tjeneste",
+        "adresse",
+        "telefon",
+        "tak",
+        "god dag"
+      ],
+      paises: [["DK", 1]]
+    },
+    {
+      idioma: "fi",
+      palavras: [
+        "katu",
+        "tie",
+        "tori",
+        "kaupunki",
+        "apteekki",
+        "leipomo",
+        "kauppa",
+        "koulu",
+        "kirkko",
+        "sairaala",
+        "poliisi",
+        "kunta",
+        "posti",
+        "sisaan",
+        "ulos",
+        "kielletty",
+        "pysakointi",
+        "varoitus",
+        "vaara",
+        "tyo",
+        "palvelu",
+        "osoite",
+        "puhelin",
+        "kiitos",
+        "hyvaa paivaa"
+      ],
+      paises: [["FI", 1]]
+    },
+    {
+      idioma: "id",
+      palavras: [
+        "jalan",
+        "gang",
+        "lapangan",
+        "kota",
+        "apotek",
+        "toko",
+        "pasar",
+        "sekolah",
+        "gereja",
+        "masjid",
+        "rumah sakit",
+        "polisi",
+        "kantor",
+        "kantor pos",
+        "masuk",
+        "keluar",
+        "dilarang",
+        "parkir",
+        "hati hati",
+        "bahaya",
+        "kerja",
+        "layanan",
+        "alamat",
+        "telepon",
+        "terima kasih",
+        "selamat pagi"
+      ],
+      paises: [["ID", 1], ["MY", 0.35]]
+    },
+    {
+      idioma: "vi",
+      palavras: [
+        "duong",
+        "pho",
+        "quang truong",
+        "thanh pho",
+        "nha thuoc",
+        "cho",
+        "truong hoc",
+        "chua",
+        "benh vien",
+        "cong an",
+        "buu dien",
+        "loi vao",
+        "loi ra",
+        "cam",
+        "dau xe",
+        "chu y",
+        "nguy hiem",
+        "cong viec",
+        "dich vu",
+        "dia chi",
+        "dien thoai",
+        "cam on",
+        "xin chao"
+      ],
+      paises: [["VN", 1]]
+    },
+    {
+      idioma: "en",
+      palavras: [
+        "street",
+        "road",
+        "avenue",
+        "lane",
+        "highway",
+        "square",
+        "city",
+        "pharmacy",
+        "bakery",
+        "market",
+        "supermarket",
+        "school",
+        "church",
+        "hospital",
+        "police",
+        "town hall",
+        "post office",
+        "entrance",
+        "exit",
+        "no entry",
+        "parking",
+        "warning",
+        "danger",
+        "work",
+        "service",
+        "address",
+        "phone",
+        "thank you",
+        "hello"
+      ],
+      paises: [["GB", 0.6], ["US", 0.55], ["AU", 0.5], ["CA", 0.45], ["NZ", 0.4], ["IE", 0.35], ["ZA", 0.3]]
+    }
+  ];
+  var TLD_PAIS = {
+    br: "BR",
+    ar: "AR",
+    cl: "CL",
+    uy: "UY",
+    py: "PY",
+    bo: "BO",
+    pe: "PE",
+    ec: "EC",
+    co: "CO",
+    ve: "VE",
+    mx: "MX",
+    us: "US",
+    ca: "CA",
+    gt: "GT",
+    cr: "CR",
+    pa: "PA",
+    cu: "CU",
+    do: "DO",
+    pr: "PR",
+    uk: "GB",
+    gb: "GB",
+    ie: "IE",
+    fr: "FR",
+    de: "DE",
+    it: "IT",
+    es: "ES",
+    pt: "PT",
+    nl: "NL",
+    be: "BE",
+    lu: "LU",
+    ch: "CH",
+    at: "AT",
+    pl: "PL",
+    cz: "CZ",
+    sk: "SK",
+    hu: "HU",
+    ro: "RO",
+    bg: "BG",
+    gr: "GR",
+    hr: "HR",
+    si: "SI",
+    rs: "RS",
+    ba: "BA",
+    me: "ME",
+    mk: "MK",
+    al: "AL",
+    tr: "TR",
+    ru: "RU",
+    ua: "UA",
+    by: "BY",
+    md: "MD",
+    lt: "LT",
+    lv: "LV",
+    ee: "EE",
+    fi: "FI",
+    se: "SE",
+    no: "NO",
+    dk: "DK",
+    is: "IS",
+    ge: "GE",
+    am: "AM",
+    az: "AZ",
+    kz: "KZ",
+    uz: "UZ",
+    mn: "MN",
+    jp: "JP",
+    kr: "KR",
+    cn: "CN",
+    tw: "TW",
+    hk: "HK",
+    th: "TH",
+    vn: "VN",
+    la: "LA",
+    kh: "KH",
+    mm: "MM",
+    my: "MY",
+    sg: "SG",
+    id: "ID",
+    ph: "PH",
+    in: "IN",
+    pk: "PK",
+    bd: "BD",
+    lk: "LK",
+    np: "NP",
+    au: "AU",
+    nz: "NZ",
+    za: "ZA",
+    eg: "EG",
+    ma: "MA",
+    dz: "DZ",
+    tn: "TN",
+    ng: "NG",
+    ke: "KE",
+    gh: "GH",
+    sn: "SN",
+    et: "ET",
+    tz: "TZ",
+    ug: "UG",
+    il: "IL",
+    jo: "JO",
+    lb: "LB",
+    sa: "SA",
+    ae: "AE",
+    qa: "QA",
+    kw: "KW",
+    om: "OM",
+    iq: "IQ",
+    ir: "IR",
+    cy: "CY",
+    mt: "MT"
+  };
+  var TELEFONE_PAIS = {
+    "55": "BR",
+    "54": "AR",
+    "56": "CL",
+    "598": "UY",
+    "595": "PY",
+    "591": "BO",
+    "51": "PE",
+    "593": "EC",
+    "57": "CO",
+    "58": "VE",
+    "592": "GY",
+    "597": "SR",
+    "52": "MX",
+    "1": "US",
+    "353": "IE",
+    "44": "GB",
+    "33": "FR",
+    "49": "DE",
+    "39": "IT",
+    "34": "ES",
+    "351": "PT",
+    "31": "NL",
+    "32": "BE",
+    "352": "LU",
+    "41": "CH",
+    "43": "AT",
+    "48": "PL",
+    "420": "CZ",
+    "421": "SK",
+    "36": "HU",
+    "40": "RO",
+    "359": "BG",
+    "30": "GR",
+    "385": "HR",
+    "386": "SI",
+    "381": "RS",
+    "387": "BA",
+    "382": "ME",
+    "389": "MK",
+    "355": "AL",
+    "90": "TR",
+    "7": "RU",
+    "380": "UA",
+    "375": "BY",
+    "373": "MD",
+    "370": "LT",
+    "371": "LV",
+    "372": "EE",
+    "358": "FI",
+    "46": "SE",
+    "47": "NO",
+    "45": "DK",
+    "354": "IS",
+    "995": "GE",
+    "374": "AM",
+    "994": "AZ",
+    "998": "UZ",
+    "976": "MN",
+    "81": "JP",
+    "82": "KR",
+    "86": "CN",
+    "886": "TW",
+    "852": "HK",
+    "66": "TH",
+    "84": "VN",
+    "856": "LA",
+    "855": "KH",
+    "95": "MM",
+    "60": "MY",
+    "65": "SG",
+    "62": "ID",
+    "63": "PH",
+    "91": "IN",
+    "92": "PK",
+    "880": "BD",
+    "94": "LK",
+    "977": "NP",
+    "61": "AU",
+    "64": "NZ",
+    "27": "ZA",
+    "20": "EG",
+    "212": "MA",
+    "213": "DZ",
+    "216": "TN",
+    "234": "NG",
+    "254": "KE",
+    "233": "GH",
+    "221": "SN",
+    "251": "ET",
+    "255": "TZ",
+    "256": "UG",
+    "972": "IL",
+    "962": "JO",
+    "961": "LB",
+    "966": "SA",
+    "971": "AE",
+    "974": "QA",
+    "965": "KW",
+    "968": "OM",
+    "964": "IQ",
+    "98": "IR",
+    "357": "CY",
+    "356": "MT"
+  };
+  var CODIGOS_TELEFONE = Object.keys(TELEFONE_PAIS).sort((a, b2) => b2.length - a.length);
+  var MOEDA_PAIS = [
+    [/r\$\s*\d/i, "BR", "R$"],
+    [/\bbrl\b/i, "BR", "BRL"],
+    [/[₽]|\brub\b/i, "RU", "\u20BD/RUB"],
+    [/₴|\buah\b/i, "UA", "\u20B4/UAH"],
+    [/₺|\btry\b/i, "TR", "\u20BA/TRY"],
+    [/₹|\binr\b/i, "IN", "\u20B9/INR"],
+    [/₩|\bkrw\b/i, "KR", "\u20A9/KRW"],
+    [/\b(?:zl|pln)\b/i, "PL", "z\u0142/PLN"],
+    [/kč|\bczk\b/i, "CZ", "K\u010D/CZK"],
+    [/\bchf\b/i, "CH", "CHF"],
+    [/\b(?:ars|clp|cop|pen|uyu|gs)\b/i, "AR", "ARS"]
+  ];
+  var PLACAS = [
+    // Mercosul Brasil: ABC1D23
+    { re: /\b[A-Z]{3}[0-9][A-Z][0-9]{2}\b/, pais: "BR", rotulo: "placa Mercosul BR", peso: 2.2 },
+    // Brasil antigo: ABC1234
+    { re: /\b[A-Z]{3}[ -]?[0-9]{4}\b/, pais: "BR", rotulo: "placa antiga BR", peso: 0.8 },
+    // Franca: AB-123-CD
+    { re: /\b[A-Z]{2}-[0-9]{3}-[A-Z]{2}\b/, pais: "FR", rotulo: "placa FR", peso: 2 },
+    // Italia: AB 123 CD
+    { re: /\b[A-Z]{2} [0-9]{3} [A-Z]{2}\b/, pais: "IT", rotulo: "placa IT", peso: 1.8 },
+    // Reino Unido: AB12 CDE
+    { re: /\b[A-Z]{2}[0-9]{2} [A-Z]{3}\b/, pais: "GB", rotulo: "placa GB", peso: 1.8 }
+  ];
+  var LUGARES = [
+    ["brasil", "BR", 3.5],
+    ["brazil", "BR", 3.5],
+    ["rio de janeiro", "BR", 2.8],
+    ["sao paulo", "BR", 2.8],
+    ["brasilia", "BR", 2.8],
+    ["belo horizonte", "BR", 2.4],
+    ["curitiba", "BR", 2.4],
+    ["salvador", "BR", 2],
+    ["recife", "BR", 2],
+    ["fortaleza", "BR", 2],
+    ["manaus", "BR", 2.4],
+    ["porto alegre", "BR", 2.4],
+    ["florianopolis", "BR", 2.2],
+    ["campinas", "BR", 2],
+    ["goiania", "BR", 2],
+    ["belem", "BR", 2],
+    ["argentina", "AR", 3.5],
+    ["buenos aires", "AR", 2.8],
+    ["cordoba", "AR", 1.8],
+    ["rosario", "AR", 1.8],
+    ["mendoza", "AR", 2],
+    ["bariloche", "AR", 2.2],
+    ["chile", "CL", 3.5],
+    ["santiago", "CL", 2.2],
+    ["valparaiso", "CL", 2.2],
+    ["concepcion", "CL", 1.8],
+    ["uruguai", "UY", 3.5],
+    ["uruguay", "UY", 3.5],
+    ["montevideu", "UY", 2.8],
+    ["montevideo", "UY", 2.8],
+    ["paraguai", "PY", 3.5],
+    ["paraguay", "PY", 3.5],
+    ["assuncao", "PY", 2.6],
+    ["asuncion", "PY", 2.6],
+    ["bolivia", "BO", 3.5],
+    ["la paz", "BO", 2.4],
+    ["sucre", "BO", 2.2],
+    ["santa cruz", "BO", 1.6],
+    ["peru", "PE", 3.5],
+    ["lima", "PE", 2],
+    ["cusco", "PE", 2.6],
+    ["arequipa", "PE", 2],
+    ["equador", "EC", 3.5],
+    ["ecuador", "EC", 3.5],
+    ["quito", "EC", 2.8],
+    ["guayaquil", "EC", 2.2],
+    ["colombia", "CO", 3.5],
+    ["bogota", "CO", 2.8],
+    ["medellin", "CO", 2.6],
+    ["cali", "CO", 2],
+    ["venezuela", "VE", 3.5],
+    ["caracas", "VE", 2.6],
+    ["mexico", "MX", 3.2],
+    ["cidade do mexico", "MX", 2.6],
+    ["guadalajara", "MX", 2.2],
+    ["monterrey", "MX", 2.2],
+    ["canada", "CA", 3.2],
+    ["toronto", "CA", 2.4],
+    ["vancouver", "CA", 2.4],
+    ["montreal", "CA", 2.4],
+    ["estados unidos", "US", 3.2],
+    ["united states", "US", 3.2],
+    ["new york", "US", 2.4],
+    ["los angeles", "US", 2.2],
+    ["chicago", "US", 2],
+    ["miami", "US", 2],
+    ["seattle", "US", 2],
+    ["houston", "US", 1.8],
+    ["portugal", "PT", 3.5],
+    ["lisboa", "PT", 2.8],
+    ["lisbon", "PT", 2.8],
+    ["porto", "PT", 2],
+    ["algarve", "PT", 2.2],
+    ["espanha", "ES", 3.5],
+    ["spain", "ES", 3.5],
+    ["madrid", "ES", 2.4],
+    ["barcelona", "ES", 2.4],
+    ["sevilla", "ES", 2.2],
+    ["valencia", "ES", 1.8],
+    ["bilbao", "ES", 2],
+    ["malaga", "ES", 2],
+    ["franca", "FR", 3.5],
+    ["france", "FR", 3.5],
+    ["paris", "FR", 2.6],
+    ["lyon", "FR", 2.2],
+    ["marseille", "FR", 2.2],
+    ["toulouse", "FR", 2],
+    ["nice", "FR", 1.6],
+    ["bordeaux", "FR", 2],
+    ["lille", "FR", 1.8],
+    ["alemanha", "DE", 3.5],
+    ["germany", "DE", 3.5],
+    ["berlin", "DE", 2.4],
+    ["munich", "DE", 2.2],
+    ["munchen", "DE", 2.2],
+    ["hamburg", "DE", 2.2],
+    ["frankfurt", "DE", 2],
+    ["koln", "DE", 2],
+    ["cologne", "DE", 2],
+    ["stuttgart", "DE", 2],
+    ["italia", "IT", 3.5],
+    ["italy", "IT", 3.5],
+    ["roma", "IT", 2.2],
+    ["rome", "IT", 2.2],
+    ["milao", "IT", 2.2],
+    ["milano", "IT", 2.2],
+    ["milan", "IT", 2.2],
+    ["napoli", "IT", 2],
+    ["naples", "IT", 2],
+    ["venezia", "IT", 2.2],
+    ["venice", "IT", 2.2],
+    ["firenze", "IT", 2.2],
+    ["florence", "IT", 2.2],
+    ["torino", "IT", 2],
+    ["holanda", "NL", 3.5],
+    ["netherlands", "NL", 3.5],
+    ["paises baixos", "NL", 3.2],
+    ["amsterda", "NL", 2.6],
+    ["amsterdam", "NL", 2.6],
+    ["rotterdam", "NL", 2.2],
+    ["utrecht", "NL", 2],
+    ["belgica", "BE", 3.5],
+    ["belgium", "BE", 3.5],
+    ["bruxelas", "BE", 2.6],
+    ["brussels", "BE", 2.6],
+    ["antuerpia", "BE", 2.2],
+    ["antwerpen", "BE", 2.2],
+    ["gent", "BE", 1.8],
+    ["suica", "CH", 3.5],
+    ["switzerland", "CH", 3.5],
+    ["zurique", "CH", 2.4],
+    ["zurich", "CH", 2.4],
+    ["genebra", "CH", 2.4],
+    ["geneva", "CH", 2.4],
+    ["basileia", "CH", 2.2],
+    ["basel", "CH", 2.2],
+    ["berna", "CH", 2],
+    ["austria", "AT", 3.5],
+    ["viena", "AT", 2.4],
+    ["vienna", "AT", 2.4],
+    ["salzburg", "AT", 2.2],
+    ["innsbruck", "AT", 2.2],
+    ["polonia", "PL", 3.5],
+    ["poland", "PL", 3.5],
+    ["varsovia", "PL", 2.4],
+    ["warsaw", "PL", 2.4],
+    ["warszawa", "PL", 2.4],
+    ["cracovia", "PL", 2.4],
+    ["krakow", "PL", 2.4],
+    ["republica tcheca", "CZ", 3.5],
+    ["czechia", "CZ", 3.5],
+    ["tchequia", "CZ", 3.2],
+    ["praga", "CZ", 2.4],
+    ["prague", "CZ", 2.4],
+    ["praha", "CZ", 2.4],
+    ["eslovaquia", "SK", 3.5],
+    ["slovakia", "SK", 3.5],
+    ["bratislava", "SK", 2.6],
+    ["hungria", "HU", 3.5],
+    ["hungary", "HU", 3.5],
+    ["budapeste", "HU", 2.6],
+    ["budapest", "HU", 2.6],
+    ["romenia", "RO", 3.5],
+    ["romania", "RO", 3.5],
+    ["bucareste", "RO", 2.6],
+    ["bucharest", "RO", 2.6],
+    ["bulgaria", "BG", 3.5],
+    ["sofia", "BG", 2],
+    ["grecia", "GR", 3.5],
+    ["greece", "GR", 3.5],
+    ["atenas", "GR", 2.4],
+    ["athens", "GR", 2.4],
+    ["croacia", "HR", 3.5],
+    ["croatia", "HR", 3.5],
+    ["zagreb", "HR", 2.4],
+    ["split", "HR", 1.8],
+    ["dubrovnik", "HR", 2.2],
+    ["eslovenia", "SI", 3.5],
+    ["slovenia", "SI", 3.5],
+    ["liubliana", "SI", 2.4],
+    ["ljubljana", "SI", 2.4],
+    ["servia", "RS", 3.5],
+    ["serbia", "RS", 3.5],
+    ["belgrado", "RS", 2.4],
+    ["belgrade", "RS", 2.4],
+    ["turquia", "TR", 3.5],
+    ["turkey", "TR", 3.5],
+    ["turkiye", "TR", 3.5],
+    ["istambul", "TR", 2.4],
+    ["istanbul", "TR", 2.4],
+    ["ancara", "TR", 2.4],
+    ["ankara", "TR", 2.4],
+    ["russia", "RU", 3.5],
+    ["moscou", "RU", 2.4],
+    ["moscow", "RU", 2.4],
+    ["moscovo", "RU", 2.4],
+    ["sao petersburgo", "RU", 2.4],
+    ["ucrania", "UA", 3.5],
+    ["ukraine", "UA", 3.5],
+    ["kyiv", "UA", 2.4],
+    ["kiev", "UA", 2.4],
+    ["lviv", "UA", 2.2],
+    ["belarus", "BY", 3.5],
+    ["minsk", "BY", 2.4],
+    ["moldavia", "MD", 3.5],
+    ["moldova", "MD", 3.5],
+    ["lituania", "LT", 3.5],
+    ["lithuania", "LT", 3.5],
+    ["vilnius", "LT", 2.4],
+    ["letonia", "LV", 3.5],
+    ["latvia", "LV", 3.5],
+    ["riga", "LV", 2.2],
+    ["estonia", "EE", 3.5],
+    ["tallinn", "EE", 2.2],
+    ["finlandia", "FI", 3.5],
+    ["finland", "FI", 3.5],
+    ["helsinque", "FI", 2.4],
+    ["helsinki", "FI", 2.4],
+    ["suecia", "SE", 3.5],
+    ["sweden", "SE", 3.5],
+    ["estocolmo", "SE", 2.4],
+    ["stockholm", "SE", 2.4],
+    ["gotemburgo", "SE", 2],
+    ["gothenburg", "SE", 2],
+    ["noruega", "NO", 3.5],
+    ["norway", "NO", 3.5],
+    ["oslo", "NO", 2.2],
+    ["bergen", "NO", 2.2],
+    ["dinamarca", "DK", 3.5],
+    ["denmark", "DK", 3.5],
+    ["copenhague", "DK", 2.4],
+    ["copenhagen", "DK", 2.4],
+    ["islandia", "IS", 3.5],
+    ["iceland", "IS", 3.5],
+    ["reykjavik", "IS", 2.4],
+    ["japao", "JP", 3.5],
+    ["japan", "JP", 3.5],
+    ["toquio", "JP", 2.4],
+    ["tokyo", "JP", 2.4],
+    ["osaka", "JP", 2.2],
+    ["kyoto", "JP", 2.2],
+    ["coreia do sul", "KR", 3.5],
+    ["south korea", "KR", 3.5],
+    ["seul", "KR", 2.4],
+    ["seoul", "KR", 2.4],
+    ["busan", "KR", 2],
+    ["china", "CN", 3],
+    ["pequim", "CN", 2.2],
+    ["beijing", "CN", 2.2],
+    ["xangai", "CN", 2.2],
+    ["shanghai", "CN", 2.2],
+    ["taiwan", "TW", 3.5],
+    ["taipei", "TW", 2.2],
+    ["hong kong", "HK", 3.2],
+    ["tailandia", "TH", 3.5],
+    ["thailand", "TH", 3.5],
+    ["bangkok", "TH", 2.4],
+    ["vietna", "VN", 3.5],
+    ["vietnam", "VN", 3.5],
+    ["hanoi", "VN", 2.2],
+    ["indonesia", "ID", 3.5],
+    ["jacarta", "ID", 2.4],
+    ["jakarta", "ID", 2.4],
+    ["bali", "ID", 2.4],
+    ["malasia", "MY", 3.5],
+    ["malaysia", "MY", 3.5],
+    ["kuala lumpur", "MY", 2.4],
+    ["singapura", "SG", 3.5],
+    ["singapore", "SG", 3.5],
+    ["filipinas", "PH", 3.5],
+    ["philippines", "PH", 3.5],
+    ["manila", "PH", 2.2],
+    ["india", "IN", 3.2],
+    ["mumbai", "IN", 2.2],
+    ["nova deli", "IN", 2.4],
+    ["new delhi", "IN", 2.4],
+    ["bangalore", "IN", 2.2],
+    ["paquistao", "PK", 3.5],
+    ["pakistan", "PK", 3.5],
+    ["bangladesh", "BD", 3.5],
+    ["nepal", "NP", 3.5],
+    ["sri lanka", "LK", 3.5],
+    ["australia", "AU", 3.5],
+    ["sydney", "AU", 2.4],
+    ["melbourne", "AU", 2.4],
+    ["brisbane", "AU", 2.2],
+    ["perth", "AU", 2],
+    ["nova zelandia", "NZ", 3.5],
+    ["new zealand", "NZ", 3.5],
+    ["auckland", "NZ", 2.4],
+    ["wellington", "NZ", 2.2],
+    ["africa do sul", "ZA", 3.5],
+    ["south africa", "ZA", 3.5],
+    ["cidade do cabo", "ZA", 2.4],
+    ["cape town", "ZA", 2.4],
+    ["joanesburgo", "ZA", 2.2],
+    ["johannesburg", "ZA", 2.2],
+    ["egito", "EG", 3.5],
+    ["egypt", "EG", 3.5],
+    ["cairo", "EG", 2.4],
+    ["marrocos", "MA", 3.5],
+    ["morocco", "MA", 3.5],
+    ["marrakech", "MA", 2.2],
+    ["casablanca", "MA", 2.2],
+    ["tunisia", "TN", 3.5],
+    ["tunis", "TN", 2],
+    ["nigeria", "NG", 3.5],
+    ["lagos", "NG", 2],
+    ["quenia", "KE", 3.5],
+    ["kenya", "KE", 3.5],
+    ["nairobi", "KE", 2.2],
+    ["israel", "IL", 3.5],
+    ["jerusalem", "IL", 2.2],
+    ["tel aviv", "IL", 2.4],
+    ["jordania", "JO", 3.5],
+    ["jordan", "JO", 3.5],
+    ["libano", "LB", 3.5],
+    ["lebanon", "LB", 3.5],
+    ["arabia saudita", "SA", 3.5],
+    ["saudi arabia", "SA", 3.5],
+    ["emirados arabes", "AE", 3.5],
+    ["dubai", "AE", 2.4],
+    ["abu dhabi", "AE", 2.4],
+    ["catar", "QA", 3],
+    ["kuwait", "KW", 3.2],
+    ["iraque", "IQ", 3.5],
+    ["iraq", "IQ", 3.5],
+    ["ira", "IR", 2.8],
+    ["georgia", "GE", 2.4],
+    ["armenia", "AM", 3.5],
+    ["azerbaijao", "AZ", 3.5],
+    ["cazaquistao", "KZ", 3.5],
+    ["kazakhstan", "KZ", 3.5],
+    ["uzbequistao", "UZ", 3.5],
+    ["mongolia", "MN", 3.5],
+    ["chipre", "CY", 3.2],
+    ["malta", "MT", 3.2]
+  ];
+  var SCRIPT_PAISES = [
+    {
+      nome: "cirilico",
+      re: /[\u0400-\u04FF]/g,
+      minimo: 4,
+      paises: [["RU", 0.55], ["UA", 0.35], ["BY", 0.25], ["BG", 0.25], ["RS", 0.25], ["KZ", 0.25], ["MK", 0.2], ["MN", 0.2]]
+    },
+    {
+      nome: "japones",
+      re: /[\u3040-\u30FF\u4E00-\u9FFF]/g,
+      minimo: 2,
+      paises: [["JP", 1]]
+    },
+    {
+      nome: "coreano",
+      re: /[\uAC00-\uD7AF\u1100-\u11FF]/g,
+      minimo: 2,
+      paises: [["KR", 1]]
+    },
+    { nome: "tailandes", re: /[\u0E00-\u0E7F]/g, minimo: 3, paises: [["TH", 1]] },
+    { nome: "grego", re: /[\u0370-\u03FF]/g, minimo: 3, paises: [["GR", 0.85], ["CY", 0.35]] },
+    { nome: "hebraico", re: /[\u0590-\u05FF]/g, minimo: 3, paises: [["IL", 1]] },
+    {
+      nome: "arabe",
+      re: /[\u0600-\u06FF]/g,
+      minimo: 3,
+      paises: [["SA", 0.4], ["AE", 0.35], ["EG", 0.35], ["JO", 0.3], ["MA", 0.3], ["DZ", 0.3], ["TN", 0.3], ["IQ", 0.3], ["LB", 0.25]]
+    },
+    { nome: "devanagari", re: /[\u0900-\u097F]/g, minimo: 3, paises: [["IN", 0.7], ["NP", 0.45]] },
+    { nome: "georgiano", re: /[\u10A0-\u10FF]/g, minimo: 2, paises: [["GE", 1]] },
+    { nome: "armeno", re: /[\u0530-\u058F]/g, minimo: 2, paises: [["AM", 1]] },
+    { nome: "bengali", re: /[\u0980-\u09FF]/g, minimo: 3, paises: [["BD", 0.8], ["IN", 0.35]] }
+  ];
+  function contemPalavra(textoNorm, palavra) {
+    if (palavra.includes(" ")) return textoNorm.includes(palavra);
+    const alvo = palavra.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+    const i = textoNorm.indexOf(alvo);
+    if (i < 0) return false;
+    const antes = i === 0 ? "" : textoNorm[i - 1] ?? "";
+    const depois = textoNorm[i + alvo.length] ?? "";
+    const alfa = (c) => c !== "" && /[a-z0-9]/.test(c);
+    return !alfa(antes) && !alfa(depois);
+  }
+  function normalizarLugar(s) {
+    return s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+  }
+  var LUGARES_NORM = LUGARES.map(([n, p, w]) => [
+    normalizarLugar(n),
+    p,
+    w
+  ]);
+  function sanitizarTextoPistas(texto3) {
+    if (typeof texto3 !== "string") return "";
+    return texto3.replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2060\ufeff]/g, " ").replace(/[\uE000-\uF8FF]/g, " ").replace(/[\u{F0000}-\u{FFFFD}]/gu, " ").replace(/\s+/g, " ").trim().slice(0, PISTAS_TEXTO_MAX);
+  }
+  function analisarPistas(entrada) {
+    const texto3 = sanitizarTextoPistas(entrada);
+    const vazio = {
+      texto: texto3,
+      candidatos: [],
+      idiomas: [],
+      tlds: [],
+      telefones: [],
+      placas: [],
+      evidencias: [],
+      lat: null,
+      lng: null
+    };
+    if (texto3.length < 2) return vazio;
+    const norm = normalizarPistas(texto3);
+    const acumulado = /* @__PURE__ */ new Map();
+    const evidencias = [];
+    const somar = (pais, peso, tipo, motivo, trecho) => {
+      if (!MAPA_PAISES.has(pais) || !(peso > 0)) return;
+      let acc = acumulado.get(pais);
+      if (!acc) {
+        acc = { peso: 0, motivos: /* @__PURE__ */ new Set() };
+        acumulado.set(pais, acc);
+      }
+      acc.peso += peso;
+      acc.motivos.add(motivo);
+      if (evidencias.length < 60) evidencias.push({ tipo, pais, peso: Math.round(peso * 100) / 100, motivo, trecho });
+    };
+    const idiomas = [];
+    for (const lex of IDIOMAS) {
+      const achadas = [];
+      for (const p of lex.palavras) {
+        if (achadas.includes(p)) continue;
+        if (contemPalavra(norm, p)) achadas.push(p);
+      }
+      if (achadas.length === 0) continue;
+      const pontos = Math.round((0.7 + 0.45 * (achadas.length - 1)) * 10) / 10;
+      const fator = Math.min(2.6, pontos);
+      idiomas.push({ idioma: lex.idioma, pontos: Math.round(fator * 10) / 10 });
+      for (const [pais, rel] of lex.paises) {
+        somar(pais, fator * rel, "idioma", `idioma ${lex.idioma}: ${achadas.slice(0, 3).join(", ")}`, achadas[0] ?? "");
+      }
+    }
+    idiomas.sort((a, b2) => b2.pontos - a.pontos);
+    for (const sp of SCRIPT_PAISES) {
+      const chars = texto3.match(sp.re);
+      if (chars === null || chars.length < sp.minimo) continue;
+      const fator = Math.min(1.8, 0.55 + 0.06 * chars.length);
+      for (const [pais, rel] of sp.paises) {
+        somar(pais, fator * rel, "script", `escrita ${sp.nome} (${chars.length} caracteres)`, sp.nome);
+      }
+    }
+    const tlds = [];
+    const reTld = /\b(?:www\.)?[a-z0-9][a-z0-9-]{0,30}\.([a-z]{2})\b/g;
+    let mt;
+    while ((mt = reTld.exec(norm)) !== null) {
+      const tld = mt[1] ?? "";
+      const pais = TLD_PAIS[tld];
+      if (pais === void 0) continue;
+      const trecho = mt[0];
+      if (tld === "co" && !/com\.co$/i.test(trecho)) continue;
+      if (!tlds.includes(tld)) tlds.push(tld);
+      somar(pais, 3, "tld", `dominio .${tld}`, trecho);
+    }
+    const telefones = [];
+    const reTel = /(?:\+|00)\s?([0-9]{1,3})(?![0-9])/g;
+    while ((mt = reTel.exec(texto3)) !== null) {
+      const digitos = mt[1] ?? "";
+      let codigo = "";
+      for (const c of CODIGOS_TELEFONE) {
+        if (digitos === c || digitos.startsWith(c)) {
+          codigo = c;
+          break;
+        }
+      }
+      if (codigo === "") continue;
+      const pais = TELEFONE_PAIS[codigo];
+      if (pais === void 0) continue;
+      const peso = codigo === "1" || codigo === "7" ? 2 : 2.8;
+      const trecho = mt[0];
+      if (!telefones.includes(`+${codigo}`)) telefones.push(`+${codigo}`);
+      if ((pais === "US" || pais === "RU") && (codigo === "1" || codigo === "7")) {
+        const alternativo = codigo === "1" ? "CA" : "KZ";
+        somar(pais, peso * 0.7, "telefone", `codigo +${codigo}`, trecho);
+        somar(alternativo, peso * 0.3, "telefone", `codigo +${codigo}`, trecho);
+      } else {
+        somar(pais, peso, "telefone", `codigo +${codigo}`, trecho);
+      }
+    }
+    for (const [re, pais, rotulo] of MOEDA_PAIS) {
+      const m = texto3.match(re);
+      if (m === null) continue;
+      const peso = rotulo === "ARS" ? 1.4 : 2.2;
+      somar(pais, peso, "moeda", `moeda ${rotulo}`, m[0]);
+      if (rotulo === "ARS") {
+        for (const alt of ["CL", "CO", "PE", "UY"]) somar(alt, 0.6, "moeda", `moeda ${rotulo}`, m[0]);
+      }
+    }
+    const placas = [];
+    const originalMaiusulo = texto3.slice(0, PISTAS_TEXTO_MAX);
+    for (const pp of PLACAS) {
+      const m = originalMaiusulo.match(pp.re);
+      if (m === null) continue;
+      const trecho = m[0];
+      if (!placas.includes(trecho)) placas.push(trecho);
+      somar(pp.pais, pp.peso, "placa", pp.rotulo, trecho);
+    }
+    for (const [lugar, pais, peso] of LUGARES_NORM) {
+      if (!contemPalavra(norm, lugar)) continue;
+      somar(pais, peso, "nome", `nome "${lugar}"`, lugar);
+    }
+    const ordenados = [...acumulado.entries()].sort((a, b2) => b2[1].peso - a[1].peso || a[0].localeCompare(b2[0]));
+    const topPeso = ordenados[0]?.[1].peso ?? 0;
+    const candidatos = [];
+    for (const [pais, acc] of ordenados.slice(0, 5)) {
+      const info = MAPA_PAISES.get(pais);
+      if (!info) continue;
+      const confianca = Math.round(Math.min(0.95, acc.peso / (acc.peso + 2.6)) * 100) / 100;
+      candidatos.push({
+        pais,
+        nome: info.nome,
+        peso: Math.round(acc.peso * 100) / 100,
+        confianca,
+        motivos: [...acc.motivos].slice(0, 8),
+        lat: info.lat,
+        lng: info.lng
+      });
+    }
+    const top = candidatos[0];
+    return {
+      texto: texto3,
+      candidatos,
+      idiomas,
+      tlds,
+      telefones,
+      placas,
+      evidencias,
+      lat: top ? top.lat : null,
+      lng: top ? top.lng : null
+    };
+  }
+  function resumoPistas(r) {
+    if (r.candidatos.length === 0) return "";
+    return r.candidatos.slice(0, 3).map((c) => `${c.pais} ${Math.round(c.confianca * 100)}%`).join(" \xB7 ");
   }
 
   // src/core/humanizer.ts
@@ -1853,6 +3446,8 @@
       pano: null,
       resposta: null,
       palpite: null,
+      pistas: null,
+      ia: null,
       contadores: {
         eventos: 0,
         panos: 0,
@@ -1871,6 +3466,16 @@
       pano: estado.pano ? { ...estado.pano } : null,
       resposta: estado.resposta ? { ...estado.resposta } : null,
       palpite: estado.palpite ? { ...estado.palpite } : null,
+      pistas: estado.pistas ? {
+        ...estado.pistas,
+        candidatos: estado.pistas.candidatos.map((c) => ({ ...c, motivos: [...c.motivos] })),
+        idiomas: estado.pistas.idiomas.map((i) => ({ ...i })),
+        tlds: [...estado.pistas.tlds],
+        telefones: [...estado.pistas.telefones],
+        placas: [...estado.pistas.placas],
+        evidencias: estado.pistas.evidencias.map((e) => ({ ...e }))
+      } : null,
+      ia: estado.ia ? { ...estado.ia, candidatos: estado.ia.candidatos.map((c) => ({ ...c })) } : null,
       contadores: { ...estado.contadores },
       ultimaAuto: estado.ultimaAuto ? { ...estado.ultimaAuto } : null
     };
@@ -1956,6 +3561,50 @@
       ts: typeof e.ts === "string" && e.ts !== "" ? e.ts : agora.toISOString()
     };
   }
+  function sanitizarIa(entrada, agora = /* @__PURE__ */ new Date()) {
+    if (entrada === null || typeof entrada !== "object" || Array.isArray(entrada)) return null;
+    const e = entrada;
+    const okBruto = e.ok === true;
+    const candidatos = [];
+    if (okBruto && Array.isArray(e.candidatos)) {
+      for (const bruto of e.candidatos) {
+        if (candidatos.length >= 5) break;
+        if (bruto === null || typeof bruto !== "object" || Array.isArray(bruto)) continue;
+        const c = bruto;
+        if (!coordenadaValida(c.lat, c.lng)) continue;
+        const prob = typeof c.prob === "number" && Number.isFinite(c.prob) ? Math.min(1, Math.max(0, c.prob)) : 0;
+        if (!(prob > 0)) continue;
+        const paisBruto = typeof c.pais === "string" ? c.pais.trim().toUpperCase() : "";
+        const pais = /^[A-Z]{2}$/.test(paisBruto) ? paisBruto : null;
+        candidatos.push({ lat: c.lat, lng: c.lng, prob, pais });
+      }
+      candidatos.sort((a, b2) => b2.prob - a.prob);
+    }
+    const ok = okBruto && candidatos.length > 0;
+    const erroBruto = typeof e.erro === "string" ? e.erro.trim().slice(0, 120) : "";
+    if (!ok && !okBruto && erroBruto === "") return null;
+    if (!ok && okBruto) {
+      return {
+        ok: false,
+        candidatos: [],
+        erro: "sem-candidatos",
+        duracao_ms: duracaoMsValida(e.duracao_ms),
+        modelo: typeof e.modelo === "string" && e.modelo.trim() !== "" ? e.modelo.trim().slice(0, 60) : "geoclip",
+        ts: typeof e.ts === "string" && e.ts !== "" ? e.ts : agora.toISOString()
+      };
+    }
+    return {
+      ok,
+      candidatos: ok ? candidatos : [],
+      erro: ok ? null : erroBruto || "ia-falhou",
+      duracao_ms: duracaoMsValida(e.duracao_ms),
+      modelo: typeof e.modelo === "string" && e.modelo.trim() !== "" ? e.modelo.trim().slice(0, 60) : "geoclip",
+      ts: typeof e.ts === "string" && e.ts !== "" ? e.ts : agora.toISOString()
+    };
+  }
+  function duracaoMsValida(v) {
+    return typeof v === "number" && Number.isFinite(v) && v >= 0 ? Math.round(v) : null;
+  }
   function reduzirPano(estado, pano, locOn) {
     const c = estado.contadores;
     return {
@@ -1964,9 +3613,17 @@
       pano,
       resposta: null,
       palpite: null,
+      pistas: null,
+      ia: null,
       ultimaAuto: null,
       contadores: { ...c, eventos: c.eventos + 1, panos: c.panos + 1 }
     };
+  }
+  function reduzirPistas(estado, pistas) {
+    return { ...estado, pistas };
+  }
+  function reduzirIa(estado, ia) {
+    return { ...estado, ia };
   }
   function reduzirResposta(estado, resposta) {
     const c = estado.contadores;
@@ -2073,6 +3730,7 @@
         }
         linha22 = partes.join(" \xB7 ");
       } else linha22 = t("en", "hud.aguardando");
+      linha22 += sufixoPistasHud(estado, lang);
       return { linha1: linha12, linha2: linha22 };
     }
     const linha1 = `PANO ${truncarPanoId(pano?.panoId ?? null)} \xB7 RODADA ${pano?.rodada ?? "\u2014"}/${pano?.total ?? "\u2014"} \xB7 PAIS ${pais}`;
@@ -2100,7 +3758,23 @@
     } else {
       linha2 = "aguardando pano";
     }
+    linha2 += sufixoPistasHud(estado, lang);
     return { linha1, linha2 };
+  }
+  function sufixoPistasHud(estado, lang) {
+    const partes = [];
+    const p = estado.pistas;
+    if (p !== null && p.candidatos.length > 0) {
+      partes.push(t(lang, "hud.pistasOcrBase", { v: resumoPistas(p) }));
+    }
+    const ia = estado.ia;
+    if (ia !== null && ia.ok && ia.candidatos.length > 0) {
+      const top = ia.candidatos[0];
+      if (top) {
+        partes.push(t(lang, "hud.pistasIa", { pct: Math.round(top.prob * 100) }));
+      }
+    }
+    return partes.length > 0 ? ` \xB7 ${partes.join(" \xB7 ")}` : "";
   }
   function resumoContadores(estado, lang = "pt") {
     const c = estado.contadores;
@@ -3605,6 +5279,19 @@
   color: var(--gg-text2); font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 10px; font-weight: 500; letter-spacing: 0; text-transform: none; word-break: break-all; text-align: right;
 }
+.gg-pistas-lista { display: flex; flex-direction: column; gap: 5px; font-size: 11px; color: var(--gg-text2); }
+.gg-pista { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.gg-pista b { color: var(--gg-text); font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11px; }
+.gg-pista small { color: var(--gg-muted); font-size: 9.5px; text-align: right; word-break: break-word; }
+.gg-pistas-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 7px; }
+.gg-tag {
+  padding: 1px 6px; border-radius: 5px; border: 1px solid var(--gg-line);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 9.5px; color: var(--gg-text2);
+}
+.gg-pistas-texto {
+  margin: 6px 0 0; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 10px; color: var(--gg-muted); max-height: 52px; overflow: auto; white-space: pre-wrap; word-break: break-word;
+}
 
 .gg-banner {
   display: flex; align-items: flex-start; gap: 8px; margin: 0; padding: 8px 10px;
@@ -3794,6 +5481,23 @@
     <div class="gg-dado"><span>${escaparAtributo(tt(lang, "ui.latencia"))}</span><b data-resumo-latencia>\u2014</b></div>
   </div>
   <div class="gg-rodape-cartao"><span>${escaparAtributo(tt(lang, "ui.pano"))}</span><code data-resumo-pano>\u2014</code></div>
+</div>
+<div class="gg-cartao" data-pistas-card>
+  <div class="gg-cartao-cab">
+    <span class="gg-cartao-titulo">${escaparAtributo(tt(lang, "ui.pistasTitulo"))}</span>
+    <span class="gg-selo" data-pistas-selo>\u2014</span>
+  </div>
+  <div class="gg-pistas-lista" data-pistas-lista><span class="gg-nota-rodape">${escaparAtributo(tt(lang, "ui.pistasVazio"))}</span></div>
+  <div class="gg-pistas-tags" data-pistas-tags></div>
+  <pre class="gg-pistas-texto" data-pistas-texto style="display:none"></pre>
+</div>
+<div class="gg-cartao" data-ia-card>
+  <div class="gg-cartao-cab">
+    <span class="gg-cartao-titulo">${escaparAtributo(tt(lang, "ui.iaTitulo"))}</span>
+    <span class="gg-selo" data-ia-selo>\u2014</span>
+  </div>
+  <div class="gg-pistas-lista" data-ia-lista><span class="gg-nota-rodape">${escaparAtributo(tt(lang, "ui.iaVazio"))}</span></div>
+  <div class="gg-rodape-cartao"><span data-ia-modelo>\u2014</span><span data-ia-tempo></span></div>
 </div>`;
       case "mapa":
         return `<div class="gg-cartao gg-mapa"><canvas width="480" height="220" data-canvas></canvas><div class="gg-mapa-rodape"><span class="gg-legenda" data-legenda>${escaparAtributo(tt(lang, "ui.legenda", { real: "\u2014", palpite: "\u2014" }))}</span><strong class="gg-dist" data-dist>${escaparAtributo(tt(lang, "ui.distLine", { dist: "\u2014" }))}</strong></div></div>`;
@@ -4196,6 +5900,12 @@
           modo: estado.pano?.modo ?? "\u2014"
         }),
         tt(lang, "diagui.resposta", { v: respostaTxt }),
+        tt(lang, "diagui.pistas", {
+          v: estado.pistas ? `${estado.pistas.fonte} \xB7 ${resumoPistas(estado.pistas) || "\u2014"}${estado.pistas.confianca_ocr !== null ? ` \xB7 ocr ${estado.pistas.confianca_ocr}%` : ""}` : "\u2014"
+        }),
+        tt(lang, "diagui.ia", {
+          v: estado.ia ? estado.ia.ok && estado.ia.candidatos[0] ? `${estado.ia.modelo} \xB7 ${Math.round(estado.ia.candidatos[0].prob * 100)}% \xB7 ${estado.ia.duracao_ms ?? "\u2014"} ms` : `erro ${estado.ia.erro ?? "\u2014"}` : "\u2014"
+        }),
         tt(lang, "diagui.auto", { v: auto ? `${auto.acao}: ${auto.motivo}` : "\u2014" }),
         tt(lang, "diagui.frames", { frames: extras.frames ?? 0, estado: config.diag.frames ? "on" : "off" }),
         tt(lang, "diagui.versoes", { exe: VERSOES_APP.exe, pacote: VERSOES_APP.pacote, ipc: VERSOES_APP.ipc })
@@ -4222,6 +5932,107 @@
         linha.textContent = partes.filter((p) => p !== "").join(" ");
         hist.appendChild(linha);
       }
+    }
+    function atualizarPistas(estado, config) {
+      const lang = langDe(config);
+      const p = estado.pistas;
+      const selo = q("[data-pistas-selo]");
+      const lista = q("[data-pistas-lista]");
+      const tags = q("[data-pistas-tags]");
+      const textoEl = q("[data-pistas-texto]");
+      if (selo) {
+        selo.textContent = p ? `${p.fonte}${p.confianca_ocr !== null ? ` \xB7 ${Math.round(p.confianca_ocr)}%` : ""}${p.duracao_ms !== null ? ` \xB7 ${p.duracao_ms} ms` : ""}` : "\u2014";
+      }
+      if (lista) {
+        lista.textContent = "";
+        if (!p) {
+          const vazio = doc.createElement("span");
+          vazio.className = "gg-nota-rodape";
+          vazio.textContent = tt(lang, "ui.pistasVazio");
+          lista.appendChild(vazio);
+        } else if (p.candidatos.length === 0) {
+          const vazio = doc.createElement("span");
+          vazio.className = "gg-nota-rodape";
+          vazio.textContent = tt(lang, "ui.pistasSemPistas");
+          lista.appendChild(vazio);
+        } else {
+          for (const c of p.candidatos.slice(0, 3)) {
+            const linha = doc.createElement("div");
+            linha.className = "gg-pista";
+            const nome = doc.createElement("b");
+            nome.textContent = `${c.pais} ${c.nome} \xB7 ${Math.round(c.confianca * 100)}%`;
+            linha.appendChild(nome);
+            const motivos = doc.createElement("small");
+            motivos.textContent = c.motivos.slice(0, 3).join(" \xB7 ");
+            linha.appendChild(motivos);
+            lista.appendChild(linha);
+          }
+        }
+      }
+      if (tags) {
+        tags.textContent = "";
+        if (p) {
+          const itens = [];
+          if (p.idiomas.length > 0) {
+            itens.push(`${tt(lang, "ui.pistasIdiomas")}: ${p.idiomas.slice(0, 3).map((i) => `${i.idioma} ${i.pontos}`).join(", ")}`);
+          }
+          if (p.placas.length > 0) itens.push(`${tt(lang, "ui.pistasPlacas")}: ${p.placas.slice(0, 3).join(", ")}`);
+          if (p.tlds.length > 0) itens.push(`${tt(lang, "ui.pistasTlds")}: ${p.tlds.slice(0, 3).map((t2) => `.${t2}`).join(" ")}`);
+          if (p.telefones.length > 0) itens.push(`${tt(lang, "ui.pistasTelefones")}: ${p.telefones.slice(0, 3).join(" ")}`);
+          for (const item of itens) {
+            const tag = doc.createElement("span");
+            tag.className = "gg-tag";
+            tag.textContent = item;
+            tags.appendChild(tag);
+          }
+        }
+      }
+      if (textoEl) {
+        if (p && p.texto !== "") {
+          textoEl.style.display = "";
+          textoEl.textContent = p.texto.slice(0, 400);
+          textoEl.title = tt(lang, "ui.pistasTexto");
+        } else {
+          textoEl.style.display = "none";
+          textoEl.textContent = "";
+        }
+      }
+      const ia = estado.ia;
+      const iaSelo = q("[data-ia-selo]");
+      const iaLista = q("[data-ia-lista]");
+      if (iaSelo) {
+        iaSelo.textContent = ia ? ia.ok ? "GeoCLIP" : "off" : "\u2014";
+      }
+      if (iaLista) {
+        iaLista.textContent = "";
+        if (!ia) {
+          const vazio = doc.createElement("span");
+          vazio.className = "gg-nota-rodape";
+          vazio.textContent = tt(lang, "ui.iaVazio");
+          iaLista.appendChild(vazio);
+        } else if (!ia.ok) {
+          const erro = doc.createElement("span");
+          erro.className = "gg-nota-rodape";
+          erro.textContent = tt(lang, "ui.iaErro", { erro: ia.erro ?? "\u2014" });
+          iaLista.appendChild(erro);
+        } else {
+          for (const c of ia.candidatos.slice(0, 3)) {
+            const linha = doc.createElement("div");
+            linha.className = "gg-pista";
+            const coord = doc.createElement("b");
+            const base = tt(lang, "ui.iaCandidato", {
+              lat: c.lat.toFixed(3),
+              lng: c.lng.toFixed(3),
+              pct: Math.round(c.prob * 100)
+            });
+            coord.textContent = c.pais ? `${c.pais} \xB7 ${base}` : base;
+            linha.appendChild(coord);
+            iaLista.appendChild(linha);
+          }
+        }
+      }
+      setTexto("[data-ia-modelo]", ia ? tt(lang, "ui.iaModelo", { v: ia.modelo }) : "\u2014");
+      setTexto("[data-ia-tempo]", ia?.duracao_ms !== null && ia?.duracao_ms !== void 0 ? tt(lang, "ui.iaTempo", { ms: ia.duracao_ms }) : "");
     }
     function atualizarResumo(estado, config, extras = {}) {
       const lang = langDe(config);
@@ -4470,6 +6281,7 @@
       atualizarCabecalhoPresets(estado, config, extras);
       sincronizarControles(config);
       atualizarResumo(estado, config, extras);
+      atualizarPistas(estado, config);
       atualizarDiag(estado, config, extras);
       atualizarMapa(estado, config);
     }
@@ -5644,6 +7456,74 @@
         return contarErroInterno("entregarOnde", erro);
       }
     }
+    function panoAuxiliarValido(entrada) {
+      const atual = store.estado.pano?.panoId ?? null;
+      const informado = typeof entrada.panoId === "string" ? entrada.panoId.trim() : "";
+      if (informado !== "" && atual !== null && informado !== atual) return "stale";
+      return atual;
+    }
+    function entregarPistas(entrada) {
+      try {
+        const atual = store.estado;
+        if (!atual.ativo || atual.morto) return clonarEstado(atual);
+        const e = entrada !== null && typeof entrada === "object" && !Array.isArray(entrada) ? entrada : {};
+        const pano = panoAuxiliarValido(e);
+        if (pano === "stale") {
+          registrarHistorico({ panoId: typeof e.panoId === "string" ? e.panoId : null, auto: "pistas-ignorada", motivo: "stale" });
+          return clonarEstado(atual);
+        }
+        if (typeof e.texto !== "string") return clonarEstado(atual);
+        const resultado = analisarPistas(e.texto);
+        if (resultado.texto === "") return clonarEstado(atual);
+        const confBruta = e.confianca;
+        const confianca_ocr = typeof confBruta === "number" && Number.isFinite(confBruta) ? Math.max(0, Math.min(100, Math.round(confBruta * 10) / 10)) : null;
+        const durBruta = e.duracao_ms;
+        const duracao_ms = typeof durBruta === "number" && Number.isFinite(durBruta) && durBruta >= 0 ? Math.round(durBruta) : null;
+        const pistas = {
+          ...resultado,
+          fonte: e.fonte === "ocr" ? "ocr" : "heuristica",
+          confianca_ocr,
+          duracao_ms,
+          ts: typeof e.ts === "string" && e.ts !== "" ? e.ts : (/* @__PURE__ */ new Date()).toISOString()
+        };
+        const novo = reduzirPistas(atual, pistas);
+        definir(novo);
+        registrarHistorico({
+          panoId: novo.pano?.panoId ?? null,
+          rodada: novo.pano?.rodada ?? null,
+          auto: "pistas",
+          motivo: `${pistas.fonte} \xB7 ${resumoPistas(pistas) || "sem pistas"}`
+        });
+        return clonarEstado(store.estado);
+      } catch (erro) {
+        return contarErroInterno("entregarPistas", erro);
+      }
+    }
+    function entregarIa(entrada) {
+      try {
+        const atual = store.estado;
+        if (!atual.ativo || atual.morto) return clonarEstado(atual);
+        const e = entrada !== null && typeof entrada === "object" && !Array.isArray(entrada) ? entrada : {};
+        const pano = panoAuxiliarValido(e);
+        if (pano === "stale") {
+          registrarHistorico({ panoId: typeof e.panoId === "string" ? e.panoId : null, auto: "ia-ignorada", motivo: "stale" });
+          return clonarEstado(atual);
+        }
+        const ia = sanitizarIa(e);
+        if (ia === null) return clonarEstado(atual);
+        const novo = reduzirIa(atual, ia);
+        definir(novo);
+        registrarHistorico({
+          panoId: novo.pano?.panoId ?? null,
+          rodada: novo.pano?.rodada ?? null,
+          auto: "ia",
+          motivo: ia.ok ? `${ia.candidatos[0]?.lat.toFixed(3)},${ia.candidatos[0]?.lng.toFixed(3)} (${Math.round((ia.candidatos[0]?.prob ?? 0) * 100)}%)` : `erro: ${ia.erro ?? "ia-falhou"}`
+        });
+        return clonarEstado(store.estado);
+      } catch (erro) {
+        return contarErroInterno("entregarIa", erro);
+      }
+    }
     function entregarPalpite(entrada, lng) {
       try {
         const atual = store.estado;
@@ -5983,6 +7863,8 @@ Steam AppID ${STEAM_APPID}`);
       entregarPano,
       entregarResposta,
       entregarOnde,
+      entregarPistas,
+      entregarIa,
       entregarPalpite,
       entregarFrame,
       registrarFrame: entregarFrame,

@@ -428,26 +428,39 @@ function sha256Hex(texto: string): string {
 }
 
 /**
- * `fetch` de replay da rota B: extrai o panoId do `init.body`
- * (`[[[2,"<panoId>"]]]`) e devolve 200 com o `body_raw` do pano; ausente -> 404.
+ * `fetch` de replay das rotas B e C: na rota B extrai o panoId do `init.body`
+ * (`[[[2,"<panoId>"]]]`); na rota C (`photometa/v1`) extrai de `!2s<panoId>!4m57`
+ * na URL. Devolve 200 com o `body_raw` do pano; ausente -> 404.
  */
 export function criarFetchOffline(corpos: ReadonlyMap<string, string>): typeof fetch {
   const fake = async (
     input: string | URL | Request,
     init?: RequestInit,
   ): Promise<Response> => {
-    void input;
+    const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+    let pano: string | null = null;
     const corpoBruto = init?.body;
-    if (typeof corpoBruto !== "string") return new Response("", { status: 400 });
-    const casa = /\[2,("(?:[^"\\]|\\.)*")\]/.exec(corpoBruto);
-    if (casa === null) return new Response("", { status: 400 });
-    let pano: unknown;
-    try {
-      pano = JSON.parse(casa[1]!);
-    } catch {
-      return new Response("", { status: 400 });
+    if (typeof corpoBruto === "string") {
+      const casa = /\[2,("(?:[^"\\]|\\.)*")\]/.exec(corpoBruto);
+      if (casa !== null) {
+        try {
+          const panoJson: unknown = JSON.parse(casa[1]!);
+          if (typeof panoJson === "string") pano = panoJson;
+        } catch {
+          /* cai no 400 */
+        }
+      }
+    } else if (url.includes("/maps/photometa/v1")) {
+      const casaUrl = /!2s([^!]+)!4m57/.exec(url);
+      if (casaUrl !== null) {
+        try {
+          pano = decodeURIComponent(casaUrl[1]!);
+        } catch {
+          pano = casaUrl[1]!;
+        }
+      }
     }
-    if (typeof pano !== "string") return new Response("", { status: 400 });
+    if (pano === null) return new Response("", { status: 400 });
     const corpo = corpos.get(pano);
     if (corpo === undefined) return new Response("", { status: 404 });
     return new Response(corpo, {

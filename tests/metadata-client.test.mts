@@ -5,6 +5,8 @@ import {
   URL_ROTA_B,
   extrairCoordenadasRotaB,
   fetchRotaB,
+  fetchRotaC,
+  montarUrlRotaC,
   type ResultadoMetadata,
 } from "../src/resolver/metadata-client.js";
 
@@ -215,6 +217,81 @@ test("rota B: JSON inválido ou shape inválido vira UPSTREAM sem lançar", asyn
     const erro = exigirErro(r);
     assert.equal(erro.erro, "UPSTREAM");
     conferirLatencia(erro.latencia_ms);
+  }
+});
+
+test("rota C keyless (photometa/v1): GET com URL, XSSI, coords/país e rota c", async () => {
+  const chamadas: Chamada[] = [];
+  const url = montarUrlRotaC(PANO_RW);
+  assert.match(url, /^https:\/\/www\.google\.com\/maps\/photometa\/v1\?/);
+  assert.ok(url.includes(`!2s${PANO_RW}!4m57`));
+  assert.ok(url.includes(encodeURIComponent(PANO_RW)));
+
+  const corpo = ")]}'\n" + JSON.stringify(payloadRotaB(PANO_RW, DADOS_RW));
+  const r = exigirOk(
+    await fetchRotaC({
+      panoId: PANO_RW,
+      fetchImpl: fetchFake(
+        (u) => (u === url ? new Response(corpo, { status: 200 }) : new Response("", { status: 404 })),
+        chamadas,
+      ),
+    }),
+  );
+  assert.equal(r.lat, -2.4508646682022626);
+  assert.equal(r.lng, 29.091014622241435);
+  assert.equal(r.pais, "RW");
+  assert.equal(r.fonte, "keyless-rpc");
+  assert.equal(r.rota, "c");
+  conferirLatencia(r.latencia_ms);
+  assert.equal(chamadas.length, 1);
+  assert.equal(chamadas[0]?.url, url);
+  assert.equal(chamadas[0]?.init?.method, "GET");
+  assert.equal(new Headers(chamadas[0]?.init?.headers).get("referer"), "https://www.google.com/maps/");
+});
+
+test("rota C: mesmo mapeamento de erro da rota B (429/HTTP/rede/timeout/shape)", async () => {
+  const casos: Array<[number, ErroCodigo]> = [
+    [429, "OVER_QUERY_LIMIT"],
+    [403, "UPSTREAM"],
+    [500, "UPSTREAM"],
+    [404, "UPSTREAM"],
+  ];
+  for (const [status, esperado] of casos) {
+    const erro = exigirErro(
+      await fetchRotaC({
+        panoId: PANO_RW,
+        fetchImpl: fetchFake(() => new Response("", { status })),
+      }),
+    );
+    assert.equal(erro.erro, esperado, `HTTP ${status}`);
+    conferirLatencia(erro.latencia_ms);
+  }
+  const rede = await fetchRotaC({
+    panoId: PANO_RW,
+    fetchImpl: fetchFake(() => Promise.reject(new Error("offline"))),
+  });
+  assert.equal(exigirErro(rede).erro, "TIMEOUT");
+
+  let sinal: AbortSignal | undefined;
+  const lento = fetchFake((_url, init) => {
+    sinal = init?.signal ?? undefined;
+    return new Promise<Response>(() => {});
+  });
+  const timeout = await fetchRotaC({ panoId: PANO_RW, fetchImpl: lento, timeoutMs: 20 });
+  assert.equal(exigirErro(timeout).erro, "TIMEOUT");
+  assert.equal(sinal?.aborted, true);
+
+  for (const body of [
+    "{oops",
+    "[]",
+    JSON.stringify(payloadRotaB(PANO_RW, [[null, null, "x", "y"], [], []])),
+    "",
+  ]) {
+    const shape = await fetchRotaC({
+      panoId: PANO_RW,
+      fetchImpl: fetchFake(() => new Response(body, { status: 200 })),
+    });
+    assert.equal(exigirErro(shape).erro, "UPSTREAM");
   }
 });
 

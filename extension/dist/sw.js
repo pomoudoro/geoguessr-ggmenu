@@ -103,6 +103,9 @@ function validarEntrada(valor) {
 
 // src/resolver/metadata-client.ts
 var URL_ROTA_B = "https://maps.googleapis.com/$rpc/google.internal.maps.mapsjs.v1.MapsJsInternalService/GetMetadata";
+var URL_ROTA_C_BASE = "https://www.google.com/maps/photometa/v1?authuser=0&hl=en&gl=us&pb=";
+var ROTA_C_PB_PREFIXO = "!1m4!1smaps_sv.tactile!11m2!2m1!1b1!2m2!1sen!2sus!3m3!1m2!1e2!2s";
+var ROTA_C_PB_SUFIXO = "!4m57!1e1!1e2!1e3!1e4!1e5!1e6!1e8!1e12!2m1!1e1!4m1!1i48!5m1!1e1!5m1!1e2!6m1!1e1!6m1!1e2!9m36!1m3!1e2!2b1!3e2!1m3!1e2!2b0!3e3!1m3!1e3!2b1!3e2!1m3!1e3!2b0!3e3!1m3!1e8!2b0!3e3!1m3!1e1!2b0!3e3!1m3!1e4!2b0!3e3!1m3!1e10!2b1!3e2!1m3!1e10!2b0!3e3";
 var TIMEOUT_PADRAO_MS = 1e4;
 function medirMs(inicio) {
   return Math.max(0, Math.round(performance.now() - inicio));
@@ -167,6 +170,46 @@ function extrairCoordenadasRotaB(texto) {
   const pais = typeof tokenPais === "string" && /^[A-Z]{2}$/.test(tokenPais) ? tokenPais : null;
   return { lat, lng, pais };
 }
+function montarUrlRotaC(panoId) {
+  return `${URL_ROTA_C_BASE}${ROTA_C_PB_PREFIXO}${encodeURIComponent(panoId)}${ROTA_C_PB_SUFIXO}`;
+}
+async function fetchRotaC(opts) {
+  const inicio = performance.now();
+  const saida = await requisitar(
+    montarUrlRotaC(opts.panoId),
+    {
+      method: "GET",
+      headers: {
+        accept: "application/json",
+        Referer: "https://www.google.com/maps/"
+      }
+    },
+    opts.fetchImpl ?? fetch,
+    opts.timeoutMs ?? TIMEOUT_PADRAO_MS
+  );
+  const latencia_ms = medirMs(inicio);
+  if (saida.tipo !== "resposta") return { ok: false, erro: "TIMEOUT", latencia_ms, motivo: "rede" };
+  if (saida.status === 429) {
+    return { ok: false, erro: "OVER_QUERY_LIMIT", latencia_ms, status: saida.status, motivo: "quota" };
+  }
+  if (saida.status !== 200) {
+    return { ok: false, erro: "UPSTREAM", latencia_ms, status: saida.status, motivo: "http" };
+  }
+  const dados = extrairCoordenadasRotaB(saida.texto);
+  if (dados === null) {
+    return { ok: false, erro: "UPSTREAM", latencia_ms, status: saida.status, motivo: "shape" };
+  }
+  return {
+    ok: true,
+    lat: dados.lat,
+    lng: dados.lng,
+    status: "OK",
+    fonte: "keyless-rpc",
+    pais: dados.pais,
+    latencia_ms,
+    rota: "c"
+  };
+}
 async function fetchRotaB(opts) {
   const inicio = performance.now();
   const body = `[["apiv3",null,null,null,"US",null,null,null,null,null,[[0]]],["en","US"],[[[2,${JSON.stringify(opts.panoId)}]]],[6]]`;
@@ -203,7 +246,8 @@ async function fetchRotaB(opts) {
     status: "OK",
     fonte: "keyless-rpc",
     pais: dados.pais,
-    latencia_ms
+    latencia_ms,
+    rota: "b"
   };
 }
 
@@ -363,6 +407,7 @@ var Resolver = class {
   #dormir;
   #logTentativa;
   #aleatorio;
+  #rotasFallback;
   /** Single-flight por panoId: resolve uma vez para chamadas concorrentes do mesmo pano. */
   #voos = /* @__PURE__ */ new Map();
   constructor(opcoes) {
@@ -380,6 +425,7 @@ var Resolver = class {
     this.#dormir = opcoes.dormir ?? dormirPadrao;
     this.#logTentativa = opcoes.logTentativa;
     this.#aleatorio = opcoes.aleatorio ?? Math.random;
+    this.#rotasFallback = opcoes.rotasFallback !== false;
   }
   #jitter01() {
     try {
@@ -489,13 +535,14 @@ var Resolver = class {
     const inicio = performance.now();
     const limiter = this.#rateLimiter;
     await limiter.adquirir(1);
-    const registrarTentativa = (n, t, retentando) => {
+    const registrarTentativa = (n, t, retentando, rota = "b") => {
       if (this.#logTentativa === void 0) return;
       try {
         this.#logTentativa({
           ts: this.#relogio().toISOString(),
           panoId,
           tentativa: n,
+          rota,
           ok: t.ok,
           erro: t.ok ? null : t.erro,
           status: t.ok ? null : t.status ?? null,
@@ -529,6 +576,13 @@ var Resolver = class {
       tentativa = await this.#buscarRotaB(panoId);
       registrarTentativa(nTentativa, tentativa, !tentativa.ok && usadas < this.#retries);
     }
+    if (!tentativa.ok && this.#rotasFallback) {
+      await limiter.adquirir(1);
+      nTentativa++;
+      const alternativa = await this.#buscarRotaC(panoId);
+      registrarTentativa(nTentativa, alternativa, false, "c");
+      if (alternativa.ok) tentativa = alternativa;
+    }
     const ts = agora.toISOString();
     const latencia_ms = Math.max(0, Math.round(performance.now() - inicio));
     if (tentativa.ok) {
@@ -545,6 +599,9 @@ var Resolver = class {
   }
   #buscarRotaB(panoId) {
     return fetchRotaB({ panoId, fetchImpl: this.#fetchImpl, timeoutMs: this.#timeoutMs });
+  }
+  #buscarRotaC(panoId) {
+    return fetchRotaC({ panoId, fetchImpl: this.#fetchImpl, timeoutMs: this.#timeoutMs });
   }
 };
 
