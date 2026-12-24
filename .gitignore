@@ -9,6 +9,7 @@ data/autoplay-state.json
 data/sessao-humana.json
 data/dashboard.html
 data/snapshots/
+data/updates/
 
 # Notas internas e evidencias de playtest/auditoria (fora do repo)
 PLAN.md
