@@ -12,7 +12,7 @@
 
 > **100% keyless** · sem API key · sem injeção · sem telemetria · zero admin · **PT/EN** · [English README](README.en.md)
 
-| `262` testes unitários | `Node 24.15.0` portátil embutido | `Steam` app 3478870 | `Chrome/Edge` ≥ 116 |
+| `273` testes unitários | `Node 24.15.0` portátil embutido | `Steam` app 3478870 | `Chrome/Edge` ≥ 116 |
 |---|---|---|---|
 | `node:test`, 0 fail | `node\node.exe` verificado por SHA-256 | host CDP + Core | extensão MV3 |
 
@@ -85,7 +85,7 @@ Em qualquer opção, a dica de primeira sessão aparece no HUD por ~10 s (`RShif
 - **PT/EN + Meta**: dicionário central (`src/core/i18n.ts`), seletor de idioma no cabeçalho do painel (`cfg.lang`, padrão `pt`), HUD/presets/diagnóstico traduzidos e aba **META** com 42 países (tiers S/A/B/C, placas, direção, paisagem, bollards, linhas e dica) e busca local PT/EN.
 - **Modo streamer e kill switch**: `--streamer` esconde HUD/painel/dica; `F9` derruba o overlay e para a operação na hora.
 - **Distribuição verificável**: ZIP determinístico com `ARQUIVOS.sha256` e instalador `.exe` com payload cifrado em **AES-256-CBC + HMAC-SHA256** (PBKDF2-HMAC-SHA256, 100 mil iterações), decifrado só em memória após validar o HMAC; os hashes do ZIP e do `.exe` acompanham os anexos da release.
-- **Qualidade**: 262 testes unitários (`node:test`), builds TypeScript/esbuild, CI no GitHub Actions (testes, builds, paridade `core.js`, guarda keyless/browser-safe), validação do menu e verificação ao vivo registrada em [docs/TESTES.md](docs/TESTES.md).
+- **Qualidade**: 273 testes unitários (`node:test`), builds TypeScript/esbuild, CI no GitHub Actions (testes, builds, paridade `core.js`, guarda keyless/browser-safe), validação do menu e verificação ao vivo registrada em [docs/TESTES.md](docs/TESTES.md).
 
 ---
 
@@ -113,7 +113,9 @@ Em qualquer opção, a dica de primeira sessão aparece no HUD por ~10 s (`RShif
 |---|---|---|
 | **GeoGuessr Duels (Steam, app `3478870`, Windows)** | App aberto com `--remote-debugging-port=9222`; host Node (`dist/host/node-cdp/cli.js`) conecta via CDP e injeta o Core | **Suportado e testado ao vivo** — 5 runs de autoplay em 2026-12-17 e sessão de 24/12/2026 (detalhes abaixo) |
 | **Navegador Chrome/Edge ≥ 116 (extensão MV3)** | Carregar `extension/dist` sem compactação em `edge://extensions` / `chrome://extensions` | **Smoke test ao vivo em Edge 159** (2026-12-17); **não exercitado ao vivo com partida/pano** (exige login no site) |
-| **Team Duels 2v2** | `--autoplay-mode team` / `-Team` / `iniciar-steam-team.bat` / controle `play.mode` | Implementado e coberto por testes unitários; **não exercitado ao vivo** |
+| **Team Duels 2v2** | `--autoplay-mode team` / `-Team` / `iniciar-steam-team.bat` / controle `play.mode` | Implementado e coberto por testes unitários; **validado ao vivo em 24/12/2026** (partida 2v2 completa, troca de teammate e overlay de resultado) |
+| **Daily Challenge (autoplay)** | `--autoplay-mode daily` / `-Daily` / `iniciar-steam-daily.bat` / controle `play.mode` | Implementado e coberto por testes unitários; **validado ao vivo em 24/12/2026** (joga as 5 rodadas e para com `daily-concluido`) |
+| **Competitive Duels (opt-in)** | `--autoplay-mode competitive` / controle `play.mode` | Implementado e coberto por testes unitários; **validado ao vivo em 24/12/2026** (placement de 3 duelos, `PLAY NEXT DUEL`, telas de liga `liga`/`competitive-liga`); conta free fica sem novos duelos após o placement |
 | **No Move / NMPZ** | `-NoMove` / `-NMPZ` ou `--human-profile nomove\|nmpz --no-auto-only-move` | Implementado e coberto por testes unitários + `-DryRun`; **não exercitado ao vivo** |
 | **Modo legit** | `-AutoLegit` / `--autoplay-legit` / controle `play.legit` | Implementado e coberto por testes unitários + `-DryRun`; **não exercitado ao vivo** (conta restrita em Multiplayer até 31/12/2026) |
 | **i18n PT/EN, aba META e hub local (v1.2.0)** | Seletor de idioma no painel (`cfg.lang`), 42 países na aba META, `POST /api/hub` + central no dashboard | Implementados e cobertos por testes unitários/HTTP (262 testes); verificação ao vivo conforme disponibilidade |
@@ -126,7 +128,8 @@ Em qualquer opção, a dica de primeira sessão aparece no HUD por ~10 s (`RShif
 - Sessão de 24/12/2026 no build atual: **6 partidas Quickplay solo, 6 vitórias**, 23 rodadas com telemetria, persistência, snapshot, dashboard, webhook, ponte e modo streamer verificados.
 - **Desafio diário singleplayer** validado ao vivo após corrigir o centro do mini-mapa (18 km / 4.941 pts; antes 806 / 199 km); o resíduo de 18 km foi rastreado até o truncamento de `clientX/clientY` no CDP e corrigido por arredondamento (`pixelCliqueEfetivo`; coberto por testes, sem nova rodada ao vivo).
 - **F9 (kill switch)** exercitado ao vivo; **UI/UX e dashboard** redesenhados e verificados em harness Edge headless.
-- Demais detalhes em [docs/TESTES.md](docs/TESTES.md) §8 e [docs/MELHORIAS.md](docs/MELHORIAS.md) §7.
+- **Autoplay dos modos grátis (24/12/2026):** Quickplay solo 3/3 vitórias; Team Duels 2v2 completo (troca de teammate e correção do overlay de resultado sobre "Waiting for teammate"); Daily Challenge até `daily-concluido`; Competitive opt-in com placement de 3 duelos, `PLAY NEXT DUEL`, `JOIN DIVISION`/`CONTINUE` e parada `competitive-liga`; setas do Street View com ponto de clique validado no path (`elementFromPoint` + `getPointAtLength`/`getScreenCTM`) e ação humanizada `andar`.
+- Demais detalhes em [docs/TESTES.md](docs/TESTES.md) §8, §10 e §11 e [docs/MELHORIAS.md](docs/MELHORIAS.md) §7.
 
 ---
 
@@ -218,12 +221,14 @@ Feche o GeoGuessr antes (ou deixe o iniciador abrir por você) e use um dos atal
 | `iniciar-steam-auto.bat` | **Autoplay solo**: Auto-pin + fila Quickplay solo + emojis CUSTOM: `--auto-pin --auto-submit --human --human-profile auto --probe --autoplay --autoplay-mode solo --autoplay-requeue --autoplay-cooldown-s 10 --autoplay-max-hour 6 --autoplay-max-loss 3 --emoji-react --emoji-mode espelhar --emoji-cooldown-s 20`. |
 | `iniciar-steam-auto-legit.bat` | **Autoplay solo + modo legit**: igual ao `-Auto` + `--autoplay-legit --autoplay-legit-mode vitorias --autoplay-legit-cada 3` (ou `-AutoLegit -AutoLegitMode partidas -AutoLegitCada 5`). Cede 1 partida por ciclo com palpites a 1.500–4.500 km; humanizer/mouse/GUESS normais. |
 | `iniciar-steam-team.bat` | **Autoplay Team Duels 2v2**: igual ao `-Auto` com `--autoplay-mode team` (o modo legit não age no Team; emojis CUSTOM ligados). |
+| `iniciar-steam-daily.bat` | **Autoplay Daily Challenge grátis**: igual ao `-Auto` com `--autoplay-mode daily`; joga as 5 rodadas do dia e para ao concluir. |
 | `iniciar-steam-nomove.bat` | **Auto-pin No Move**: `--auto-pin --auto-submit --human --human-profile nomove --no-auto-only-move`; some `-Auto`, `-AutoLegit` ou `-Team` para incluir a fila. |
 | `iniciar-steam-nmpz.bat` | **Auto-pin NMPZ**: `--auto-pin --auto-submit --human --human-profile nmpz --no-auto-only-move`; some `-Auto`, `-AutoLegit` ou `-Team` para incluir a fila. |
 | `iniciar-steam.bat -SomenteOverlay` | Alias de compatibilidade do perfil padrão **Legit** (não arma auto-pin/human). |
 | `iniciar-steam.bat -Auto` | Igual ao `iniciar-steam-auto.bat`. |
 | `iniciar-steam.bat -AutoLegit` | Igual ao `iniciar-steam-auto-legit.bat` (aceita `-AutoLegitMode vitorias\|partidas` e `-AutoLegitCada 1..20`). |
 | `iniciar-steam.bat -Team` | Igual ao `iniciar-steam-team.bat`. |
+| `iniciar-steam.bat -Daily` | Igual ao `iniciar-steam-daily.bat`. |
 | `iniciar-steam.bat -NoMove` / `-NMPZ` | Igual aos perfis Auto-pin adaptados (mutuamente exclusivos). |
 | `iniciar-steam.bat -DryRun` | Mostra o plano e o comando exato do host sem abrir o jogo (inclui qual Node será usado: embutido ou PATH). |
 | `iniciar-steam.bat -Help` | Ajuda. |
@@ -244,6 +249,7 @@ Flags extras do `.ps1`:
 - `-DuracaoMs <n>`: encerra o host após N ms (0 = até Ctrl+C).
 - `-AutoLegit`: liga o modo legit no Autoplay solo (implica `-Auto`); `-AutoLegitMode vitorias|partidas` (padrão `vitorias`) e `-AutoLegitCada 1..20` (padrão `3`).
 - `-Team`: fila Quickplay Team Duels 2v2 (implica `-Auto` com `--autoplay-mode team`).
+- `-Daily`: autoplay do Daily Challenge grátis (implica `-Auto` com `--autoplay-mode daily`; para ao concluir).
 - `-NoMove` / `-NMPZ`: adapta o Auto-pin para rodadas sem movimento (desliga `only_move` e usa `--human-profile nomove|nmpz`; some com `-Auto`/`-AutoLegit`/`-Team` para incluir a fila).
 - Flags extras depois das opções são repassadas ao host, ex.: `iniciar-steam.bat -Auto --autoplay-cooldown-s 20 --autoplay-max-hour 10`.
 
@@ -466,7 +472,9 @@ Estados e decisões aparecem em `data/logs/autoplay-*.jsonl`.
 
 ### Modos adaptados
 
-- **Team Duels 2v2** (`--autoplay-mode team` / `-Team` / `iniciar-steam-team.bat`): a fila escolhe o card TEAM DUELS; se houver mais de um botão candidato sem contexto no DOM, o host espera em vez de clicar no modo errado.
+- **Team Duels 2v2** (`--autoplay-mode team` / `-Team` / `iniciar-steam-team.bat`): a fila escolhe o card TEAM DUELS; se houver mais de um botão candidato sem contexto no DOM, o host espera em vez de clicar no modo errado. Trata o overlay "Waiting for teammate" (timeout → Go back → REMOVE → FIND TEAMMATE), distingue lobby de partida em andamento (REJOIN por baixo) e resumo de rodada.
+- **Daily Challenge** (`--autoplay-mode daily` / `-Daily` / `iniciar-steam-daily.bat`): abre o card Daily na home, inicia o challenge do dia pelo link `/challenge/...`, avança NEXT/VIEW RESULTS e para com `daily-concluido` ao terminar ou se o dia já foi jogado.
+- **Competitive Duels (opt-in)** (`--autoplay-mode competitive` / controle `play.mode`): abre o card Competitive (`GET RANKED`/`BRONZE I`) para `/multiplayer/duels`, joga os duelos da série (rodadas, `PLAY NEXT DUEL`), clica `JOIN DIVISION`/`CONTINUE` no fim do placement e para com `competitive-liga` quando a conta free não tem mais duelos (página da liga com `SUBSCRIBE TO PLAY`). Nos demais modos, `/multiplayer/*`, `isRated: true` e Battle Royale continuam parando com `modo-ranked`.
 - **No Move / NMPZ** (`-NoMove` / `-NMPZ` ou `--human-profile nomove|nmpz --no-auto-only-move`): desliga a restrição de só agir em rodadas Move e usa o humanizer no perfil correspondente; some com `-Auto`/`-AutoLegit`/`-Team` para incluir a fila.
 - **Ranked / fora do Quickplay**: rotas `/competitive`, `/ranked` ou `/battle-royale`, `isRated: true` ou lobby só com RANKED/COMPETITIVE/BATTLE ROYALE sem QUICKPLAY/UNRANKED/SOLO DUELS/TEAM DUELS param o autoplay com motivo `modo-ranked`; modos desconhecidos param com `modo-nao-suportado`. A detecção usa `isRated` (não o nome `StandardDuels`, que também aparece no Quickplay unranked).
 
@@ -496,7 +504,7 @@ Estados e decisões aparecem em `data/logs/autoplay-*.jsonl`.
 | `--human-profile <p>` | `auto` | `auto`, `move`, `nomove`, `nmpz` |
 | `--probe` / `--no-probe` | desligado | Sonda de modo (grava `probe-*.jsonl`) |
 | `--autoplay` / `--no-autoplay` | desligado | Autoplay Quickplay |
-| `--autoplay-mode <m>` | `solo` | `solo` ou `team` |
+| `--autoplay-mode <m>` | `solo` | `solo`, `team`, `daily` ou `competitive` (opt-in) |
 | `--autoplay-requeue` / `--no-autoplay-requeue` | ligado | Requeue pós-partida |
 | `--autoplay-max-hour <n>` | `10` | Teto de partidas por hora (1–60) |
 | `--autoplay-cooldown-s <n>` | `60` | Cooldown entre partidas (0–900 s) |
@@ -653,7 +661,7 @@ npm ci                                # instala devDependencies (esbuild, typesc
 npm run build                         # tsc -> dist/host, dist/resolver, dist/core (modulos)
 npm run build:core                    # esbuild -> dist/core/core.js (bundle IIFE)
 npm run build:ext                     # esbuild -> extension/dist/* + build-manifest.json (copia core.js)
-npm test                              # build:test + node --test (262 testes)
+npm test                              # build:test + node --test (273 testes)
 npm run empacotar                     # baixa/verifica Node portatil + staging limpo + release/geoguessr-menu-v<versao>.zip deterministico
 npm run build:installer               # empacota de novo + gera release/geoguessr-menu-v<versao>-setup.exe (payload AES-256 + HMAC-SHA256)
 ```

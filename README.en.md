@@ -12,7 +12,7 @@
 
 > **100% keyless** · no API key · no injection · no telemetry · no admin · **PT/EN** · [README em português](README.md)
 
-| `262` unit tests | `Node 24.15.0` portable runtime bundled | `Steam` app 3478870 | `Chrome/Edge` ≥ 116 |
+| `273` unit tests | `Node 24.15.0` portable runtime bundled | `Steam` app 3478870 | `Chrome/Edge` ≥ 116 |
 |---|---|---|---|
 | `node:test`, 0 fail | `node\node.exe` SHA-256 verified | CDP host + Core | MV3 extension |
 
@@ -76,12 +76,12 @@ In either option, the first-session tip shows in the HUD for ~10 s (`RShift pain
 - **Local minimap**: Web Mercator projection, pano/guess markers, guess line, haversine distance, zoom and styles — no external tiles; land/water mask that never shifts the final guess click.
 - **AUTO-PIN + GUESS**: places the resolved guess on the map and optionally clicks GUESS; by default only on Move rounds (`auto.only_move`). Retries and DOM fallback when CDP times out.
 - **Humanizer**: per-profile spatial offset (never 0 m; rare 0.5–3 km tail), lognormal delay (1.5–6 s), Bezier mouse with overshoot/micro-pauses, 60–140 ms press time, Street View camera actions (`zoom`, `drag`, `scan360`, `andar`) and minimap gestures.
-- **Quickplay Autoplay**: full solo/team queue flow (Quickplay → mode → lobby → PLAY → ready/rejoin → match → result → cooldown → Play again), state and humanized session persistence, hourly cap, loss streak stop, F7 pause/resume, safe abort on unknown/ranked screens, **deterministic Legit mode** (cedes 1 match per cycle) and profiles for Team Duels 2v2, No Move and NMPZ.
+- **Quickplay Autoplay**: full solo/team/daily queue flow (Quickplay → mode → lobby → PLAY → ready/rejoin → match → result → cooldown → Play again), state and humanized session persistence, hourly cap, loss streak stop, F7 pause/resume, safe abort on unknown/ranked screens, **deterministic Legit mode** (cedes 1 match per cycle), profiles for Team Duels 2v2, No Move and NMPZ, and an **opt-in Competitive mode** (`--autoplay-mode competitive`: Duels placement series with `PLAY NEXT DUEL`, `JOIN DIVISION`/`CONTINUE` and clean `competitive-liga` stop).
 - **CUSTOM / chat emojis**: reacts to opponent chat emojis (mirror, GG or random) with cooldown and safety guard; off by default, enabled by the Autoplay solo preset and `-Auto`.
 - **Local dashboard and hub**: dark dashboard at `http://127.0.0.1:8765/` (KPIs, heatmap, country performance, urgency/time, autoplay, map clicks and rounds) plus a **Control Center** card (autoplay on/off, pause/resume, preset/mode/legit/emoji/language, status and recent logs) backed by `POST /api/hub`. Telemetry JSONL, PNG+JSON snapshots, optional webhook and a local HTTP bridge (`127.0.0.1:8787`).
 - **Streamer mode and kill switch**: `--streamer` hides HUD/panel/tip; `F9` tears down the overlay and stops work immediately.
 - **Verifiable distribution**: deterministic ZIP with `ARQUIVOS.sha256` and an `.exe` installer whose payload is encrypted with **AES-256-CBC + HMAC-SHA256** (PBKDF2-HMAC-SHA256, 100k iterations), decrypted only in memory after HMAC validation; ZIP and `.exe` hashes ship as release assets.
-- **Quality**: 262 unit tests (`node:test`), TypeScript/esbuild builds, GitHub Actions CI (tests, builds, `core.js` parity, keyless/browser-safe guards) and recorded live verification in [docs/TESTES.md](docs/TESTES.md).
+- **Quality**: 273 unit tests (`node:test`), TypeScript/esbuild builds, GitHub Actions CI (tests, builds, `core.js` parity, keyless/browser-safe guards) and recorded live verification in [docs/TESTES.md](docs/TESTES.md).
 - **MV3 browser extension**: ships the same Core bundle plus a keyless service worker resolver and a bridge that detects the page `panoId`.
 
 ---
@@ -108,6 +108,7 @@ The release package needs **no `npm install`**: `dist/`, `extension/dist/` and `
 | `iniciar-steam-auto.bat` | **Autoplay solo**: Auto-pin + solo Quickplay queue + CUSTOM emojis (`--autoplay --autoplay-mode solo --autoplay-requeue --autoplay-cooldown-s 10 --autoplay-max-hour 6 --autoplay-max-loss 3 --emoji-react ...`). |
 | `iniciar-steam-auto-legit.bat` | **Autoplay solo + Legit mode**: `-Auto` plus `--autoplay-legit --autoplay-legit-mode vitorias --autoplay-legit-cada 3` (or `-AutoLegit -AutoLegitMode partidas -AutoLegitCada 5`). Cedes 1 match per cycle with guesses 1,500–4,500 km away; humanizer/mouse/GUESS stay normal. |
 | `iniciar-steam-team.bat` | **Team Duels 2v2 Autoplay**: `-Auto` with `--autoplay-mode team` (Legit mode does not apply to Team; CUSTOM emojis on). |
+| `iniciar-steam-daily.bat` | **Free Daily Challenge Autoplay**: `-Auto` with `--autoplay-mode daily` (plays the 5 rounds of the day and stops with `daily-concluido`). |
 | `iniciar-steam-nomove.bat` | **Auto-pin No Move**: `--human-profile nomove --no-auto-only-move`; add `-Auto`, `-AutoLegit` or `-Team` to include the queue. |
 | `iniciar-steam-nmpz.bat` | **Auto-pin NMPZ**: `--human-profile nmpz --no-auto-only-move`; add `-Auto`, `-AutoLegit` or `-Team` to include the queue. |
 | `iniciar-steam.bat -SomenteOverlay` | Compatibility alias for the default **Legit** profile. |
@@ -255,7 +256,7 @@ npm ci                                # devDependencies (esbuild, typescript, @t
 npm run build                         # tsc -> dist/host, dist/resolver, dist/core
 npm run build:core                    # esbuild -> dist/core/core.js (IIFE bundle)
 npm run build:ext                     # esbuild -> extension/dist/* + build-manifest.json
-npm test                              # build:test + node --test (262 tests)
+npm test                              # build:test + node --test (273 tests)
 npm run empacotar                     # portable Node + clean staging + deterministic release ZIP
 npm run build:installer               # packs again + builds encrypted release .exe
 ```
