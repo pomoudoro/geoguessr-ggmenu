@@ -400,6 +400,18 @@ export interface ConfigHumanHost {
   mouse?: boolean;
   actions?: boolean;
   max_daily?: number;
+  range?: string;
+  range_min?: number;
+  range_max?: number;
+  janela_inicio?: number;
+  janela_fim?: number;
+  fadiga_apos?: number;
+  max_derrotas?: number;
+  pausa_min?: number;
+  pausa_max?: number;
+  pausa_longa_min?: number;
+  pausa_longa_max?: number;
+  pausa_longa_apos?: number;
 }
 
 export interface ConfigPlayHost {
@@ -529,7 +541,7 @@ export function montarExpressaoSondaTela(opcoes: { guessTexto?: string } = {}): 
         if (mt) { timerRodada = { texto: tt, restanteS: Number(mt[1]) * 60 + Number(mt[2]) }; break; }
       }
     } catch (e) { timerRodada = null; }
-    return { ok: true, href: String(location.href || ""), titulo: String(document.title || ""), texto: textoPagina, botoes, guessPresente, miniMapaPresente, esperaTeammate, timerRodada, corePresente: !!(window.__GG_CORE__), overlayPresente: !!document.getElementById("gg-core-root"), viewport: { width: window.innerWidth || 0, height: window.innerHeight || 0 }, agoraMs: Date.now() };
+    return { ok: true, href: String(location.href || ""), titulo: String(document.title || ""), texto: textoPagina, botoes, guessPresente, miniMapaPresente, esperaTeammate, timerRodada, corePresente: !!(window.__GG_CORE__), overlayPresente: !!(typeof document.querySelector === "function" && document.querySelector("[data-gg-host]")), viewport: { width: window.innerWidth || 0, height: window.innerHeight || 0 }, agoraMs: Date.now() };
   } catch (e) {
     return { ok: false, href: "", titulo: "", texto: "", botoes: [], guessPresente: false, miniMapaPresente: false, esperaTeammate: false, timerRodada: null, corePresente: false, overlayPresente: false, viewport: null, agoraMs: null };
   } })()`;

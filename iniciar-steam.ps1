@@ -1,6 +1,6 @@
 param(
   [string]$Jogo = '',
-  [int]$Porta = 9222,
+  [int]$Porta = 0,
   [int]$DuracaoMs = 0,
   [switch]$Auto,
   [switch]$AutoPin,
@@ -24,7 +24,7 @@ try { [Console]::OutputEncoding = [System.Text.Encoding]::UTF8 } catch {}
 if ($Help) {
   Write-Host 'Uso: iniciar-steam.ps1 [opcoes]'
   Write-Host '  -Jogo <exe>       caminho do GeoGuessr.exe (default: Steam\steamapps\common\GeoGuessr Duels)'
-  Write-Host '  -Porta <n>        porta CDP (default 9222)'
+  Write-Host '  -Porta <n>        porta CDP (default 0 = porta livre aleatoria por execucao)'
   Write-Host '  -DuracaoMs <n>    encerra o host apos N ms (default 0 = ate Ctrl+C)'
   Write-Host '  -Auto             perfil Autoplay solo: auto-pin + humanizer + fila Quickplay solo (probe + requeue) + emojis'
   Write-Host '  -AutoLegit        igual ao -Auto + modo legit: cede 1 partida por ciclo (padrao: a cada 3 vitorias) no Quickplay solo'
@@ -62,9 +62,20 @@ if ($Help) {
   exit 0
 }
 
-if ($Porta -lt 1 -or $Porta -gt 65535) {
+if ($Porta -lt 0 -or $Porta -gt 65535) {
   Write-Host "[erro] porta invalida: $Porta" -ForegroundColor Red
   exit 1
+}
+if ($Porta -eq 0) {
+  # Porta livre aleatoria por execucao (evita fingerprint da 9222 fixa).
+  try {
+    $sock = New-Object System.Net.Sockets.TcpListener([System.Net.IPAddress]::Loopback, 0)
+    $sock.Start()
+    $Porta = ([System.Net.IPEndPoint]$sock.LocalEndpoint).Port
+    $sock.Stop()
+  } catch {
+    $Porta = Get-Random -Minimum 20000 -Maximum 60000
+  }
 }
 if ($AutoLegitCada -lt 1 -or $AutoLegitCada -gt 20) {
   Write-Host "[erro] -AutoLegitCada deve estar entre 1 e 20 (atual: $AutoLegitCada)" -ForegroundColor Red
@@ -195,8 +206,9 @@ if ($DryRun) {
   Write-Host "[dry-run] raiz: $Raiz"
   Write-Host "[dry-run] node: $nv ($node) | porta CDP: $Porta | CDP ativo agora: $cdpOk"
   Write-Host "[dry-run] jogo: $JogoExe (existe: $(Test-Path $JogoExe))"
+  $seed = Get-Random -Minimum 100000 -Maximum 999999999
   if (-not $cdpOk) {
-    Write-Host "[dry-run] abriria o jogo com: --remote-debugging-port=$Porta --disable-backgrounding-occluded-windows --disable-renderer-backgrounding (SteamAppId=3478870 SteamGameId=3478870)"
+    Write-Host "[dry-run] abriria o jogo com: --remote-debugging-port=$Porta --disable-backgrounding-occluded-windows --disable-renderer-backgrounding --js-flags=--random-seed=$seed (SteamAppId=3478870 SteamGameId=3478870)"
   } else {
     Write-Host '[dry-run] conectaria ao jogo ja aberto com CDP'
   }
@@ -219,7 +231,9 @@ if (-not $cdpOk) {
   $env:SteamAppId = '3478870'
   $env:SteamGameId = '3478870'
   Write-Host "Abrindo GeoGuessr Duels com CDP na porta $Porta..."
-  Start-Process -FilePath $JogoExe -ArgumentList "--remote-debugging-port=$Porta --disable-backgrounding-occluded-windows --disable-renderer-backgrounding" | Out-Null
+  # Seed V8 aleatorio por execucao: args de debug nao ficam identicos entre sessoes.
+  $seed = Get-Random -Minimum 100000 -Maximum 999999999
+  Start-Process -FilePath $JogoExe -ArgumentList "--remote-debugging-port=$Porta --disable-backgrounding-occluded-windows --disable-renderer-backgrounding --js-flags=--random-seed=$seed" | Out-Null
   for ($i = 0; $i -lt 90; $i++) {
     Start-Sleep -Milliseconds 500
     if (Test-Cdp $Porta) { $cdpOk = $true; break }

@@ -444,6 +444,54 @@ export function gerarDashboardHtml(dados) {
               <option value="nmpz">nmpz</option>
             </select>
           </label>
+          <label>Range de score
+            <select data-hub-campo="humanRange">
+              <option value="off">off</option>
+              <option value="alto">alto 4300–4800</option>
+              <option value="medio">medio 2800–4300</option>
+              <option value="baixo">baixo 1000–2800</option>
+              <option value="custom">custom</option>
+            </select>
+          </label>
+          <label>Range min (0–5000)
+            <input type="number" min="0" max="5000" step="50" data-hub-campo="humanRangeMin" value="3500">
+          </label>
+          <label>Range max (0–5000)
+            <input type="number" min="0" max="5000" step="50" data-hub-campo="humanRangeMax" value="4700">
+          </label>
+          <label>Janela inicio UTC (0–24)
+            <input type="number" min="0" max="24" step="1" data-hub-campo="humanJanelaInicio" value="0">
+          </label>
+          <label>Janela fim UTC (0–24)
+            <input type="number" min="0" max="24" step="1" data-hub-campo="humanJanelaFim" value="24">
+          </label>
+          <label>Max partidas/dia (1–200)
+            <input type="number" min="1" max="200" step="1" data-hub-campo="humanMaxDaily" value="30">
+          </label>
+          <label>Fadiga apos (0–100)
+            <input type="number" min="0" max="100" step="1" data-hub-campo="humanFadigaApos" value="10">
+          </label>
+          <label>Parar apos derrotas (1–10)
+            <input type="number" min="1" max="10" step="1" data-hub-campo="humanMaxDerrotas" value="3">
+          </label>
+          <label>Pausa min s (0–600)
+            <input type="number" min="0" max="600" step="5" data-hub-campo="humanPausaMin" value="15">
+          </label>
+          <label>Pausa max s (0–600)
+            <input type="number" min="0" max="600" step="5" data-hub-campo="humanPausaMax" value="45">
+          </label>
+          <label>Pausa longa min s (0–1800)
+            <input type="number" min="0" max="1800" step="10" data-hub-campo="humanPausaLongaMin" value="60">
+          </label>
+          <label>Pausa longa max s (0–1800)
+            <input type="number" min="0" max="1800" step="10" data-hub-campo="humanPausaLongaMax" value="180">
+          </label>
+          <label>Pausa longa apos N (1–50)
+            <input type="number" min="1" max="50" step="1" data-hub-campo="humanPausaLongaApos" value="5">
+          </label>
+          <label class="inline"><input type="checkbox" data-hub-campo="humanOffset"> Offset</label>
+          <label class="inline"><input type="checkbox" data-hub-campo="humanMouse"> Mouse Bézier</label>
+          <label class="inline"><input type="checkbox" data-hub-campo="humanActions"> Ações pano</label>
           <label>Legit modo
             <select data-hub-campo="legit_mode">
               <option value="vitorias">vitorias</option>
@@ -731,6 +779,22 @@ function hubPreencher(res) {
     hubSet("legit_cada", play.legit_cada);
     hubSet("humanPerfil", human && human.perfil ? human.perfil : "auto");
     hubSet("humanOn", cfg.humanAtivo === true || (human && human.on === true));
+    hubSet("humanRange", human && human.range ? human.range : "off");
+    hubSet("humanRangeMin", human && human.range_min !== undefined ? human.range_min : 3500);
+    hubSet("humanRangeMax", human && human.range_max !== undefined ? human.range_max : 4700);
+    hubSet("humanJanelaInicio", human && human.janela_inicio !== undefined ? human.janela_inicio : 0);
+    hubSet("humanJanelaFim", human && human.janela_fim !== undefined ? human.janela_fim : 24);
+    hubSet("humanMaxDaily", human && human.max_daily !== undefined ? human.max_daily : 30);
+    hubSet("humanFadigaApos", human && human.fadiga_apos !== undefined ? human.fadiga_apos : 10);
+    hubSet("humanMaxDerrotas", human && human.max_derrotas !== undefined ? human.max_derrotas : 3);
+    hubSet("humanPausaMin", human && human.pausa_min !== undefined ? human.pausa_min : 15);
+    hubSet("humanPausaMax", human && human.pausa_max !== undefined ? human.pausa_max : 45);
+    hubSet("humanPausaLongaMin", human && human.pausa_longa_min !== undefined ? human.pausa_longa_min : 60);
+    hubSet("humanPausaLongaMax", human && human.pausa_longa_max !== undefined ? human.pausa_longa_max : 180);
+    hubSet("humanPausaLongaApos", human && human.pausa_longa_apos !== undefined ? human.pausa_longa_apos : 5);
+    hubSet("humanOffset", !human || human.offset !== false);
+    hubSet("humanMouse", !human || human.mouse !== false);
+    hubSet("humanActions", !human || human.actions !== false);
     hubSet("emojiOn", custom.on === true);
     hubSet("streamer", res.streamer === true);
     hubSet("lang", res.lang || "pt");
@@ -815,9 +879,29 @@ function hubInit() {
   if (aplicar) aplicar.addEventListener("click", async function () {
     var val = function (campo) { var el = hubCampo(campo); if (!el) return undefined; return el.type === "checkbox" ? el.checked : el.value; };
     var legitCada = parseInt(val("legit_cada"), 10);
+    var num = function (campo, padrao) { var n = parseInt(val(campo), 10); return isFinite(n) ? n : padrao; };
     var extra = {
       play: { mode: val("mode"), legit: val("legit") === true, legit_mode: val("legit_mode"), legit_cada: isFinite(legitCada) ? legitCada : 3 },
-      human: { on: val("humanOn") === true, perfil: val("humanPerfil") },
+      human: {
+        on: val("humanOn") === true,
+        perfil: val("humanPerfil"),
+        offset: val("humanOffset") === true,
+        mouse: val("humanMouse") === true,
+        actions: val("humanActions") === true,
+        range: val("humanRange"),
+        range_min: num("humanRangeMin", 3500),
+        range_max: num("humanRangeMax", 4700),
+        janela_inicio: num("humanJanelaInicio", 0),
+        janela_fim: num("humanJanelaFim", 24),
+        max_daily: num("humanMaxDaily", 30),
+        fadiga_apos: num("humanFadigaApos", 10),
+        max_derrotas: num("humanMaxDerrotas", 3),
+        pausa_min: num("humanPausaMin", 15),
+        pausa_max: num("humanPausaMax", 45),
+        pausa_longa_min: num("humanPausaLongaMin", 60),
+        pausa_longa_max: num("humanPausaLongaMax", 180),
+        pausa_longa_apos: num("humanPausaLongaApos", 5)
+      },
       custom: { on: val("emojiOn") === true },
       cfg: { lang: val("lang"), streamer: val("streamer") === true }
     };
@@ -955,6 +1039,22 @@ export function validarPatchConfigHub(dados) {
         const erro = primeiroErro([
             lerBooleano(o, "on", h),
             lerEnumerado(o, "perfil", ["auto", "move", "nomove", "nmpz"], h),
+            lerBooleano(o, "offset", h),
+            lerBooleano(o, "mouse", h),
+            lerBooleano(o, "actions", h),
+            lerInteiro(o, "max_daily", 1, 200, h),
+            lerEnumerado(o, "range", ["off", "alto", "medio", "baixo", "custom"], h),
+            lerInteiro(o, "range_min", 0, 5000, h),
+            lerInteiro(o, "range_max", 0, 5000, h),
+            lerInteiro(o, "janela_inicio", 0, 24, h),
+            lerInteiro(o, "janela_fim", 0, 24, h),
+            lerInteiro(o, "fadiga_apos", 0, 100, h),
+            lerInteiro(o, "max_derrotas", 1, 10, h),
+            lerInteiro(o, "pausa_min", 0, 600, h),
+            lerInteiro(o, "pausa_max", 0, 600, h),
+            lerInteiro(o, "pausa_longa_min", 0, 1800, h),
+            lerInteiro(o, "pausa_longa_max", 0, 1800, h),
+            lerInteiro(o, "pausa_longa_apos", 1, 50, h),
         ]);
         if (erro !== null)
             return { ok: false, motivo: `human.${erro}` };

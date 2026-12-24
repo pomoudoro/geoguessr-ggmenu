@@ -48,7 +48,7 @@ import type {
   SetaPanoDom,
 } from "./dom.js";
 import { decodificarPngBase64 } from "./png.js";
-import { BuscadorOnde, ONDE_CHROME_PADRAO, ONDE_PORTA_PADRAO, ONDE_TIMEOUT_PADRAO_MS } from "./onde.js";
+import { BuscadorOnde, ONDE_CHROME_PADRAO, ONDE_TIMEOUT_PADRAO_MS, escolherPortaOnde } from "./onde.js";
 import {
   CONFIG_REMOTA_PADRAO,
   URL_CONFIG_REMOTA_PADRAO,
@@ -148,6 +148,9 @@ import {
   planejarPalpiteHumano,
   podeAcaoOpcional,
   RESERVA_EXECUTOR_CAMERA_MS,
+  RANGES_HUMANO_SCORE,
+  normalizarScoreHumano,
+  regrasSessaoDeConfig,
   resolverPerfilHumano,
   SessaoHumanizada,
   sortearAtrasoHumanoMs,
@@ -158,6 +161,7 @@ import {
   type ModoHumano,
   type NivelUrgencia,
   type OrcamentoTempo,
+  type RangeHumano,
 } from "../../core/humanizer.js";
 import {
   distanciaHaversineM,
@@ -176,6 +180,81 @@ import {
 import { iniciarServidorPonte, type AcaoPonte, type ServidorPonte } from "./bridge.js";
 import { enviarWebhook, urlWebhookValida } from "./webhook.js";
 import { salvarSnapshot } from "./snapshots.js";
+
+const HUMAN_CONFIG_PADRAO: ConfigHumanHost = {
+  on: true,
+  perfil: "auto",
+  offset: true,
+  mouse: true,
+  actions: true,
+  max_daily: 30,
+  range: "off",
+  range_min: 3500,
+  range_max: 4700,
+  janela_inicio: 0,
+  janela_fim: 24,
+  fadiga_apos: 10,
+  max_derrotas: 3,
+  pausa_min: 15,
+  pausa_max: 45,
+  pausa_longa_min: 60,
+  pausa_longa_max: 180,
+  pausa_longa_apos: 5,
+};
+
+function clampIntV(v: unknown, padrao: number, min: number, max: number): number {
+  const n = typeof v === "number" ? v : typeof v === "string" && v.trim() !== "" ? Number(v) : Number.NaN;
+  if (!Number.isFinite(n)) return padrao;
+  return Math.min(max, Math.max(min, Math.trunc(n)));
+}
+
+function normalizarHumanConfigHost(bruto: Partial<ConfigHumanHost>): ConfigHumanHost {
+  const b = { ...HUMAN_CONFIG_PADRAO, ...bruto, on: true };
+  const perfil = b.perfil === "move" || b.perfil === "nomove" || b.perfil === "nmpz" ? b.perfil : "auto";
+  const rangeCandidato = String(b.range ?? "off");
+  const range: RangeHumano =
+    rangeCandidato === "alto" || rangeCandidato === "medio" || rangeCandidato === "baixo" || rangeCandidato === "custom"
+      ? rangeCandidato
+      : "off";
+  let rangeMin = normalizarScoreHumano(b.range_min, 3500);
+  let rangeMax = normalizarScoreHumano(b.range_max, 4700);
+  if (range === "alto" || range === "medio" || range === "baixo") {
+    rangeMin = RANGES_HUMANO_SCORE[range].min;
+    rangeMax = RANGES_HUMANO_SCORE[range].max;
+  } else if (rangeMin > rangeMax) {
+    [rangeMin, rangeMax] = [rangeMax, rangeMin];
+  }
+  const pausaMin = clampIntV(b.pausa_min, 15, 0, 600);
+  const pausaMax = Math.max(pausaMin, clampIntV(b.pausa_max, 45, 0, 600));
+  const plMin = clampIntV(b.pausa_longa_min, 60, 0, 1800);
+  const plMax = Math.max(plMin, clampIntV(b.pausa_longa_max, 180, 0, 1800));
+  const ji = clampIntV(b.janela_inicio, 0, 0, 24);
+  const jf = clampIntV(b.janela_fim, 24, 0, 24);
+  return {
+    on: true,
+    perfil,
+    offset: b.offset !== false,
+    mouse: b.mouse !== false,
+    actions: b.actions !== false,
+    max_daily: clampIntV(b.max_daily, 30, 1, 200),
+    range,
+    range_min: rangeMin,
+    range_max: rangeMax,
+    janela_inicio: ji,
+    janela_fim: jf,
+    fadiga_apos: clampIntV(b.fadiga_apos, 10, 0, 100),
+    max_derrotas: clampIntV(b.max_derrotas, 3, 1, 10),
+    pausa_min: pausaMin,
+    pausa_max: pausaMax,
+    pausa_longa_min: plMin,
+    pausa_longa_max: plMax,
+    pausa_longa_apos: clampIntV(b.pausa_longa_apos, 5, 1, 50),
+  };
+}
+
+function regrasDaSessaoHumana(cfg: ConfigHumanHost | null): ReturnType<typeof regrasSessaoDeConfig> {
+  return regrasSessaoDeConfig(cfg ?? undefined);
+}
 
 export interface OpcoesHost {
   porta?: number;
@@ -214,6 +293,23 @@ export interface OpcoesHost {
   human?: boolean;
   /** Humanizer: perfil auto|move|nomove|nmpz (default auto). */
   humanProfile?: string;
+  /** Humanizer S3: flags humanas (range/sessao) equivalentes ao Core. */
+  humanMaxDaily?: number;
+  humanOffset?: boolean;
+  humanMouse?: boolean;
+  humanActions?: boolean;
+  humanRange?: string;
+  humanRangeMin?: number;
+  humanRangeMax?: number;
+  humanJanelaInicio?: number;
+  humanJanelaFim?: number;
+  humanFadigaApos?: number;
+  humanMaxDerrotas?: number;
+  humanPausaMin?: number;
+  humanPausaMax?: number;
+  humanPausaLongaMin?: number;
+  humanPausaLongaMax?: number;
+  humanPausaLongaApos?: number;
   /** Sonda de modo: registra evidencias WS/DOM/transicoes em probe-*.jsonl. */
   probe?: boolean;
   /** Autoplay Quickplay: fila/ready/requeue com guardrails (default false). */
@@ -532,7 +628,8 @@ class HostSteam {
     this.#coreInjetado = opcoes.coreTexto ?? null;
     this.#ondeAtivo = opcoes.onde !== false;
     this.#chromePath = opcoes.chromePath ?? ONDE_CHROME_PADRAO;
-    this.#mapsPorta = opcoes.mapsPort ?? ONDE_PORTA_PADRAO;
+    this.#mapsPorta =
+      opcoes.mapsPort === undefined || opcoes.mapsPort === 0 ? escolherPortaOnde() : opcoes.mapsPort;
     this.#ondeTimeoutMs = opcoes.ondeTimeoutMs ?? ONDE_TIMEOUT_PADRAO_MS;
     this.#buscadorInjetado = opcoes.buscadorOnde ?? null;
     const delay = opcoes.autoDelay;
@@ -548,7 +645,25 @@ class HostSteam {
     const perfilBruto = typeof opcoes.humanProfile === "string" ? opcoes.humanProfile : "auto";
     const perfil = perfilBruto === "move" || perfilBruto === "nomove" || perfilBruto === "nmpz" ? perfilBruto : "auto";
     this.#humanConfig = this.#humanAtivo
-      ? { on: true, perfil, offset: true, mouse: true, actions: true, max_daily: 30 }
+      ? normalizarHumanConfigHost({
+          perfil,
+          offset: opcoes.humanOffset,
+          mouse: opcoes.humanMouse,
+          actions: opcoes.humanActions,
+          max_daily: opcoes.humanMaxDaily,
+          range: opcoes.humanRange,
+          range_min: opcoes.humanRangeMin,
+          range_max: opcoes.humanRangeMax,
+          janela_inicio: opcoes.humanJanelaInicio,
+          janela_fim: opcoes.humanJanelaFim,
+          fadiga_apos: opcoes.humanFadigaApos,
+          max_derrotas: opcoes.humanMaxDerrotas,
+          pausa_min: opcoes.humanPausaMin,
+          pausa_max: opcoes.humanPausaMax,
+          pausa_longa_min: opcoes.humanPausaLongaMin,
+          pausa_longa_max: opcoes.humanPausaLongaMax,
+          pausa_longa_apos: opcoes.humanPausaLongaApos,
+        })
       : null;
     this.#probeAtivo = opcoes.probe === true;
     this.#autoplayConfig = normalizarConfigAutoplay({
@@ -610,7 +725,7 @@ class HostSteam {
     const va = typeof opcoes.versaoAtual === "string" ? opcoes.versaoAtual.trim() : "";
     this.#versaoAtual = va !== "" ? va : lerVersaoPacote(this.#raizPacote) ?? "0.0.0";
     if (this.#humanAtivo || this.#autoplayConfig.on) {
-      this.#sessaoHumana = new SessaoHumanizada({ maxDiario: this.#humanConfig?.max_daily ?? 30 });
+      this.#sessaoHumana = new SessaoHumanizada(regrasDaSessaoHumana(this.#humanConfig));
     }
   }
 
@@ -4426,7 +4541,9 @@ class HostSteam {
       this.#pausaCore = null;
     }
     if (this.#sessaoHumana === null) {
-      this.#sessaoHumana = new SessaoHumanizada({ maxDiario: this.#humanConfig?.max_daily ?? 30 });
+      this.#sessaoHumana = new SessaoHumanizada(regrasDaSessaoHumana(this.#humanConfig));
+    } else {
+      this.#sessaoHumana.atualizarRegras(regrasDaSessaoHumana(this.#humanConfig));
     }
   }
 
@@ -4459,7 +4576,7 @@ class HostSteam {
       emoji = { ...emoji, on: false };
     } else if (patch.preset === "auto-pin") {
       auto = { pin: true, submit: true, only_move: true, delay: 400, jitter: 120 };
-      humanConfig = { on: true, perfil: "auto", offset: true, mouse: true, actions: true, max_daily: 30 };
+      humanConfig = normalizarHumanConfigHost({ perfil: "auto" });
       humanAtivo = true;
       playBase = {
         ...playBase,
@@ -4476,7 +4593,7 @@ class HostSteam {
       emoji = { ...emoji, on: false };
     } else if (patch.preset === "autoplay-solo") {
       auto = { pin: true, submit: true, only_move: true, delay: 400, jitter: 120 };
-      humanConfig = { on: true, perfil: "auto", offset: true, mouse: true, actions: true, max_daily: 30 };
+      humanConfig = normalizarHumanConfigHost({ perfil: "auto" });
       humanAtivo = true;
       playBase = {
         ...playBase,
@@ -4505,14 +4622,10 @@ class HostSteam {
     if (patch.human !== undefined) {
       const ligar = patch.human.on ?? humanConfig !== null;
       if (ligar) {
-        humanConfig = {
-          on: true,
-          perfil: patch.human.perfil ?? humanConfig?.perfil ?? "auto",
-          offset: humanConfig?.offset ?? true,
-          mouse: humanConfig?.mouse ?? true,
-          actions: humanConfig?.actions ?? true,
-          max_daily: humanConfig?.max_daily ?? 30,
-        };
+        const baseHumano: ConfigHumanHost = humanConfig ?? HUMAN_CONFIG_PADRAO;
+        const camposPatch: Record<string, unknown> = { ...patch.human };
+        delete camposPatch.on;
+        humanConfig = normalizarHumanConfigHost({ ...baseHumano, ...camposPatch, on: true } as Partial<ConfigHumanHost>);
         humanAtivo = true;
       } else {
         humanConfig = null;
@@ -4540,7 +4653,9 @@ class HostSteam {
 
     if (!playAntes && playProximo.on) this.#ativarAutoplayAgora();
     if (this.#humanAtivo && this.#sessaoHumana === null) {
-      this.#sessaoHumana = new SessaoHumanizada({ maxDiario: this.#humanConfig?.max_daily ?? 30 });
+      this.#sessaoHumana = new SessaoHumanizada(regrasDaSessaoHumana(this.#humanConfig));
+    } else if (this.#sessaoHumana !== null) {
+      this.#sessaoHumana.atualizarRegras(regrasDaSessaoHumana(this.#humanConfig));
     }
   }
 

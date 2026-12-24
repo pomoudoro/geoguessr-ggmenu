@@ -111,6 +111,10 @@
       "O Humanizer s\xF3 age com o Humanizer ligado; o driver de teste (400\u2013520 ms) continua intacto.",
       "The Humanizer only acts when enabled; the test driver (400\u2013520 ms) stays untouched."
     ],
+    "ui.rangeResumo": [
+      "Range {range} \xB7 score {min}\u2013{max}",
+      "Range {range} \xB7 score {min}\u2013{max}"
+    ],
     "ui.estadoCore": ["Estado do Core", "Core state"],
     "ui.copiarDiag": ["Copiar diagn\xF3stico", "Copy diagnostics"],
     "ui.copiarDiagTitle": [
@@ -259,8 +263,8 @@
     ],
     "intro.human.titulo": ["Humanizer", "Humanizer"],
     "intro.human.descricao": [
-      "Humaniza timing, offset, mouse e gestos \u2014 s\xF3 age com auto-pin/GUESS ligados. Desligado no Legit.",
-      "Humanizes timing, offset, mouse and gestures \u2014 only acts with auto-pin/GUESS on. Off in Legit."
+      "Humaniza timing, offset, Range de score, mouse e gestos; sess\xE3o realista com janela, fadiga, pausas e limites \u2014 s\xF3 age com auto-pin/GUESS ligados. Desligado no Legit.",
+      "Humanizes timing, offset, score Range, mouse and gestures; realistic session with time window, fatigue, breaks and limits \u2014 only acts with auto-pin/GUESS on. Off in Legit."
     ],
     "intro.play.titulo": ["Autoplay Quickplay e Daily", "Quickplay and Daily Autoplay"],
     "intro.play.descricao": [
@@ -300,8 +304,8 @@
       "defaults off; only_move requires move mode; server-side validation"
     ],
     "nota.human": [
-      "perfis move/nomove/nmpz: offset 20-400 m + cauda rara, timing 1.5-6 s, mouse Bezier, pan/zoom/drag",
-      "move/nomove/nmpz profiles: 20-400 m offset + rare tail, 1.5-6 s timing, Bezier mouse, pan/zoom/drag"
+      "perfis move/nomove/nmpz: offset 20-400 m + cauda rara, timing 1.5-6 s, mouse Bezier, pan/zoom/drag; Range de score e sessao realista (janela, fadiga, pausas, limite diario/derrotas)",
+      "move/nomove/nmpz profiles: 20-400 m offset + rare tail, 1.5-6 s timing, Bezier mouse, pan/zoom/drag; score Range and realistic session (window, fatigue, breaks, daily/loss limits)"
     ],
     "nota.play": [
       "Quickplay solo/team: fila, ready-check, requeue com cooldown, teto por hora e parada por derrotas; modo legit cede 1 partida por ciclo (N vitorias ou N partidas); F7 pausa",
@@ -391,6 +395,18 @@
     "human.mouse": "Bezier mouse",
     "human.actions": "Pan/zoom/drag",
     "human.max_daily": "Max matches/day",
+    "human.range": "Score range",
+    "human.range_min": "Range min",
+    "human.range_max": "Range max",
+    "human.janela_inicio": "Window start",
+    "human.janela_fim": "Window end",
+    "human.fadiga_apos": "Fatigue after",
+    "human.max_derrotas": "Stop after losses",
+    "human.pausa_min": "Break min",
+    "human.pausa_max": "Break max",
+    "human.pausa_longa_min": "Long break min",
+    "human.pausa_longa_max": "Long break max",
+    "human.pausa_longa_apos": "Long break every",
     "play.on": "Autoplay Quickplay",
     "play.mode": "Mode",
     "play.requeue": "Requeue after match",
@@ -442,6 +458,18 @@
     "human.mouse": "Moves the mouse on a Bezier curve with overshoot and micro-pauses.",
     "human.actions": "Performs pan/zoom/drag in Street View according to the round type.",
     "human.max_daily": "Maximum matches per day with the humanizer on (1-200).",
+    "human.range": "Plausible score Range per round: off (profile offset), alto (4300-4800), medio (2800-4300), baixo (1000-2800) or custom; the target score becomes a distance on the map.",
+    "human.range_min": "Minimum score for the custom Range (0-5000, step 50). Moving one slider clamps the other to keep min <= max and switches Range to custom.",
+    "human.range_max": "Maximum score for the custom Range (0-5000, step 50). Moving one slider clamps the other to keep min <= max and switches Range to custom.",
+    "human.janela_inicio": "Start of the allowed time window in UTC hours (0-24); with end <= start the window is off (24 h).",
+    "human.janela_fim": "End of the allowed time window in UTC hours (0-24); outside it the session pauses.",
+    "human.fadiga_apos": "After N matches in the day, breaks between matches grow up to 1.5x (0 disables).",
+    "human.max_derrotas": "The session stops after N consecutive losses (1-10).",
+    "human.pausa_min": "Minimum break between matches, in seconds (0-600).",
+    "human.pausa_max": "Maximum break between matches, in seconds (0-600).",
+    "human.pausa_longa_min": "Minimum long break every N matches, in seconds (0-1800).",
+    "human.pausa_longa_max": "Maximum long break every N matches, in seconds (0-1800).",
+    "human.pausa_longa_apos": "Every N matches the session adds a long break (1-50).",
     "play.on": "Turns on Autoplay Quickplay in the Core; the host must be started with --autoplay (-Auto) for the queue to run.",
     "play.mode": "Queue mode: solo (solo Quickplay), team (Team Duels 2v2), daily (free Daily Challenge, once a day) or competitive (ranked Duels, opt-in, 3 duels with PLAY NEXT DUEL).",
     "play.requeue": "After the result screen, waits for the cooldown and clicks Play again.",
@@ -469,6 +497,7 @@
     "loc.source": { "keyless-rpc": "Keyless (automatic)", manual: "Manual", cache: "Cache only" },
     "map.style": { pin: "Pin", circle: "Circle", crosshair: "Crosshair" },
     "human.perfil": { auto: "Automatic", move: "Move", nomove: "No Move", nmpz: "NMPZ" },
+    "human.range": { off: "Off", alto: "High (4300-4800)", medio: "Medium (2800-4300)", baixo: "Low (1000-2800)", custom: "Custom" },
     "play.mode": { solo: "Solo", team: "Team (2v2)", daily: "Daily", competitive: "Competitive" },
     "play.legit_mode": { vitorias: "Wins", partidas: "Matches" },
     "custom.mode": { espelhar: "Mirror opponent", gg: "GG", aleatorio: "Random" }
@@ -514,6 +543,302 @@
     return chave in TEXTOS ? t("en", chave) : padraoPt;
   }
 
+  // src/core/humanizer.ts
+  var PERFIS_HUMANIZADORES = {
+    move: {
+      modo: "move",
+      offsetMinM: 20,
+      offsetMaxM: 80,
+      caudaProb: 0.08,
+      caudaMinM: 500,
+      caudaMaxM: 3e3,
+      delayMinMs: 1500,
+      delayMaxMs: 6e3,
+      passosMin: 8,
+      passosMax: 25,
+      pressMinMs: 60,
+      pressMaxMs: 140,
+      mouseDuracaoMinMs: 180,
+      mouseDuracaoMaxMs: 520,
+      acoesMin: 1,
+      acoesMax: 3,
+      permiteDrag: true
+    },
+    nomove: {
+      modo: "nomove",
+      offsetMinM: 60,
+      offsetMaxM: 200,
+      caudaProb: 0.06,
+      caudaMinM: 500,
+      caudaMaxM: 3e3,
+      delayMinMs: 1500,
+      delayMaxMs: 6e3,
+      passosMin: 8,
+      passosMax: 25,
+      pressMinMs: 60,
+      pressMaxMs: 140,
+      mouseDuracaoMinMs: 180,
+      mouseDuracaoMaxMs: 520,
+      acoesMin: 1,
+      acoesMax: 2,
+      permiteDrag: false
+    },
+    nmpz: {
+      modo: "nmpz",
+      offsetMinM: 100,
+      offsetMaxM: 400,
+      caudaProb: 0.05,
+      caudaMinM: 500,
+      caudaMaxM: 3e3,
+      delayMinMs: 1500,
+      delayMaxMs: 6e3,
+      passosMin: 8,
+      passosMax: 25,
+      pressMinMs: 60,
+      pressMaxMs: 140,
+      mouseDuracaoMinMs: 180,
+      mouseDuracaoMaxMs: 520,
+      acoesMin: 0,
+      acoesMax: 0,
+      permiteDrag: false
+    }
+  };
+  var RANGES_HUMANO = ["off", "alto", "medio", "baixo", "custom"];
+  var RANGE_CUSTOM_PADRAO = { min: 3500, max: 4700 };
+  var RANGES_HUMANO_SCORE = {
+    alto: { min: 4300, max: 4800 },
+    medio: { min: 2800, max: 4300 },
+    baixo: { min: 1e3, max: 2800 }
+  };
+  function normalizarScoreHumano(v, padrao) {
+    const n = typeof v === "number" ? v : typeof v === "string" && v.trim() !== "" ? Number(v) : Number.NaN;
+    if (!Number.isFinite(n)) return padrao;
+    const limitado = Math.min(5e3, Math.max(0, n));
+    return Math.min(5e3, Math.max(0, Math.round(limitado / 50) * 50));
+  }
+  function janelaRangeHumano(range, minScore, maxScore) {
+    if (range === "alto" || range === "medio" || range === "baixo") {
+      return { ...RANGES_HUMANO_SCORE[range] };
+    }
+    if (range !== "custom") return null;
+    let min = normalizarScoreHumano(minScore, RANGE_CUSTOM_PADRAO.min);
+    let max = normalizarScoreHumano(maxScore, RANGE_CUSTOM_PADRAO.max);
+    if (min > max) [min, max] = [max, min];
+    return { min, max };
+  }
+  function distanciaParaPontuacao(pontuacao, maxErrorDistance = 18499075) {
+    const mapa = Number.isFinite(maxErrorDistance) && maxErrorDistance > 0 ? maxErrorDistance : 18499075;
+    if (!Number.isFinite(pontuacao) || pontuacao >= 5e3) return 0;
+    if (pontuacao <= 1) return mapa;
+    const s = Math.min(5e3, Math.max(1, pontuacao));
+    const d = -(mapa / 10) * Math.log(s / 5e3);
+    return Math.min(mapa, Math.max(0, d));
+  }
+  var PERFIS_ERRO_DEF = {
+    cuidadoso: { id: "cuidadoso", rotulo: "Cuidadoso", curva: 0.72 },
+    equilibrado: { id: "equilibrado", rotulo: "Equilibrado", curva: 1 },
+    erratico: { id: "erratico", rotulo: "Err\xE1tico", curva: 1.35 }
+  };
+  function perfilErroDoModo(modo) {
+    if (modo === "nomove") return "cuidadoso";
+    if (modo === "nmpz") return "erratico";
+    return "equilibrado";
+  }
+  function sortearPontuacaoRange(janela, aleatorio = Math.random, perfilErro = "equilibrado") {
+    const min = Math.min(5e3, Math.max(0, janela.min));
+    const max = Math.min(5e3, Math.max(min, janela.max));
+    const u = rng01(aleatorio);
+    const curva = PERFIS_ERRO_DEF[perfilErro]?.curva ?? 1;
+    const t2 = curva === 1 ? u : Math.pow(u, curva);
+    return min + (max - min) * t2;
+  }
+  function sortearOffsetRangeM(range, rangeMin, rangeMax, aleatorio = Math.random, perfilErro = "equilibrado") {
+    const janela = janelaRangeHumano(range, rangeMin, rangeMax);
+    if (janela === null) return null;
+    const alvo = sortearPontuacaoRange(janela, aleatorio, perfilErro);
+    const offsetM = distanciaParaPontuacao(alvo);
+    return {
+      offsetM: Math.max(1, Number(offsetM.toFixed(1))),
+      pontuacaoAlvo: Number(alvo.toFixed(1)),
+      janela
+    };
+  }
+  function criarPersonalidadeSessao(sementeOuRng = Math.random) {
+    const r1 = typeof sementeOuRng === "function" ? rng01(sementeOuRng) : rng01(() => sementeOuRng);
+    const r2 = typeof sementeOuRng === "function" ? rng01(sementeOuRng) : rng01(() => sementeOuRng * 7.31 % 1);
+    const r3 = typeof sementeOuRng === "function" ? rng01(sementeOuRng) : rng01(() => sementeOuRng * 13.17 % 1);
+    const r4 = typeof sementeOuRng === "function" ? rng01(sementeOuRng) : rng01(() => sementeOuRng * 19.73 % 1);
+    const semente = typeof sementeOuRng === "number" && Number.isFinite(sementeOuRng) ? sementeOuRng : Number((r1 * 1e3).toFixed(3));
+    return {
+      semente,
+      fatorReacao: Number((0.88 + 0.24 * r1).toFixed(3)),
+      fatorMouse: Number((0.9 + 0.22 * r2).toFixed(3)),
+      fatorCamera: Number((0.85 + 0.3 * r3).toFixed(3)),
+      fatorPausa: Number((0.9 + 0.2 * r4).toFixed(3))
+    };
+  }
+  function limitar(v, min, max) {
+    return Math.min(max, Math.max(min, v));
+  }
+  function rng01(aleatorio) {
+    let r = 0;
+    try {
+      r = aleatorio();
+    } catch {
+      r = 0;
+    }
+    return Number.isFinite(r) ? limitar(r, 0, 1) : 0;
+  }
+  function uniforme(min, max, r) {
+    return min + (max - min) * r;
+  }
+  function normalPadrao(aleatorio) {
+    const u1 = Math.max(1e-9, rng01(aleatorio));
+    const u2 = rng01(aleatorio);
+    return Math.sqrt(-2 * Math.log(u1)) * Math.cos(2 * Math.PI * u2);
+  }
+  function perfilHumanizador(perfil) {
+    if (perfil === "nomove") return PERFIS_HUMANIZADORES.nomove;
+    if (perfil === "nmpz") return PERFIS_HUMANIZADORES.nmpz;
+    return PERFIS_HUMANIZADORES.move;
+  }
+  function resolverPerfilHumano(perfilConfig, modoPano = null, movimento = null) {
+    if (perfilConfig === "move" || perfilConfig === "nomove" || perfilConfig === "nmpz") {
+      return perfilConfig;
+    }
+    const mov = typeof movimento === "string" ? movimento.trim().toLowerCase() : "";
+    if (mov === "nmpz" || mov === "nomove" || mov === "move") return mov;
+    const pano = typeof modoPano === "string" ? modoPano.trim().toLowerCase() : "";
+    if (pano === "nomove" || pano === "nmpz") return pano;
+    return "move";
+  }
+  function sortearOffsetM(perfilBruto, aleatorio = Math.random) {
+    const p = perfilHumanizador(perfilBruto);
+    const rCauda = rng01(aleatorio);
+    const rValor = rng01(aleatorio);
+    const m = rCauda < p.caudaProb ? uniforme(p.caudaMinM, p.caudaMaxM, rValor) : uniforme(p.offsetMinM, p.offsetMaxM, rValor);
+    return Math.max(1, Number(m.toFixed(1)));
+  }
+  var RAIO_M = 63710088e-1;
+  function deslocarPonto(lat, lng, offsetM, bearingRad) {
+    const latBase = limitar(lat * Math.PI / 180, -Math.PI / 2 + 1e-6, Math.PI / 2 - 1e-6);
+    const lngBase = lng * Math.PI / 180;
+    const d = Math.max(0, offsetM) / RAIO_M;
+    if (d === 0) return { lat, lng };
+    const lat2 = Math.asin(
+      Math.sin(latBase) * Math.cos(d) + Math.cos(latBase) * Math.sin(d) * Math.cos(bearingRad)
+    );
+    const lng2 = lngBase + Math.atan2(
+      Math.sin(bearingRad) * Math.sin(d) * Math.cos(latBase),
+      Math.cos(d) - Math.sin(latBase) * Math.sin(lat2)
+    );
+    const latGraus = limitar(lat2 * 180 / Math.PI, -85, 85);
+    let lngGraus = lng2 * 180 / Math.PI;
+    lngGraus = ((lngGraus + 180) % 360 + 360) % 360 - 180;
+    return { lat: Number(latGraus.toFixed(6)), lng: Number(lngGraus.toFixed(6)) };
+  }
+  function sortearPontoHumano(lat, lng, perfilBruto, aleatorio = Math.random, range) {
+    const perfil = perfilHumanizador(perfilBruto).modo;
+    const rangeRes = range ? sortearOffsetRangeM(
+      range.range,
+      range.range_min,
+      range.range_max,
+      aleatorio,
+      range.perfilErro ?? perfilErroDoModo(perfil)
+    ) : null;
+    const offsetM = rangeRes !== null ? rangeRes.offsetM : sortearOffsetM(perfil, aleatorio);
+    const bearingRad = uniforme(0, Math.PI * 2, rng01(aleatorio));
+    let destino = deslocarPonto(lat, lng, offsetM, bearingRad);
+    if (Math.abs(destino.lat - lat) < 1e-7 && Math.abs(destino.lng - lng) < 1e-7) {
+      destino = deslocarPonto(lat, lng, Math.max(offsetM, 1.5), bearingRad + 0.1);
+    }
+    return {
+      lat: destino.lat,
+      lng: destino.lng,
+      offsetM,
+      bearingRad,
+      perfil,
+      pontuacaoAlvo: rangeRes !== null ? rangeRes.pontuacaoAlvo : null
+    };
+  }
+  var CEDIDO_OFFSET_MIN_M = 15e5;
+  var CEDIDO_OFFSET_MAX_M = 45e5;
+  function sortearPontoCedido(lat, lng, aleatorio = Math.random) {
+    const offsetM = Math.round(uniforme(CEDIDO_OFFSET_MIN_M, CEDIDO_OFFSET_MAX_M, rng01(aleatorio)));
+    const bearingRad = uniforme(0, Math.PI * 2, rng01(aleatorio));
+    let destino = deslocarPonto(lat, lng, offsetM, bearingRad);
+    if (Math.abs(destino.lat) >= 84.5) {
+      destino = deslocarPonto(lat, lng, offsetM, bearingRad + Math.PI);
+    }
+    return { lat: destino.lat, lng: destino.lng, offsetM, bearingRad };
+  }
+  function sortearAtrasoHumanoMs(perfilBruto, aleatorio = Math.random, fatorReacao = 1) {
+    const p = perfilHumanizador(perfilBruto);
+    const mu = Math.log(Math.sqrt(p.delayMinMs * p.delayMaxMs));
+    const sigma = 0.32;
+    const z = normalPadrao(aleatorio);
+    const bruto = Math.exp(mu + sigma * z);
+    const fator = Number.isFinite(fatorReacao) ? limitar(fatorReacao, 0.7, 1.3) : 1;
+    return Math.round(limitar(bruto * fator, p.delayMinMs, p.delayMaxMs));
+  }
+  var MARGEM_SEGURANCA_TIMER_S = 2.5;
+  var RESERVA_HOST_CORE_MS = 5500;
+  var DURACAO_POS_PALPITE_PADRAO_S = 15;
+  function interpretarTextoTimer(texto3) {
+    if (typeof texto3 !== "string") return null;
+    const m = texto3.trim().match(/^(\d{1,3}):([0-5]\d)$/);
+    if (m === null) return null;
+    const minutos = Number(m[1]);
+    const segundos = Number(m[2]);
+    if (!Number.isFinite(minutos) || !Number.isFinite(segundos)) return null;
+    return minutos * 60 + segundos;
+  }
+  function planejarOrcamentoTempo(entrada) {
+    const agoraMs = typeof entrada.agoraMs === "number" && Number.isFinite(entrada.agoraMs) ? entrada.agoraMs : Date.now();
+    const margemS = typeof entrada.margemS === "number" && Number.isFinite(entrada.margemS) && entrada.margemS >= 0 ? entrada.margemS : MARGEM_SEGURANCA_TIMER_S;
+    const duracaoS = typeof entrada.duracaoPosPalpiteS === "number" && Number.isFinite(entrada.duracaoPosPalpiteS) && entrada.duracaoPosPalpiteS > 0 ? entrada.duracaoPosPalpiteS : DURACAO_POS_PALPITE_PADRAO_S;
+    let restante = typeof entrada.restanteS === "number" && Number.isFinite(entrada.restanteS) ? entrada.restanteS : null;
+    let origem = restante !== null ? "timer" : "sem-timer";
+    if (typeof entrada.oponentePalpitouMs === "number" && Number.isFinite(entrada.oponentePalpitouMs)) {
+      const decorrido = (agoraMs - entrada.oponentePalpitouMs) / 1e3;
+      if (decorrido >= 0 && decorrido <= duracaoS + 3) {
+        const porOponente = duracaoS - decorrido;
+        if (restante === null || porOponente < restante) {
+          restante = porOponente;
+          origem = "insta-guess";
+        }
+      }
+    }
+    if (restante === null) {
+      return {
+        nivel: "normal",
+        restanteS: null,
+        prazoMs: null,
+        margemS,
+        permiteGestos: true,
+        permiteIntermediarios: true,
+        permiteCamera: true,
+        pausaMaxMs: 2500,
+        motivo: "sem timer ativo"
+      };
+    }
+    restante = Math.max(0, restante);
+    const utilS = restante - margemS;
+    const prazoMs = agoraMs + Math.max(0, Math.round(utilS * 1e3));
+    const nivel = utilS >= 10 ? "normal" : utilS >= 4 ? "pressa" : "emergencia";
+    return {
+      nivel,
+      restanteS: Number(restante.toFixed(2)),
+      prazoMs,
+      margemS,
+      permiteGestos: nivel === "normal",
+      permiteIntermediarios: nivel === "normal",
+      permiteCamera: nivel === "normal",
+      pausaMaxMs: nivel === "normal" ? 2500 : nivel === "pressa" ? 300 : 0,
+      motivo: `${origem} ${restante.toFixed(1)}s \xB7 util ${Math.max(0, utilS).toFixed(1)}s`
+    };
+  }
+
   // src/core/nucleo.ts
   var VERSAO_CORE = "1.2.0";
   var CHAVE_CONFIG = "gg_core_cfg_v1";
@@ -556,7 +881,19 @@
       offset: true,
       mouse: true,
       actions: true,
-      max_daily: 30
+      max_daily: 30,
+      range: "off",
+      range_min: 3500,
+      range_max: 4700,
+      janela_inicio: 0,
+      janela_fim: 24,
+      fadiga_apos: 10,
+      max_derrotas: 3,
+      pausa_min: 15,
+      pausa_max: 45,
+      pausa_longa_min: 60,
+      pausa_longa_max: 180,
+      pausa_longa_apos: 5
     },
     play: {
       on: false,
@@ -623,6 +960,18 @@
     { id: "human.mouse", aba: "human", tipo: "toggle", rotulo: "Mouse Bezier", padrao: true },
     { id: "human.actions", aba: "human", tipo: "toggle", rotulo: "Pan/zoom/drag", padrao: true },
     { id: "human.max_daily", aba: "human", tipo: "slider", rotulo: "Max partidas/dia", min: 1, max: 200, step: 1, padrao: 30 },
+    { id: "human.range", aba: "human", tipo: "dropdown", rotulo: "Range de score", opcoes: RANGES_HUMANO, padrao: "off", nota: "alvo de pontuacao plausivel por rodada" },
+    { id: "human.range_min", aba: "human", tipo: "slider", rotulo: "Range min", min: 0, max: 5e3, step: 50, padrao: 3500 },
+    { id: "human.range_max", aba: "human", tipo: "slider", rotulo: "Range max", min: 0, max: 5e3, step: 50, padrao: 4700 },
+    { id: "human.janela_inicio", aba: "human", tipo: "slider", rotulo: "Janela inicio", min: 0, max: 24, step: 1, unidade: "h", padrao: 0 },
+    { id: "human.janela_fim", aba: "human", tipo: "slider", rotulo: "Janela fim", min: 0, max: 24, step: 1, unidade: "h", padrao: 24 },
+    { id: "human.fadiga_apos", aba: "human", tipo: "slider", rotulo: "Fadiga apos", min: 0, max: 100, step: 1, padrao: 10, nota: "pausas crescem ate 1.5x (0 desliga)" },
+    { id: "human.max_derrotas", aba: "human", tipo: "slider", rotulo: "Parar apos derrotas", min: 1, max: 10, step: 1, padrao: 3 },
+    { id: "human.pausa_min", aba: "human", tipo: "slider", rotulo: "Pausa min", min: 0, max: 600, step: 5, unidade: "s", padrao: 15 },
+    { id: "human.pausa_max", aba: "human", tipo: "slider", rotulo: "Pausa max", min: 0, max: 600, step: 5, unidade: "s", padrao: 45 },
+    { id: "human.pausa_longa_min", aba: "human", tipo: "slider", rotulo: "Pausa longa min", min: 0, max: 1800, step: 10, unidade: "s", padrao: 60 },
+    { id: "human.pausa_longa_max", aba: "human", tipo: "slider", rotulo: "Pausa longa max", min: 0, max: 1800, step: 10, unidade: "s", padrao: 180 },
+    { id: "human.pausa_longa_apos", aba: "human", tipo: "slider", rotulo: "Pausa longa apos", min: 1, max: 50, step: 1, padrao: 5, nota: "a cada N partidas" },
     { id: "play.on", aba: "play", tipo: "toggle", rotulo: "Autoplay Quickplay", padrao: false, nota: "F7 pausa/retoma a fila" },
     { id: "play.mode", aba: "play", tipo: "dropdown", rotulo: "Modo", opcoes: MODOS_AUTOPLAY_CORE, padrao: "solo" },
     { id: "play.requeue", aba: "play", tipo: "toggle", rotulo: "Requeue pos-partida", padrao: true },
@@ -669,7 +1018,7 @@
     locator: "fonte unica keyless (GetMetadata, sem API key); cache e indicador de origem",
     mapa: "projecao Web Mercator local; distancia haversine; sem tiles/rede",
     auto: "defaults desligados; only_move exige modo move; validacao no servidor",
-    human: "perfis move/nomove/nmpz: offset 20-400 m + cauda rara, timing 1.5-6 s, mouse Bezier, pan/zoom/drag",
+    human: "perfis move/nomove/nmpz: offset 20-400 m + cauda rara, timing 1.5-6 s, mouse Bezier, pan/zoom/drag; Range de score e sessao realista (janela, fadiga, pausas, limite diario/derrotas)",
     play: "Quickplay solo/team + Daily Challenge: fila, ready-check, requeue com cooldown, teto por hora e parada por derrotas; recupera falha de fila, timeout e tela travada; modo legit cede 1 partida por ciclo (N vitorias ou N partidas); F7 pausa",
     custom: "emojis no chat da partida: espelhar o oponente, mandar GG ou aleatorio; nunca durante pressa/emergencia",
     meta: "dados locais de estudo (sem rede); tiers S/A/B/C sao referencia rapida, nao regra absoluta",
@@ -739,6 +1088,11 @@
     const t2 = texto(v);
     if (t2 === null) return null;
     return MODOS_LEGIT_CORE.includes(t2) ? t2 : null;
+  }
+  function normalizarRangeHumano(v) {
+    const t2 = texto(v);
+    if (t2 === null) return null;
+    return RANGES_HUMANO.includes(t2) ? t2 : null;
   }
   function normalizarDecimais(v) {
     const n = typeof v === "number" ? v : typeof v === "string" && v.trim() !== "" ? Number(v) : Number.NaN;
@@ -825,6 +1179,30 @@
         return config.human.actions;
       case "human.max_daily":
         return config.human.max_daily;
+      case "human.range":
+        return config.human.range;
+      case "human.range_min":
+        return config.human.range_min;
+      case "human.range_max":
+        return config.human.range_max;
+      case "human.janela_inicio":
+        return config.human.janela_inicio;
+      case "human.janela_fim":
+        return config.human.janela_fim;
+      case "human.fadiga_apos":
+        return config.human.fadiga_apos;
+      case "human.max_derrotas":
+        return config.human.max_derrotas;
+      case "human.pausa_min":
+        return config.human.pausa_min;
+      case "human.pausa_max":
+        return config.human.pausa_max;
+      case "human.pausa_longa_min":
+        return config.human.pausa_longa_min;
+      case "human.pausa_longa_max":
+        return config.human.pausa_longa_max;
+      case "human.pausa_longa_apos":
+        return config.human.pausa_longa_apos;
       case "play.on":
         return config.play.on;
       case "play.mode":
@@ -866,6 +1244,14 @@
       default:
         return void 0;
     }
+  }
+  function ajustarRangeAposSlider(cfg) {
+    const r = cfg.human.range;
+    if (r === "alto" || r === "medio" || r === "baixo") {
+      const p = RANGES_HUMANO_SCORE[r];
+      if (cfg.human.range_min === p.min && cfg.human.range_max === p.max) return;
+    }
+    cfg.human.range = "custom";
   }
   function aplicarValor(cfg, id, valor) {
     switch (id) {
@@ -1013,6 +1399,96 @@
         cfg.human.max_daily = n;
         return true;
       }
+      case "human.range": {
+        const r = normalizarRangeHumano(valor);
+        if (r === null) return false;
+        cfg.human.range = r;
+        if (r === "alto" || r === "medio" || r === "baixo") {
+          cfg.human.range_min = RANGES_HUMANO_SCORE[r].min;
+          cfg.human.range_max = RANGES_HUMANO_SCORE[r].max;
+        } else if (r === "custom") {
+          const j = janelaRangeHumano("custom", cfg.human.range_min, cfg.human.range_max);
+          if (j) {
+            cfg.human.range_min = j.min;
+            cfg.human.range_max = j.max;
+          }
+        }
+        return true;
+      }
+      case "human.range_min": {
+        const n = normalizarSlider(valor, 0, 5e3, 50);
+        if (n === null) return false;
+        cfg.human.range_min = n;
+        if (cfg.human.range_max < n) cfg.human.range_max = n;
+        ajustarRangeAposSlider(cfg);
+        return true;
+      }
+      case "human.range_max": {
+        const n = normalizarSlider(valor, 0, 5e3, 50);
+        if (n === null) return false;
+        cfg.human.range_max = n;
+        if (cfg.human.range_min > n) cfg.human.range_min = n;
+        ajustarRangeAposSlider(cfg);
+        return true;
+      }
+      case "human.janela_inicio": {
+        const n = normalizarSlider(valor, 0, 24, 1);
+        if (n === null) return false;
+        cfg.human.janela_inicio = n;
+        return true;
+      }
+      case "human.janela_fim": {
+        const n = normalizarSlider(valor, 0, 24, 1);
+        if (n === null) return false;
+        cfg.human.janela_fim = n;
+        return true;
+      }
+      case "human.fadiga_apos": {
+        const n = normalizarSlider(valor, 0, 100, 1);
+        if (n === null) return false;
+        cfg.human.fadiga_apos = n;
+        return true;
+      }
+      case "human.max_derrotas": {
+        const n = normalizarSlider(valor, 1, 10, 1);
+        if (n === null) return false;
+        cfg.human.max_derrotas = n;
+        return true;
+      }
+      case "human.pausa_min": {
+        const n = normalizarSlider(valor, 0, 600, 5);
+        if (n === null) return false;
+        cfg.human.pausa_min = n;
+        if (cfg.human.pausa_max < n) cfg.human.pausa_max = n;
+        return true;
+      }
+      case "human.pausa_max": {
+        const n = normalizarSlider(valor, 0, 600, 5);
+        if (n === null) return false;
+        cfg.human.pausa_max = n;
+        if (cfg.human.pausa_min > n) cfg.human.pausa_min = n;
+        return true;
+      }
+      case "human.pausa_longa_min": {
+        const n = normalizarSlider(valor, 0, 1800, 10);
+        if (n === null) return false;
+        cfg.human.pausa_longa_min = n;
+        if (cfg.human.pausa_longa_max < n) cfg.human.pausa_longa_max = n;
+        return true;
+      }
+      case "human.pausa_longa_max": {
+        const n = normalizarSlider(valor, 0, 1800, 10);
+        if (n === null) return false;
+        cfg.human.pausa_longa_max = n;
+        if (cfg.human.pausa_longa_min > n) cfg.human.pausa_longa_min = n;
+        return true;
+      }
+      case "human.pausa_longa_apos": {
+        const n = normalizarSlider(valor, 1, 50, 1);
+        if (n === null) return false;
+        cfg.human.pausa_longa_apos = n;
+        return true;
+      }
       case "play.on": {
         const b2 = booleano(valor);
         if (b2 === null) return false;
@@ -1147,7 +1623,14 @@
   function aplicarPatch(base, patch) {
     const novo = clonarConfig(base);
     const plano = achatarPatch(patch);
-    for (const [id, valor] of Object.entries(plano)) aplicarValor(novo, id, valor);
+    const entradas = Object.entries(plano);
+    for (const [id, valor] of entradas) {
+      if (id === "human.range") continue;
+      aplicarValor(novo, id, valor);
+    }
+    if (Object.prototype.hasOwnProperty.call(plano, "human.range")) {
+      aplicarValor(novo, "human.range", plano["human.range"]);
+    }
     if (teclaConflita(novo.cfg.hotkey, "cfg.hotkey", novo)) novo.cfg.hotkey = base.cfg.hotkey;
     if (teclaConflita(novo.cfg.kill, "cfg.kill", novo)) novo.cfg.kill = base.cfg.kill;
     return novo;
@@ -1641,7 +2124,26 @@
       descricao: "Perfil padr\xE3o: overlay, HUD e mini-mapa ligados; voc\xEA marca e confirma o palpite. Sem auto-pin, humanizer, autoplay ou emojis.",
       patch: {
         auto: { pin: false, submit: false, only_move: true, delay: 400, jitter: 120 },
-        human: { on: false, perfil: "auto", offset: true, mouse: true, actions: true, max_daily: 30 },
+        human: {
+          on: false,
+          perfil: "auto",
+          offset: true,
+          mouse: true,
+          actions: true,
+          max_daily: 30,
+          range: "off",
+          range_min: 3500,
+          range_max: 4700,
+          janela_inicio: 0,
+          janela_fim: 24,
+          fadiga_apos: 10,
+          max_derrotas: 3,
+          pausa_min: 15,
+          pausa_max: 45,
+          pausa_longa_min: 60,
+          pausa_longa_max: 180,
+          pausa_longa_apos: 5
+        },
         play: { on: false, mode: "solo", requeue: true, max_hour: 10, cooldown_s: 60, max_loss: 3, legit: false, legit_mode: "vitorias", legit_cada: 3 },
         custom: { on: false, mode: "espelhar", chance: 50, cooldown_s: 20 },
         diag: { frames: false }
@@ -1654,7 +2156,26 @@
       descricao: "Overlay + auto-pin: o HUD resolve o pano, marca o palpite e clica GUESS para voc\xEA (humanizer auto, sem autoplay nem emojis).",
       patch: {
         auto: { pin: true, submit: true, only_move: true, delay: 400, jitter: 120 },
-        human: { on: true, perfil: "auto", offset: true, mouse: true, actions: true, max_daily: 30 },
+        human: {
+          on: true,
+          perfil: "auto",
+          offset: true,
+          mouse: true,
+          actions: true,
+          max_daily: 30,
+          range: "off",
+          range_min: 3500,
+          range_max: 4700,
+          janela_inicio: 0,
+          janela_fim: 24,
+          fadiga_apos: 10,
+          max_derrotas: 3,
+          pausa_min: 15,
+          pausa_max: 45,
+          pausa_longa_min: 60,
+          pausa_longa_max: 180,
+          pausa_longa_apos: 5
+        },
         play: { on: false, mode: "solo", requeue: true, max_hour: 10, cooldown_s: 60, max_loss: 3, legit: false, legit_mode: "vitorias", legit_cada: 3 },
         custom: { on: false, mode: "espelhar", chance: 50, cooldown_s: 20 },
         diag: { frames: false }
@@ -1667,7 +2188,26 @@
       descricao: "Auto-pin + humanizer, fila Quickplay solo (6/h, cooldown 10 s, para ap\xF3s 3 derrotas) e emojis CUSTOM.",
       patch: {
         auto: { pin: true, submit: true, only_move: true, delay: 400, jitter: 120 },
-        human: { on: true, perfil: "auto", offset: true, mouse: true, actions: true, max_daily: 30 },
+        human: {
+          on: true,
+          perfil: "auto",
+          offset: true,
+          mouse: true,
+          actions: true,
+          max_daily: 30,
+          range: "off",
+          range_min: 3500,
+          range_max: 4700,
+          janela_inicio: 0,
+          janela_fim: 24,
+          fadiga_apos: 10,
+          max_derrotas: 3,
+          pausa_min: 15,
+          pausa_max: 45,
+          pausa_longa_min: 60,
+          pausa_longa_max: 180,
+          pausa_longa_apos: 5
+        },
         play: { on: true, mode: "solo", requeue: true, max_hour: 6, cooldown_s: 10, max_loss: 3, legit: false, legit_mode: "vitorias", legit_cada: 3 },
         custom: { on: true, mode: "espelhar", chance: 50, cooldown_s: 20 },
         diag: { frames: false }
@@ -1780,6 +2320,18 @@
     "human.mouse": "Move o mouse em curva B\xE9zier com overshoot e micro-pausas.",
     "human.actions": "Faz pan/zoom/drag no street view conforme o tipo de rodada.",
     "human.max_daily": "Limite de partidas por dia com o humanizer ligado (1\u2013200).",
+    "human.range": "Range de score plaus\xEDvel por rodada: off (offset por perfil), alto (4300\u20134800), medio (2800\u20134300), baixo (1000\u20132800) ou custom; o alvo de score vira dist\xE2ncia no mapa.",
+    "human.range_min": "Score m\xEDnimo do Range custom (0\u20135000, passo 50). Editar um slider ajusta o outro para manter min \u2264 max e troca o Range para custom.",
+    "human.range_max": "Score m\xE1ximo do Range custom (0\u20135000, passo 50). Editar um slider ajusta o outro para manter min \u2264 max e troca o Range para custom.",
+    "human.janela_inicio": "In\xEDcio da janela de hor\xE1rio permitida em horas UTC (0\u201324); com fim \u2264 in\xEDcio a janela fica desligada (24 h).",
+    "human.janela_fim": "Fim da janela de hor\xE1rio permitida em horas UTC (0\u201324); fora dela a sess\xE3o pausa.",
+    "human.fadiga_apos": "Depois de N partidas no dia, as pausas entre partidas crescem at\xE9 1,5\xD7 (0 desliga).",
+    "human.max_derrotas": "A sess\xE3o para ap\xF3s N derrotas seguidas (1\u201310).",
+    "human.pausa_min": "Pausa m\xEDnima entre partidas, em segundos (0\u2013600).",
+    "human.pausa_max": "Pausa m\xE1xima entre partidas, em segundos (0\u2013600).",
+    "human.pausa_longa_min": "Pausa longa m\xEDnima a cada N partidas, em segundos (0\u20131800).",
+    "human.pausa_longa_max": "Pausa longa m\xE1xima a cada N partidas, em segundos (0\u20131800).",
+    "human.pausa_longa_apos": "A cada N partidas a sess\xE3o adiciona uma pausa longa (1\u201350).",
     "play.on": "Liga o Autoplay Quickplay no Core; o host precisa ser iniciado com --autoplay (-Auto) para a fila rodar.",
     "play.mode": "Modo da fila: solo (Quickplay solo), team (Team Duels 2v2), daily (Daily Challenge gratis, uma vez por dia) ou competitive (Duels ranqueados, opt-in, 3 duelos com PLAY NEXT DUEL).",
     "play.requeue": "Ap\xF3s a tela de resultado, espera o cooldown e clica em Play again.",
@@ -2633,7 +3185,22 @@
   }
 
   // src/core/ui.ts
-  var ID_HOST = "gg-core-root";
+  function gerarIdHost() {
+    const c = globalThis.crypto;
+    if (c && typeof c.getRandomValues === "function") {
+      try {
+        const bytes = new Uint8Array(8);
+        c.getRandomValues(bytes);
+        let out2 = "r";
+        for (let i = 0; i < bytes.length; i++) out2 += (bytes[i] ?? 0).toString(16).padStart(2, "0");
+        return out2;
+      } catch {
+      }
+    }
+    let out = "r";
+    for (let i = 0; i < 16; i++) out += Math.floor(Math.random() * 16).toString(16);
+    return out;
+  }
   var ROTULOS_ABAS = {
     locator: "Localizar",
     mapa: "Mapa",
@@ -2687,6 +3254,7 @@
     "loc.source": { "keyless-rpc": "Keyless (autom\xE1tico)", manual: "Manual", cache: "Somente cache" },
     "map.style": { pin: "Pin", circle: "C\xEDrculo", crosshair: "Mira" },
     "human.perfil": { auto: "Autom\xE1tico", move: "Move", nomove: "No Move", nmpz: "NMPZ" },
+    "human.range": { off: "Desligado", alto: "Alto (4300\u20134800)", medio: "M\xE9dio (2800\u20134300)", baixo: "Baixo (1000\u20132800)", custom: "Personalizado" },
     "play.mode": { solo: "Solo", team: "Team (2v2)", daily: "Daily", competitive: "Competitive" },
     "play.legit_mode": { vitorias: "Vit\xF3rias", partidas: "Partidas" },
     "custom.mode": { espelhar: "Espelhar oponente", gg: "GG", aleatorio: "Aleat\xF3rio" }
@@ -3333,7 +3901,8 @@
   }
   function criarUi(doc, acoes, configInicial) {
     const host = doc.createElement("div");
-    host.id = ID_HOST;
+    host.id = gerarIdHost();
+    host.setAttribute("data-gg-host", "1");
     host.style.cssText = "all: initial; position: fixed; top: 0; left: 0; width: 0; height: 0; z-index: 2147483647;";
     const shadow = host.attachShadow({ mode: "closed" });
     const style = doc.createElement("style");
@@ -3346,6 +3915,7 @@
     shadow.appendChild(wrap);
     const destino = doc.body ?? doc.documentElement;
     destino.appendChild(host);
+    let anexado = true;
     let abaAtiva = "locator";
     let painelAberto = false;
     let removido = false;
@@ -3843,23 +4413,57 @@
         }
       }, DICA_MS);
     }
+    function limparHudStreamer() {
+      const hud = q("[data-hud]");
+      if (hud) {
+        hud.style.display = "none";
+        hud.classList.toggle("off", false);
+      }
+      setTexto("[data-hud-l1]", "");
+      setTexto("[data-hud-l2]", "");
+      const dicaEl = q("[data-dica]");
+      if (dicaEl) {
+        dicaEl.style.display = "none";
+        dicaEl.textContent = "";
+      }
+      if (dicaTimer !== null) {
+        clearTimeout(dicaTimer);
+        dicaTimer = null;
+      }
+    }
     function atualizar(estado, config, extras = {}) {
       if (removido) return;
       ultimoEstado = estado;
       ultimaConfig = config;
       ultimosExtras = extras;
+      const streamer = config.cfg.streamer === true;
+      if (streamer) {
+        if (painelAberto) fechar();
+        limparHudStreamer();
+        if (anexado) {
+          try {
+            host.remove();
+          } catch {
+          }
+          anexado = false;
+        }
+        return;
+      }
+      if (!anexado) {
+        try {
+          destino.appendChild(host);
+          anexado = true;
+        } catch {
+        }
+      }
       const lang = langDe(config);
       if (lang !== idiomaRenderizado) trocarIdiomaRender(lang);
       const linhas = montarLinhasHud(estado, config);
-      const streamer = config.cfg.streamer === true;
-      if (streamer && painelAberto) fechar();
       const hud = q("[data-hud]");
       if (hud) {
-        hud.style.display = estado.ativo && !estado.morto && config.loc.hud && !streamer ? "block" : "none";
+        hud.style.display = estado.ativo && !estado.morto && config.loc.hud ? "block" : "none";
         hud.classList.toggle("off", config.loc.on !== true);
       }
-      const dicaEl = q("[data-dica]");
-      if (streamer && dicaEl) dicaEl.style.display = "none";
       setTexto("[data-hud-l1]", linhas.linha1);
       setTexto("[data-hud-l2]", linhas.linha2);
       atualizarDicaHud(estado, config, extras);
@@ -3893,6 +4497,7 @@
     }
     function abrir() {
       if (removido) return;
+      if (ultimaConfig.cfg.streamer === true) return;
       painelAberto = true;
       setDisplay("[data-painel]", true);
       if (ultimoEstado) {
@@ -4115,7 +4720,14 @@
         shadow.removeEventListener("click", aoClicar);
         shadow.removeEventListener("change", aoMudar);
         shadow.removeEventListener("input", aoInput);
-        host.remove();
+        if (anexado) {
+          try {
+            host.remove();
+          } catch {
+          }
+          anexado = false;
+        }
+        limparHudStreamer();
       }
     };
   }
@@ -4556,213 +5168,6 @@
     };
   }
 
-  // src/core/humanizer.ts
-  var PERFIS_HUMANIZADORES = {
-    move: {
-      modo: "move",
-      offsetMinM: 20,
-      offsetMaxM: 80,
-      caudaProb: 0.08,
-      caudaMinM: 500,
-      caudaMaxM: 3e3,
-      delayMinMs: 1500,
-      delayMaxMs: 6e3,
-      passosMin: 8,
-      passosMax: 25,
-      pressMinMs: 60,
-      pressMaxMs: 140,
-      mouseDuracaoMinMs: 180,
-      mouseDuracaoMaxMs: 520,
-      acoesMin: 1,
-      acoesMax: 3,
-      permiteDrag: true
-    },
-    nomove: {
-      modo: "nomove",
-      offsetMinM: 60,
-      offsetMaxM: 200,
-      caudaProb: 0.06,
-      caudaMinM: 500,
-      caudaMaxM: 3e3,
-      delayMinMs: 1500,
-      delayMaxMs: 6e3,
-      passosMin: 8,
-      passosMax: 25,
-      pressMinMs: 60,
-      pressMaxMs: 140,
-      mouseDuracaoMinMs: 180,
-      mouseDuracaoMaxMs: 520,
-      acoesMin: 1,
-      acoesMax: 2,
-      permiteDrag: false
-    },
-    nmpz: {
-      modo: "nmpz",
-      offsetMinM: 100,
-      offsetMaxM: 400,
-      caudaProb: 0.05,
-      caudaMinM: 500,
-      caudaMaxM: 3e3,
-      delayMinMs: 1500,
-      delayMaxMs: 6e3,
-      passosMin: 8,
-      passosMax: 25,
-      pressMinMs: 60,
-      pressMaxMs: 140,
-      mouseDuracaoMinMs: 180,
-      mouseDuracaoMaxMs: 520,
-      acoesMin: 0,
-      acoesMax: 0,
-      permiteDrag: false
-    }
-  };
-  function limitar(v, min, max) {
-    return Math.min(max, Math.max(min, v));
-  }
-  function rng01(aleatorio) {
-    let r = 0;
-    try {
-      r = aleatorio();
-    } catch {
-      r = 0;
-    }
-    return Number.isFinite(r) ? limitar(r, 0, 1) : 0;
-  }
-  function uniforme(min, max, r) {
-    return min + (max - min) * r;
-  }
-  function normalPadrao(aleatorio) {
-    const u1 = Math.max(1e-9, rng01(aleatorio));
-    const u2 = rng01(aleatorio);
-    return Math.sqrt(-2 * Math.log(u1)) * Math.cos(2 * Math.PI * u2);
-  }
-  function perfilHumanizador(perfil) {
-    if (perfil === "nomove") return PERFIS_HUMANIZADORES.nomove;
-    if (perfil === "nmpz") return PERFIS_HUMANIZADORES.nmpz;
-    return PERFIS_HUMANIZADORES.move;
-  }
-  function resolverPerfilHumano(perfilConfig, modoPano = null, movimento = null) {
-    if (perfilConfig === "move" || perfilConfig === "nomove" || perfilConfig === "nmpz") {
-      return perfilConfig;
-    }
-    const mov = typeof movimento === "string" ? movimento.trim().toLowerCase() : "";
-    if (mov === "nmpz" || mov === "nomove" || mov === "move") return mov;
-    const pano = typeof modoPano === "string" ? modoPano.trim().toLowerCase() : "";
-    if (pano === "nomove" || pano === "nmpz") return pano;
-    return "move";
-  }
-  function sortearOffsetM(perfilBruto, aleatorio = Math.random) {
-    const p = perfilHumanizador(perfilBruto);
-    const rCauda = rng01(aleatorio);
-    const rValor = rng01(aleatorio);
-    const m = rCauda < p.caudaProb ? uniforme(p.caudaMinM, p.caudaMaxM, rValor) : uniforme(p.offsetMinM, p.offsetMaxM, rValor);
-    return Math.max(1, Number(m.toFixed(1)));
-  }
-  var RAIO_M = 63710088e-1;
-  function deslocarPonto(lat, lng, offsetM, bearingRad) {
-    const latBase = limitar(lat * Math.PI / 180, -Math.PI / 2 + 1e-6, Math.PI / 2 - 1e-6);
-    const lngBase = lng * Math.PI / 180;
-    const d = Math.max(0, offsetM) / RAIO_M;
-    if (d === 0) return { lat, lng };
-    const lat2 = Math.asin(
-      Math.sin(latBase) * Math.cos(d) + Math.cos(latBase) * Math.sin(d) * Math.cos(bearingRad)
-    );
-    const lng2 = lngBase + Math.atan2(
-      Math.sin(bearingRad) * Math.sin(d) * Math.cos(latBase),
-      Math.cos(d) - Math.sin(latBase) * Math.sin(lat2)
-    );
-    const latGraus = limitar(lat2 * 180 / Math.PI, -85, 85);
-    let lngGraus = lng2 * 180 / Math.PI;
-    lngGraus = ((lngGraus + 180) % 360 + 360) % 360 - 180;
-    return { lat: Number(latGraus.toFixed(6)), lng: Number(lngGraus.toFixed(6)) };
-  }
-  function sortearPontoHumano(lat, lng, perfilBruto, aleatorio = Math.random) {
-    const perfil = perfilHumanizador(perfilBruto).modo;
-    const offsetM = sortearOffsetM(perfil, aleatorio);
-    const bearingRad = uniforme(0, Math.PI * 2, rng01(aleatorio));
-    let destino = deslocarPonto(lat, lng, offsetM, bearingRad);
-    if (Math.abs(destino.lat - lat) < 1e-7 && Math.abs(destino.lng - lng) < 1e-7) {
-      destino = deslocarPonto(lat, lng, Math.max(offsetM, 1.5), bearingRad + 0.1);
-    }
-    return { lat: destino.lat, lng: destino.lng, offsetM, bearingRad, perfil };
-  }
-  var CEDIDO_OFFSET_MIN_M = 15e5;
-  var CEDIDO_OFFSET_MAX_M = 45e5;
-  function sortearPontoCedido(lat, lng, aleatorio = Math.random) {
-    const offsetM = Math.round(uniforme(CEDIDO_OFFSET_MIN_M, CEDIDO_OFFSET_MAX_M, rng01(aleatorio)));
-    const bearingRad = uniforme(0, Math.PI * 2, rng01(aleatorio));
-    let destino = deslocarPonto(lat, lng, offsetM, bearingRad);
-    if (Math.abs(destino.lat) >= 84.5) {
-      destino = deslocarPonto(lat, lng, offsetM, bearingRad + Math.PI);
-    }
-    return { lat: destino.lat, lng: destino.lng, offsetM, bearingRad };
-  }
-  function sortearAtrasoHumanoMs(perfilBruto, aleatorio = Math.random) {
-    const p = perfilHumanizador(perfilBruto);
-    const mu = Math.log(Math.sqrt(p.delayMinMs * p.delayMaxMs));
-    const sigma = 0.32;
-    const z = normalPadrao(aleatorio);
-    const bruto = Math.exp(mu + sigma * z);
-    return Math.round(limitar(bruto, p.delayMinMs, p.delayMaxMs));
-  }
-  var MARGEM_SEGURANCA_TIMER_S = 2.5;
-  var RESERVA_HOST_CORE_MS = 5500;
-  var DURACAO_POS_PALPITE_PADRAO_S = 15;
-  function interpretarTextoTimer(texto3) {
-    if (typeof texto3 !== "string") return null;
-    const m = texto3.trim().match(/^(\d{1,3}):([0-5]\d)$/);
-    if (m === null) return null;
-    const minutos = Number(m[1]);
-    const segundos = Number(m[2]);
-    if (!Number.isFinite(minutos) || !Number.isFinite(segundos)) return null;
-    return minutos * 60 + segundos;
-  }
-  function planejarOrcamentoTempo(entrada) {
-    const agoraMs = typeof entrada.agoraMs === "number" && Number.isFinite(entrada.agoraMs) ? entrada.agoraMs : Date.now();
-    const margemS = typeof entrada.margemS === "number" && Number.isFinite(entrada.margemS) && entrada.margemS >= 0 ? entrada.margemS : MARGEM_SEGURANCA_TIMER_S;
-    const duracaoS = typeof entrada.duracaoPosPalpiteS === "number" && Number.isFinite(entrada.duracaoPosPalpiteS) && entrada.duracaoPosPalpiteS > 0 ? entrada.duracaoPosPalpiteS : DURACAO_POS_PALPITE_PADRAO_S;
-    let restante = typeof entrada.restanteS === "number" && Number.isFinite(entrada.restanteS) ? entrada.restanteS : null;
-    let origem = restante !== null ? "timer" : "sem-timer";
-    if (typeof entrada.oponentePalpitouMs === "number" && Number.isFinite(entrada.oponentePalpitouMs)) {
-      const decorrido = (agoraMs - entrada.oponentePalpitouMs) / 1e3;
-      if (decorrido >= 0 && decorrido <= duracaoS + 3) {
-        const porOponente = duracaoS - decorrido;
-        if (restante === null || porOponente < restante) {
-          restante = porOponente;
-          origem = "insta-guess";
-        }
-      }
-    }
-    if (restante === null) {
-      return {
-        nivel: "normal",
-        restanteS: null,
-        prazoMs: null,
-        margemS,
-        permiteGestos: true,
-        permiteIntermediarios: true,
-        permiteCamera: true,
-        pausaMaxMs: 2500,
-        motivo: "sem timer ativo"
-      };
-    }
-    restante = Math.max(0, restante);
-    const utilS = restante - margemS;
-    const prazoMs = agoraMs + Math.max(0, Math.round(utilS * 1e3));
-    const nivel = utilS >= 10 ? "normal" : utilS >= 4 ? "pressa" : "emergencia";
-    return {
-      nivel,
-      restanteS: Number(restante.toFixed(2)),
-      prazoMs,
-      margemS,
-      permiteGestos: nivel === "normal",
-      permiteIntermediarios: nivel === "normal",
-      permiteCamera: nivel === "normal",
-      pausaMaxMs: nivel === "normal" ? 2500 : nivel === "pressa" ? 300 : 0,
-      motivo: `${origem} ${restante.toFixed(1)}s \xB7 util ${Math.max(0, utilS).toFixed(1)}s`
-    };
-  }
-
   // src/core/tela.ts
   function textoNormalizado(v) {
     return v.replace(/\s+/g, " ").trim();
@@ -4810,7 +5215,7 @@
 
   // src/core/main.ts
   var VERSAO_API = VERSAO_CORE;
-  var ID_HOST2 = "gg-core-root";
+  var MARCA_HOST = "[data-gg-host]";
   function iniciarCore() {
     const alvo = globalThis;
     const existente = alvo.__GG_CORE__;
@@ -4823,8 +5228,13 @@
     }
     const doc = alvo.document ?? null;
     try {
-      const antigo = doc?.getElementById(ID_HOST2);
-      if (antigo) antigo.remove();
+      const antigos = doc && typeof doc.querySelectorAll === "function" ? doc.querySelectorAll(MARCA_HOST) : null;
+      if (antigos) {
+        for (let i = 0; i < antigos.length; i++) {
+          const el = antigos[i];
+          if (el && typeof el.remove === "function") el.remove();
+        }
+      }
     } catch {
     }
     let storage = null;
@@ -4847,6 +5257,7 @@
     let pausadoPlay = false;
     let resumoAutoplayHost = null;
     let dicaHudPendente = dicaPendente(storage);
+    const personalidade = criarPersonalidadeSessao();
     function logar(mensagem, ...dados) {
       if (config.cfg.stealth) return;
       try {
@@ -4980,11 +5391,33 @@
           let latFinal = latBase;
           let lngFinal = lngBase;
           let offsetM = 0;
+          let scoreAlvo = null;
           if (humano && config.human.offset !== false) {
-            const ponto = sortearPontoHumano(latBase, lngBase, perfil);
+            const janela = janelaRangeHumano(
+              config.human.range,
+              config.human.range_min,
+              config.human.range_max
+            );
+            const ponto = sortearPontoHumano(latBase, lngBase, perfil, void 0, {
+              range: config.human.range,
+              range_min: config.human.range_min,
+              range_max: config.human.range_max
+            });
             latFinal = ponto.lat;
             lngFinal = ponto.lng;
             offsetM = ponto.offsetM;
+            scoreAlvo = ponto.pontuacaoAlvo ?? null;
+            if (janela !== null && scoreAlvo !== null) {
+              registrarHistorico({
+                panoId,
+                rodada,
+                lat: latFinal,
+                lng: lngFinal,
+                fonte,
+                auto: "auto-pin-range",
+                motivo: `range ${config.human.range} \xB7 score ${Math.round(scoreAlvo)} \xB7 offset ${offsetM} m`
+              });
+            }
           }
           const pedido = montarPedidoAuto(latFinal, lngFinal, panoId, config);
           if (humano) {
@@ -4995,7 +5428,7 @@
               lng: lngFinal,
               fonte,
               auto: "auto-pin-humano",
-              motivo: `perfil ${perfil} \xB7 offset ${offsetM} m`
+              motivo: `perfil ${perfil} \xB7 offset ${offsetM} m${scoreAlvo !== null ? ` \xB7 score ${Math.round(scoreAlvo)}` : ""}`
             });
           }
           dispararAutoPin(pedido, rodada, fonte);
@@ -5020,7 +5453,7 @@
         });
         return;
       }
-      const atraso = sortearAtrasoHumanoMs(perfil);
+      const atraso = sortearAtrasoHumanoMs(perfil, Math.random, personalidade.fatorReacao);
       const inicioMs = Date.now();
       let encurtado = false;
       const agendarFatia = () => {
@@ -5089,7 +5522,7 @@
         const antes = config;
         config = aplicarPatch(config, patch);
         salvarConfig(storage, config);
-        if (config.loc.on !== true || config.auto.pin !== true || config.auto.delay !== antes.auto.delay || config.auto.jitter !== antes.auto.jitter || config.auto.only_move !== antes.auto.only_move || config.human.on !== antes.human.on || config.human.perfil !== antes.human.perfil || config.play.on !== antes.play.on || config.play.mode !== antes.play.mode || config.play.legit !== antes.play.legit || config.play.legit_mode !== antes.play.legit_mode || config.play.legit_cada !== antes.play.legit_cada) {
+        if (config.loc.on !== true || config.auto.pin !== true || config.auto.delay !== antes.auto.delay || config.auto.jitter !== antes.auto.jitter || config.auto.only_move !== antes.auto.only_move || config.human.on !== antes.human.on || config.human.perfil !== antes.human.perfil || config.human.offset !== antes.human.offset || config.human.mouse !== antes.human.mouse || config.human.actions !== antes.human.actions || config.human.range !== antes.human.range || config.human.range_min !== antes.human.range_min || config.human.range_max !== antes.human.range_max || config.play.on !== antes.play.on || config.play.mode !== antes.play.mode || config.play.legit !== antes.play.legit || config.play.legit_mode !== antes.play.legit_mode || config.play.legit_cada !== antes.play.legit_cada) {
           cancelarAuto();
         }
         render();

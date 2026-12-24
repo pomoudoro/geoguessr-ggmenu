@@ -73,6 +73,8 @@ import {
   type ResumoGameStateV2,
 } from "./gamestate.js";
 import {
+  criarPersonalidadeSessao,
+  janelaRangeHumano,
   planejarOrcamentoTempo,
   RESERVA_HOST_CORE_MS,
   resolverPerfilHumano,
@@ -84,7 +86,8 @@ import {
 import { lerTimerRodadaDom } from "./tela.js";
 
 export const VERSAO_API = VERSAO_CORE;
-const ID_HOST = "gg-core-root";
+/** Marcador neutro no host do overlay; o id em si é aleatório por injeção. */
+const MARCA_HOST = "[data-gg-host]";
 
 export interface FrameRegistro {
   ts: string;
@@ -143,8 +146,14 @@ export function iniciarCore(): ApiCore {
 
   const doc: Document | null = alvo.document ?? null;
   try {
-    const antigo = doc?.getElementById(ID_HOST);
-    if (antigo) antigo.remove();
+    const antigos =
+      doc && typeof doc.querySelectorAll === "function" ? doc.querySelectorAll(MARCA_HOST) : null;
+    if (antigos) {
+      for (let i = 0; i < antigos.length; i++) {
+        const el = antigos[i];
+        if (el && typeof el.remove === "function") el.remove();
+      }
+    }
   } catch {
     // host inacessível
   }
@@ -170,6 +179,8 @@ export function iniciarCore(): ApiCore {
   let pausadoPlay = false;
   let resumoAutoplayHost: ResumoAutoplayCore | null = null;
   let dicaHudPendente = dicaPendente(storage);
+  // Personalidade estavel por sessao: pequenos fatores de reacao/mouse/camera.
+  const personalidade = criarPersonalidadeSessao();
 
   function logar(mensagem: string, ...dados: unknown[]): void {
     if (config.cfg.stealth) return;
@@ -328,11 +339,33 @@ export function iniciarCore(): ApiCore {
         let latFinal = latBase;
         let lngFinal = lngBase;
         let offsetM = 0;
+        let scoreAlvo: number | null = null;
         if (humano && config.human.offset !== false) {
-          const ponto = sortearPontoHumano(latBase, lngBase, perfil);
+          const janela = janelaRangeHumano(
+            config.human.range,
+            config.human.range_min,
+            config.human.range_max,
+          );
+          const ponto = sortearPontoHumano(latBase, lngBase, perfil, undefined, {
+            range: config.human.range,
+            range_min: config.human.range_min,
+            range_max: config.human.range_max,
+          });
           latFinal = ponto.lat;
           lngFinal = ponto.lng;
           offsetM = ponto.offsetM;
+          scoreAlvo = ponto.pontuacaoAlvo ?? null;
+          if (janela !== null && scoreAlvo !== null) {
+            registrarHistorico({
+              panoId,
+              rodada,
+              lat: latFinal,
+              lng: lngFinal,
+              fonte,
+              auto: "auto-pin-range",
+              motivo: `range ${config.human.range} · score ${Math.round(scoreAlvo)} · offset ${offsetM} m`,
+            });
+          }
         }
         const pedido = montarPedidoAuto(latFinal, lngFinal, panoId, config);
         if (humano) {
@@ -343,7 +376,7 @@ export function iniciarCore(): ApiCore {
             lng: lngFinal,
             fonte,
             auto: "auto-pin-humano",
-            motivo: `perfil ${perfil} · offset ${offsetM} m`,
+            motivo: `perfil ${perfil} · offset ${offsetM} m${scoreAlvo !== null ? ` · score ${Math.round(scoreAlvo)}` : ""}`,
           });
         }
         dispararAutoPin(pedido, rodada, fonte);
@@ -371,7 +404,7 @@ export function iniciarCore(): ApiCore {
     // Humano com prazo: espera o atraso sorteado, mas reavalia o timer da
     // rodada a cada <=250 ms. Se o oponente der insta guess (timer aparece ou
     // aperta), antecipa o disparo para o host ainda ter reserva para alvo+GUESS.
-    const atraso = sortearAtrasoHumanoMs(perfil);
+    const atraso = sortearAtrasoHumanoMs(perfil, Math.random, personalidade.fatorReacao);
     const inicioMs = Date.now();
     let encurtado = false;
     const agendarFatia = (): void => {
@@ -450,6 +483,12 @@ export function iniciarCore(): ApiCore {
         config.auto.only_move !== antes.auto.only_move ||
         config.human.on !== antes.human.on ||
         config.human.perfil !== antes.human.perfil ||
+        config.human.offset !== antes.human.offset ||
+        config.human.mouse !== antes.human.mouse ||
+        config.human.actions !== antes.human.actions ||
+        config.human.range !== antes.human.range ||
+        config.human.range_min !== antes.human.range_min ||
+        config.human.range_max !== antes.human.range_max ||
         config.play.on !== antes.play.on ||
         config.play.mode !== antes.play.mode ||
         config.play.legit !== antes.play.legit ||

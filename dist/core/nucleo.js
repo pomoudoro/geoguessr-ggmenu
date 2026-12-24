@@ -1,5 +1,5 @@
 /**
- * Núcleo puro do Core: tipos, configuração dos 26 controles,
+ * Núcleo puro do Core: tipos, configuração dos 58 controles,
  * AUTO, geo/haversine/Web Mercator, histórico e reducer do estado.
  *
  * Browser-safe e sem DOM: nada aqui importa `node:*`, toca `process`, `window`
@@ -12,6 +12,8 @@
  * é sempre keyless, então o default é `keyless-rpc` (divergência documentada).
  */
 import { normalizarIdioma, t } from "./i18n.js";
+import { janelaRangeHumano, RANGES_HUMANO, RANGES_HUMANO_SCORE, } from "./humanizer.js";
+export { RANGES_HUMANO };
 export const VERSAO_CORE = "1.2.0";
 export const CHAVE_CONFIG = "gg_core_cfg_v1";
 /** Marca que a dica de primeira sessão do HUD já foi exibida. */
@@ -56,6 +58,18 @@ export const CONFIG_PADRAO = {
         mouse: true,
         actions: true,
         max_daily: 30,
+        range: "off",
+        range_min: 3500,
+        range_max: 4700,
+        janela_inicio: 0,
+        janela_fim: 24,
+        fadiga_apos: 10,
+        max_derrotas: 3,
+        pausa_min: 15,
+        pausa_max: 45,
+        pausa_longa_min: 60,
+        pausa_longa_max: 180,
+        pausa_longa_apos: 5,
     },
     play: {
         on: false,
@@ -122,6 +136,18 @@ export const CONTROLES = [
     { id: "human.mouse", aba: "human", tipo: "toggle", rotulo: "Mouse Bezier", padrao: true },
     { id: "human.actions", aba: "human", tipo: "toggle", rotulo: "Pan/zoom/drag", padrao: true },
     { id: "human.max_daily", aba: "human", tipo: "slider", rotulo: "Max partidas/dia", min: 1, max: 200, step: 1, padrao: 30 },
+    { id: "human.range", aba: "human", tipo: "dropdown", rotulo: "Range de score", opcoes: RANGES_HUMANO, padrao: "off", nota: "alvo de pontuacao plausivel por rodada" },
+    { id: "human.range_min", aba: "human", tipo: "slider", rotulo: "Range min", min: 0, max: 5000, step: 50, padrao: 3500 },
+    { id: "human.range_max", aba: "human", tipo: "slider", rotulo: "Range max", min: 0, max: 5000, step: 50, padrao: 4700 },
+    { id: "human.janela_inicio", aba: "human", tipo: "slider", rotulo: "Janela inicio", min: 0, max: 24, step: 1, unidade: "h", padrao: 0 },
+    { id: "human.janela_fim", aba: "human", tipo: "slider", rotulo: "Janela fim", min: 0, max: 24, step: 1, unidade: "h", padrao: 24 },
+    { id: "human.fadiga_apos", aba: "human", tipo: "slider", rotulo: "Fadiga apos", min: 0, max: 100, step: 1, padrao: 10, nota: "pausas crescem ate 1.5x (0 desliga)" },
+    { id: "human.max_derrotas", aba: "human", tipo: "slider", rotulo: "Parar apos derrotas", min: 1, max: 10, step: 1, padrao: 3 },
+    { id: "human.pausa_min", aba: "human", tipo: "slider", rotulo: "Pausa min", min: 0, max: 600, step: 5, unidade: "s", padrao: 15 },
+    { id: "human.pausa_max", aba: "human", tipo: "slider", rotulo: "Pausa max", min: 0, max: 600, step: 5, unidade: "s", padrao: 45 },
+    { id: "human.pausa_longa_min", aba: "human", tipo: "slider", rotulo: "Pausa longa min", min: 0, max: 1800, step: 10, unidade: "s", padrao: 60 },
+    { id: "human.pausa_longa_max", aba: "human", tipo: "slider", rotulo: "Pausa longa max", min: 0, max: 1800, step: 10, unidade: "s", padrao: 180 },
+    { id: "human.pausa_longa_apos", aba: "human", tipo: "slider", rotulo: "Pausa longa apos", min: 1, max: 50, step: 1, padrao: 5, nota: "a cada N partidas" },
     { id: "play.on", aba: "play", tipo: "toggle", rotulo: "Autoplay Quickplay", padrao: false, nota: "F7 pausa/retoma a fila" },
     { id: "play.mode", aba: "play", tipo: "dropdown", rotulo: "Modo", opcoes: MODOS_AUTOPLAY_CORE, padrao: "solo" },
     { id: "play.requeue", aba: "play", tipo: "toggle", rotulo: "Requeue pos-partida", padrao: true },
@@ -165,7 +191,7 @@ export const NOTAS_ABA = {
     locator: "fonte unica keyless (GetMetadata, sem API key); cache e indicador de origem",
     mapa: "projecao Web Mercator local; distancia haversine; sem tiles/rede",
     auto: "defaults desligados; only_move exige modo move; validacao no servidor",
-    human: "perfis move/nomove/nmpz: offset 20-400 m + cauda rara, timing 1.5-6 s, mouse Bezier, pan/zoom/drag",
+    human: "perfis move/nomove/nmpz: offset 20-400 m + cauda rara, timing 1.5-6 s, mouse Bezier, pan/zoom/drag; Range de score e sessao realista (janela, fadiga, pausas, limite diario/derrotas)",
     play: "Quickplay solo/team + Daily Challenge: fila, ready-check, requeue com cooldown, teto por hora e parada por derrotas; recupera falha de fila, timeout e tela travada; modo legit cede 1 partida por ciclo (N vitorias ou N partidas); F7 pausa",
     custom: "emojis no chat da partida: espelhar o oponente, mandar GG ou aleatorio; nunca durante pressa/emergencia",
     meta: "dados locais de estudo (sem rede); tiers S/A/B/C sao referencia rapida, nao regra absoluta",
@@ -246,6 +272,12 @@ export function normalizarModoLegit(v) {
     if (t === null)
         return null;
     return MODOS_LEGIT_CORE.includes(t) ? t : null;
+}
+export function normalizarRangeHumano(v) {
+    const t = texto(v);
+    if (t === null)
+        return null;
+    return RANGES_HUMANO.includes(t) ? t : null;
 }
 export function normalizarDecimais(v) {
     const n = typeof v === "number"
@@ -331,6 +363,18 @@ export function lerControle(config, id) {
         case "human.mouse": return config.human.mouse;
         case "human.actions": return config.human.actions;
         case "human.max_daily": return config.human.max_daily;
+        case "human.range": return config.human.range;
+        case "human.range_min": return config.human.range_min;
+        case "human.range_max": return config.human.range_max;
+        case "human.janela_inicio": return config.human.janela_inicio;
+        case "human.janela_fim": return config.human.janela_fim;
+        case "human.fadiga_apos": return config.human.fadiga_apos;
+        case "human.max_derrotas": return config.human.max_derrotas;
+        case "human.pausa_min": return config.human.pausa_min;
+        case "human.pausa_max": return config.human.pausa_max;
+        case "human.pausa_longa_min": return config.human.pausa_longa_min;
+        case "human.pausa_longa_max": return config.human.pausa_longa_max;
+        case "human.pausa_longa_apos": return config.human.pausa_longa_apos;
         case "play.on": return config.play.on;
         case "play.mode": return config.play.mode;
         case "play.requeue": return config.play.requeue;
@@ -352,6 +396,16 @@ export function lerControle(config, id) {
         case "cfg.lang": return config.cfg.lang ?? "pt";
         default: return undefined;
     }
+}
+/** Depois de editar range_min/range_max: mantém preset nomeado se a janela bater, senão vira custom. */
+function ajustarRangeAposSlider(cfg) {
+    const r = cfg.human.range;
+    if (r === "alto" || r === "medio" || r === "baixo") {
+        const p = RANGES_HUMANO_SCORE[r];
+        if (cfg.human.range_min === p.min && cfg.human.range_max === p.max)
+            return;
+    }
+    cfg.human.range = "custom";
 }
 /** Aplica um único controle validado; devolve `true` se o valor foi aceito. */
 function aplicarValor(cfg, id, valor) {
@@ -524,6 +578,115 @@ function aplicarValor(cfg, id, valor) {
             cfg.human.max_daily = n;
             return true;
         }
+        case "human.range": {
+            const r = normalizarRangeHumano(valor);
+            if (r === null)
+                return false;
+            cfg.human.range = r;
+            if (r === "alto" || r === "medio" || r === "baixo") {
+                cfg.human.range_min = RANGES_HUMANO_SCORE[r].min;
+                cfg.human.range_max = RANGES_HUMANO_SCORE[r].max;
+            }
+            else if (r === "custom") {
+                const j = janelaRangeHumano("custom", cfg.human.range_min, cfg.human.range_max);
+                if (j) {
+                    cfg.human.range_min = j.min;
+                    cfg.human.range_max = j.max;
+                }
+            }
+            return true;
+        }
+        case "human.range_min": {
+            const n = normalizarSlider(valor, 0, 5000, 50);
+            if (n === null)
+                return false;
+            cfg.human.range_min = n;
+            if (cfg.human.range_max < n)
+                cfg.human.range_max = n;
+            ajustarRangeAposSlider(cfg);
+            return true;
+        }
+        case "human.range_max": {
+            const n = normalizarSlider(valor, 0, 5000, 50);
+            if (n === null)
+                return false;
+            cfg.human.range_max = n;
+            if (cfg.human.range_min > n)
+                cfg.human.range_min = n;
+            ajustarRangeAposSlider(cfg);
+            return true;
+        }
+        case "human.janela_inicio": {
+            const n = normalizarSlider(valor, 0, 24, 1);
+            if (n === null)
+                return false;
+            cfg.human.janela_inicio = n;
+            return true;
+        }
+        case "human.janela_fim": {
+            const n = normalizarSlider(valor, 0, 24, 1);
+            if (n === null)
+                return false;
+            cfg.human.janela_fim = n;
+            return true;
+        }
+        case "human.fadiga_apos": {
+            const n = normalizarSlider(valor, 0, 100, 1);
+            if (n === null)
+                return false;
+            cfg.human.fadiga_apos = n;
+            return true;
+        }
+        case "human.max_derrotas": {
+            const n = normalizarSlider(valor, 1, 10, 1);
+            if (n === null)
+                return false;
+            cfg.human.max_derrotas = n;
+            return true;
+        }
+        case "human.pausa_min": {
+            const n = normalizarSlider(valor, 0, 600, 5);
+            if (n === null)
+                return false;
+            cfg.human.pausa_min = n;
+            if (cfg.human.pausa_max < n)
+                cfg.human.pausa_max = n;
+            return true;
+        }
+        case "human.pausa_max": {
+            const n = normalizarSlider(valor, 0, 600, 5);
+            if (n === null)
+                return false;
+            cfg.human.pausa_max = n;
+            if (cfg.human.pausa_min > n)
+                cfg.human.pausa_min = n;
+            return true;
+        }
+        case "human.pausa_longa_min": {
+            const n = normalizarSlider(valor, 0, 1800, 10);
+            if (n === null)
+                return false;
+            cfg.human.pausa_longa_min = n;
+            if (cfg.human.pausa_longa_max < n)
+                cfg.human.pausa_longa_max = n;
+            return true;
+        }
+        case "human.pausa_longa_max": {
+            const n = normalizarSlider(valor, 0, 1800, 10);
+            if (n === null)
+                return false;
+            cfg.human.pausa_longa_max = n;
+            if (cfg.human.pausa_longa_min > n)
+                cfg.human.pausa_longa_min = n;
+            return true;
+        }
+        case "human.pausa_longa_apos": {
+            const n = normalizarSlider(valor, 1, 50, 1);
+            if (n === null)
+                return false;
+            cfg.human.pausa_longa_apos = n;
+            return true;
+        }
         case "play.on": {
             const b = booleano(valor);
             if (b === null)
@@ -681,8 +844,16 @@ function achatarPatch(patch, prefixo = "", saida = {}) {
 export function aplicarPatch(base, patch) {
     const novo = clonarConfig(base);
     const plano = achatarPatch(patch);
-    for (const [id, valor] of Object.entries(plano))
+    const entradas = Object.entries(plano);
+    for (const [id, valor] of entradas) {
+        if (id === "human.range")
+            continue;
         aplicarValor(novo, id, valor);
+    }
+    // `human.range` por último: preset nomeado/off sobrescreve range_min/range_max do mesmo patch.
+    if (Object.prototype.hasOwnProperty.call(plano, "human.range")) {
+        aplicarValor(novo, "human.range", plano["human.range"]);
+    }
     // Keybinds são validados em par (permite trocar as duas keybinds no mesmo patch): tecla
     // reservada por F3/F4 ou igual à outra keybind volta ao valor anterior.
     if (teclaConflita(novo.cfg.hotkey, "cfg.hotkey", novo))
@@ -1301,7 +1472,12 @@ export const PRESETS = [
         descricao: "Perfil padrão: overlay, HUD e mini-mapa ligados; você marca e confirma o palpite. Sem auto-pin, humanizer, autoplay ou emojis.",
         patch: {
             auto: { pin: false, submit: false, only_move: true, delay: 400, jitter: 120 },
-            human: { on: false, perfil: "auto", offset: true, mouse: true, actions: true, max_daily: 30 },
+            human: {
+                on: false, perfil: "auto", offset: true, mouse: true, actions: true, max_daily: 30,
+                range: "off", range_min: 3500, range_max: 4700,
+                janela_inicio: 0, janela_fim: 24, fadiga_apos: 10, max_derrotas: 3,
+                pausa_min: 15, pausa_max: 45, pausa_longa_min: 60, pausa_longa_max: 180, pausa_longa_apos: 5,
+            },
             play: { on: false, mode: "solo", requeue: true, max_hour: 10, cooldown_s: 60, max_loss: 3, legit: false, legit_mode: "vitorias", legit_cada: 3 },
             custom: { on: false, mode: "espelhar", chance: 50, cooldown_s: 20 },
             diag: { frames: false },
@@ -1314,7 +1490,12 @@ export const PRESETS = [
         descricao: "Overlay + auto-pin: o HUD resolve o pano, marca o palpite e clica GUESS para você (humanizer auto, sem autoplay nem emojis).",
         patch: {
             auto: { pin: true, submit: true, only_move: true, delay: 400, jitter: 120 },
-            human: { on: true, perfil: "auto", offset: true, mouse: true, actions: true, max_daily: 30 },
+            human: {
+                on: true, perfil: "auto", offset: true, mouse: true, actions: true, max_daily: 30,
+                range: "off", range_min: 3500, range_max: 4700,
+                janela_inicio: 0, janela_fim: 24, fadiga_apos: 10, max_derrotas: 3,
+                pausa_min: 15, pausa_max: 45, pausa_longa_min: 60, pausa_longa_max: 180, pausa_longa_apos: 5,
+            },
             play: { on: false, mode: "solo", requeue: true, max_hour: 10, cooldown_s: 60, max_loss: 3, legit: false, legit_mode: "vitorias", legit_cada: 3 },
             custom: { on: false, mode: "espelhar", chance: 50, cooldown_s: 20 },
             diag: { frames: false },
@@ -1327,7 +1508,12 @@ export const PRESETS = [
         descricao: "Auto-pin + humanizer, fila Quickplay solo (6/h, cooldown 10 s, para após 3 derrotas) e emojis CUSTOM.",
         patch: {
             auto: { pin: true, submit: true, only_move: true, delay: 400, jitter: 120 },
-            human: { on: true, perfil: "auto", offset: true, mouse: true, actions: true, max_daily: 30 },
+            human: {
+                on: true, perfil: "auto", offset: true, mouse: true, actions: true, max_daily: 30,
+                range: "off", range_min: 3500, range_max: 4700,
+                janela_inicio: 0, janela_fim: 24, fadiga_apos: 10, max_derrotas: 3,
+                pausa_min: 15, pausa_max: 45, pausa_longa_min: 60, pausa_longa_max: 180, pausa_longa_apos: 5,
+            },
             play: { on: true, mode: "solo", requeue: true, max_hour: 6, cooldown_s: 10, max_loss: 3, legit: false, legit_mode: "vitorias", legit_cada: 3 },
             custom: { on: true, mode: "espelhar", chance: 50, cooldown_s: 20 },
             diag: { frames: false },
@@ -1432,7 +1618,7 @@ export const ABAS_AVANCADAS = ["diag", "cfg"];
 export function controleEhBasico(id) {
     return CONTROLES_BASICOS.includes(id);
 }
-/** Tooltip de cada um dos 46 controles (42 editáveis + 4 botões). */
+/** Tooltip de cada um dos 58 controles (54 editáveis + 4 botões). */
 export const TOOLTIPS_CONTROLES = {
     "loc.on": "Resolve automaticamente o panoId da rodada pela rota keyless (F3 liga/desliga).",
     "loc.source": "Fonte da resolução: keyless-rpc é a única fonte de rede (GetMetadata sem API key); manual e cache são indicadores locais.",
@@ -1458,6 +1644,18 @@ export const TOOLTIPS_CONTROLES = {
     "human.mouse": "Move o mouse em curva Bézier com overshoot e micro-pausas.",
     "human.actions": "Faz pan/zoom/drag no street view conforme o tipo de rodada.",
     "human.max_daily": "Limite de partidas por dia com o humanizer ligado (1–200).",
+    "human.range": "Range de score plausível por rodada: off (offset por perfil), alto (4300–4800), medio (2800–4300), baixo (1000–2800) ou custom; o alvo de score vira distância no mapa.",
+    "human.range_min": "Score mínimo do Range custom (0–5000, passo 50). Editar um slider ajusta o outro para manter min ≤ max e troca o Range para custom.",
+    "human.range_max": "Score máximo do Range custom (0–5000, passo 50). Editar um slider ajusta o outro para manter min ≤ max e troca o Range para custom.",
+    "human.janela_inicio": "Início da janela de horário permitida em horas UTC (0–24); com fim ≤ início a janela fica desligada (24 h).",
+    "human.janela_fim": "Fim da janela de horário permitida em horas UTC (0–24); fora dela a sessão pausa.",
+    "human.fadiga_apos": "Depois de N partidas no dia, as pausas entre partidas crescem até 1,5× (0 desliga).",
+    "human.max_derrotas": "A sessão para após N derrotas seguidas (1–10).",
+    "human.pausa_min": "Pausa mínima entre partidas, em segundos (0–600).",
+    "human.pausa_max": "Pausa máxima entre partidas, em segundos (0–600).",
+    "human.pausa_longa_min": "Pausa longa mínima a cada N partidas, em segundos (0–1800).",
+    "human.pausa_longa_max": "Pausa longa máxima a cada N partidas, em segundos (0–1800).",
+    "human.pausa_longa_apos": "A cada N partidas a sessão adiciona uma pausa longa (1–50).",
     "play.on": "Liga o Autoplay Quickplay no Core; o host precisa ser iniciado com --autoplay (-Auto) para a fila rodar.",
     "play.mode": "Modo da fila: solo (Quickplay solo), team (Team Duels 2v2), daily (Daily Challenge gratis, uma vez por dia) ou competitive (Duels ranqueados, opt-in, 3 duelos com PLAY NEXT DUEL).",
     "play.requeue": "Após a tela de resultado, espera o cooldown e clica em Play again.",

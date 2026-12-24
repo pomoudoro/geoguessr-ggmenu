@@ -27,7 +27,18 @@ import {
   type SnapshotTelaDom,
 } from "../src/core/tela.js";
 import { SondaModo } from "../src/core/mode-probe.js";
+import { gerarIdHost } from "../src/core/ui.js";
 import {
+  RANGES_HUMANO_SCORE,
+  criarPersonalidadeSessao,
+  dentroJanelaHorario,
+  distanciaParaPontuacao,
+  janelaRangeHumano,
+  perfilErroDoModo,
+  regrasSessaoDeConfig,
+  sortearOffsetRangeM,
+  sortearPontuacaoRange,
+  normalizarScoreHumano,
   CEDIDO_OFFSET_MAX_M,
   CEDIDO_OFFSET_MIN_M,
   DURACAO_POS_PALPITE_PADRAO_S,
@@ -3290,4 +3301,106 @@ test("SessaoHumanizada: janela de horario, cansaco e restauracao do dia", () => 
   const outroDia = s3.restaurar(snap, new Date("2026-12-18T00:00:01.000Z"));
   assert.equal(outroDia.partidas, 0);
   assert.equal(s3.restaurar("lixo", T0).partidas, 0);
+});
+
+test("S3 humanizer: range por score, perfis de erro, personalidade e regras de sessao", () => {
+  // distanciaParaPontuacao e inversa de pontuacaoPlausivel
+  for (const score of [500, 2500, 4300, 4999]) {
+    const d = distanciaParaPontuacao(score);
+    const p = pontuacaoPlausivel(d);
+    assert.ok(Math.abs(p - score) <= 1.5, "score " + score + " -> " + p);
+  }
+  assert.equal(distanciaParaPontuacao(5000), 0);
+  assert.equal(distanciaParaPontuacao(0), 18_499_075);
+
+  // janelas nomeadas e custom
+  assert.equal(janelaRangeHumano("off"), null);
+  assert.deepEqual(janelaRangeHumano("alto"), { min: 4300, max: 4800 });
+  assert.deepEqual(janelaRangeHumano("medio"), { min: 2800, max: 4300 });
+  assert.deepEqual(janelaRangeHumano("baixo"), { min: 1000, max: 2800 });
+  assert.deepEqual(janelaRangeHumano("custom", 4900, 1200), { min: 1200, max: 4900 });
+  assert.deepEqual(janelaRangeHumano("custom", "abc", 4700), { min: 3500, max: 4700 });
+  assert.equal(normalizarScoreHumano(1234, 3500), 1250);
+  assert.equal(normalizarScoreHumano(99999, 3500), 5000);
+  assert.equal(normalizarScoreHumano("x", 3500), 3500);
+  assert.deepEqual(RANGES_HUMANO_SCORE.alto, { min: 4300, max: 4800 });
+
+  // distribuicao dentro da janela por perfil de erro
+  const janela = { min: 1000, max: 3000 };
+  for (const perfil of ["cuidadoso", "equilibrado", "erratico"] as const) {
+    let soma = 0;
+    let n = 0;
+    for (let i = 0; i < 200; i++) {
+      const v = sortearPontuacaoRange(janela, () => (i + 0.5) / 200, perfil);
+      assert.ok(v >= 1000 && v <= 3000, perfil + " dentro da janela");
+      soma += v;
+      n++;
+    }
+    const media = soma / n;
+    if (perfil === "cuidadoso") assert.ok(media > 2100, "cuidadoso puxa para cima: " + media);
+    if (perfil === "erratico") assert.ok(media < 1900, "erratico puxa para baixo: " + media);
+    if (perfil === "equilibrado") assert.ok(Math.abs(media - 2000) < 30, "equilibrado ~uniforme: " + media);
+  }
+  assert.equal(perfilErroDoModo("nomove"), "cuidadoso");
+  assert.equal(perfilErroDoModo("nmpz"), "erratico");
+  assert.equal(perfilErroDoModo("move"), "equilibrado");
+
+  assert.equal(sortearOffsetRangeM("off", 0, 0), null);
+  const off = sortearOffsetRangeM("alto", 0, 0, rngConst(0.5), "equilibrado");
+  assert.ok(off !== null);
+  assert.ok(off.offsetM > 0);
+  assert.ok(off.pontuacaoAlvo >= 4300 && off.pontuacaoAlvo <= 4800);
+  const ponto = sortearPontoHumano(10, 20, "move", rngConst(0.5), { range: "baixo" });
+  assert.ok(ponto.pontuacaoAlvo !== null && ponto.pontuacaoAlvo !== undefined);
+  assert.ok(ponto.pontuacaoAlvo >= 1000 && ponto.pontuacaoAlvo <= 2800);
+  const pontoSemRange = sortearPontoHumano(10, 20, "move", rngConst(0.5), { range: "off" });
+  assert.equal(pontoSemRange.pontuacaoAlvo, null);
+
+  // personalidade estavel por semente e dentro das faixas
+  const pers = criarPersonalidadeSessao(0.42);
+  assert.deepEqual(criarPersonalidadeSessao(0.42), pers);
+  assert.ok(pers.fatorReacao >= 0.88 && pers.fatorReacao <= 1.12);
+  assert.ok(pers.fatorMouse >= 0.9 && pers.fatorMouse <= 1.12);
+  assert.ok(pers.fatorCamera >= 0.85 && pers.fatorCamera <= 1.15);
+  assert.ok(pers.fatorPausa >= 0.9 && pers.fatorPausa <= 1.1);
+  const a = sortearAtrasoHumanoMs("move", rngConst(0.5), 1);
+  const b = sortearAtrasoHumanoMs("move", rngConst(0.5), 1.3);
+  const c = sortearAtrasoHumanoMs("move", rngConst(0.5), 99);
+  assert.ok(b > a);
+  assert.equal(c, b, "fator limitado a 1.3");
+
+  // regras snake_case -> sessao
+  const regras = regrasSessaoDeConfig({
+    max_daily: 8, max_derrotas: 4, pausa_min: 5, pausa_max: 10,
+    pausa_longa_min: 30, pausa_longa_max: 60, pausa_longa_apos: 3,
+    janela_inicio: 9, janela_fim: 18, fadiga_apos: 2,
+  });
+  assert.deepEqual(regras, {
+    maxDiario: 8, maxDerrotasSeguidas: 4, pausaMinMs: 5000, pausaMaxMs: 10000,
+    pausaLongaMinMs: 30000, pausaLongaMaxMs: 60000, pausaLongaAposPartidas: 3,
+    janelaInicioH: 9, janelaFimH: 18, fadigaAposPartidas: 2,
+  });
+  assert.deepEqual(regrasSessaoDeConfig(null), {});
+  assert.equal(dentroJanelaHorario(new Date("2026-12-17T12:00:00Z"), 9, 18), true);
+  assert.equal(dentroJanelaHorario(new Date("2026-12-17T08:59:00Z"), 9, 18), false);
+  assert.equal(dentroJanelaHorario(new Date("2026-12-17T23:00:00Z"), 18, 9), true, "fim <= inicio desliga");
+
+  const sessao = new SessaoHumanizada(regras, new Date("2026-12-17T09:00:00Z"));
+  assert.equal(sessao.podeContinuar(new Date("2026-12-17T12:00:00Z")).ok, true);
+  sessao.registrarResultado("vitoria", new Date("2026-12-17T12:00:00Z"));
+  sessao.atualizarRegras({ ...regras, maxDerrotasSeguidas: 2, pausaMinMs: 20000, pausaMaxMs: 20000 });
+  assert.equal(sessao.snapshot(new Date("2026-12-17T12:01:00Z")).partidas, 1, "atualizar regras preserva contadores");
+  assert.equal(sessao.regras.pausaMinMs, 20000);
+  assert.equal(sessao.sortearPausaMs(rngConst(0)), 20000);
+});
+
+test("A2: gerarIdHost aleatorio, unico e com prefixo r", () => {
+  const ids = new Set<string>();
+  for (let i = 0; i < 50; i++) {
+    const id = gerarIdHost();
+    assert.match(id, /^r[0-9a-f]{16}$/);
+    ids.add(id);
+  }
+  assert.ok(ids.size >= 49, "ids aleatorios nao repetem");
+  assert.notEqual(gerarIdHost(), "gg-core-root");
 });

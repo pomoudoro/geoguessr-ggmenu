@@ -6,6 +6,7 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); 
 
 ### Adicionado
 
+- **Etapa 3 - humanizacao Range + sessao realista + stealth A2**: `human.range` (`off`/`alto`/`medio`/`baixo`/`custom`) com janela de score, curva por perfil de erro e personalidade por sessao (reacao/mouse/camera/pausa); `SessaoHumanizada` com janela de horario UTC, limite diario, fadiga, pausa longa e parada apos derrotas seguidas, aplicada no Core e no host (flags `--human-range*`, `--human-janela-*`, `--human-fadiga-apos`, `--human-max-derrotas`, `--human-pausa-*` e campos no hub/dashboard); root do overlay com ID aleatorio + marcador `data-gg-host`, remocao real do DOM no modo streamer e randomizacao de porta/perfil/args de debug (`--maps-port 0`, `-Porta 0` livre + `--js-flags=--random-seed`).
 - **Etapa 2 - auto-update e config remota assinada**: verificacao de release no GitHub (`/releases/latest`, sem telemetria), download do ZIP + `.sha256` + `.sig`, verificacao SHA-256 + Ed25519 com chave publica fixada, aplicacao com backup/rollback em `data/updates/` (preserva `node/` e `data/`), acoes de hub `update-check`, `update-instalar`, `update-rollback` e `remote-config-refresh` com botoes/chips no dashboard; config remota assinada `config/remoto.json` (seletores de auto-pin + aliases de rota) com fallback remota -> cache local -> padrao e flags `--remote-config` / `--no-remote-config` / `--remote-config-url`; ferramenta de assinatura `tools/assinatura.mjs` (chave privada fora do repo).
 
 ## [1.2.0] - 2026-12-24

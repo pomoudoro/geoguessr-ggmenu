@@ -12,7 +12,7 @@
 
 > **100% keyless** · sem API key · sem injeção · sem telemetria · zero admin · **PT/EN** · [English README](README.en.md)
 
-| `288` testes unitários | `Node 24.15.0` portátil embutido | `Steam` app 3478870 | `Chrome/Edge` ≥ 116 |
+| `293` testes unitários | `Node 24.15.0` portátil embutido | `Steam` app 3478870 | `Chrome/Edge` ≥ 116 |
 |---|---|---|---|
 | `node:test`, 0 fail | `node\node.exe` verificado por SHA-256 | host CDP + Core | extensão MV3 |
 
@@ -85,7 +85,7 @@ Em qualquer opção, a dica de primeira sessão aparece no HUD por ~10 s (`RShif
 - **PT/EN + Meta**: dicionário central (`src/core/i18n.ts`), seletor de idioma no cabeçalho do painel (`cfg.lang`, padrão `pt`), HUD/presets/diagnóstico traduzidos e aba **META** com 42 países (tiers S/A/B/C, placas, direção, paisagem, bollards, linhas e dica) e busca local PT/EN.
 - **Modo streamer e kill switch**: `--streamer` esconde HUD/painel/dica; `F9` derruba o overlay e para a operação na hora.
 - **Distribuição verificável**: ZIP determinístico com `ARQUIVOS.sha256` e instalador `.exe` com payload cifrado em **AES-256-CBC + HMAC-SHA256** (PBKDF2-HMAC-SHA256, 100 mil iterações), decifrado só em memória após validar o HMAC; os hashes do ZIP e do `.exe` acompanham os anexos da release.
-- **Qualidade**: 288 testes unitários (`node:test`), builds TypeScript/esbuild, CI no GitHub Actions (testes, builds, paridade `core.js`, guarda keyless/browser-safe), validação do menu e verificação ao vivo registrada em [docs/TESTES.md](docs/TESTES.md).
+- **Qualidade**: 293 testes unitários (`node:test`), builds TypeScript/esbuild, CI no GitHub Actions (testes, builds, paridade `core.js`, guarda keyless/browser-safe), validação do menu e verificação ao vivo registrada em [docs/TESTES.md](docs/TESTES.md).
 
 ---
 
@@ -364,7 +364,7 @@ Duas linhas no canto superior esquerdo: `PANO <id> · RODADA <n>/<total> · PAÍ
 | **LOCATOR** | Localizar pano (F3), Fonte (`keyless-rpc`), Cache por panoId, TTL (1–168 h), Confirmar pano, HUD do pano (F4), Casas decimais (4/5/6), País; resumo da última resolução com panoId, coordenadas, país, onde, confiança, latência e palpite/distância. |
 | **MAPA** | Marcador, Linha do palpite, Distância, Zoom (1–6), Estilo (`crosshair` etc.) — os 5 controles ficam visíveis também no modo básico. |
 | **AUTO** | Marcar palpite, Enviar palpite, Só em movimento, Atraso (50–3000 ms), Jitter (0–500 ms). |
-| **HUMAN** | Humanizer on/off, Perfil (`auto`/`move`/`nomove`/`nmpz`), Offset espacial, Mouse Bézier, Pan/zoom/drag, Máx. partidas/dia. |
+| **HUMAN** | Humanizer on/off, Perfil (`auto`/`move`/`nomove`/`nmpz`), Offset espacial, Mouse Bézier, Pan/zoom/drag, Máx. partidas/dia, Range de score (`off`/`alto`/`medio`/`baixo`/`custom` + min/max), janela de horário UTC, fadiga, parar após derrotas seguidas, pausas (mín/máx) e pausa longa (mín/máx/a cada N). |
 | **PLAY** | Autoplay Quickplay on/off, Modo (`solo`/`team`), Requeue pós-partida, Máx. partidas/hora (1–60), Cooldown (0–900 s), Parar após derrotas (0–10; 0 desliga), Modo legit, Legit modo (`vitorias`/`partidas`), Legit a cada (1–20); cartões de estatísticas (inclui ciclo legit, cedidas e próxima cedida) e partida atual. |
 | **CUSTOM** | Reagir no chat (emojis), Modo (`espelhar`/`gg`/`aleatório`), Chance (0–100%) e Cooldown (5–120 s). |
 | **META** | Tier list de 42 países em tiers S/A/B/C com placas, direção, paisagem, bollards, linhas de estrada e dica; busca local PT/EN e filtro por tier. |
@@ -413,6 +413,8 @@ Humanizer v1 (ativado com `--human`; perfil via `--human-profile auto|move|nomov
 - **Mouse**: trajetória Bézier (8–28 passos) com overshoot e micro-pausas; pressão de botão 60–140 ms.
 - **Ações no street view**: pan/zoom/drag no Move (1–3 ações), só pan/zoom no No Move, nenhuma no NMPZ (quando `human.actions` está ligado).
 - Controle `human.max_daily` limita partidas por dia com humanizer.
+- **Range + sessão realista (Etapa 3)**: `human.range` (`off`/`alto 4300–4800`/`medio 2800–4300`/`baixo 1000–2800`/`custom`) sorteia a pontuação-alvo dentro da janela com curva por perfil de erro (`nomove`→cuidadoso, `nmpz`→errático, `move`→equilibrado); `SessaoHumanizada` respeita janela de horário UTC, limite diário, cansaço (pausas até 1,5× após `fadiga_apos` partidas), pausa longa a cada N partidas e parada após `max_derrotas` derrotas seguidas; personalidade por sessão varia reação/mouse/câmera/pausa. Flags de host equivalentes: `--human-range`, `--human-range-min/max`, `--human-janela-inicio/fim`, `--human-fadiga-apos`, `--human-max-derrotas`, `--human-pausa-min/max`, `--human-pausa-longa-min/max/apos`, `--human-max-daily`, `--human-offset/mouse/actions`.
+- **Stealth (A2)**: o root do overlay recebe ID aleatório (`r` + 16 hex) e marcador `data-gg-host`; com `cfg.streamer` o host é removido do DOM e HUD/dica são limpos (reatachado ao desligar); a porta CDP do Chrome auxiliar (`--maps-port 0`) e o perfil temporário são aleatórios por execução, e `iniciar-steam.ps1` sorteia porta livre + `--js-flags=--random-seed=<aleatório>` quando `-Porta 0` (default).
 
 ---
 
@@ -536,7 +538,7 @@ Códigos de saída do host: `0` encerramento gracioso (inclui flag de parada/`--
 
 Resumo (detalhes, horários, contagens e limitações em [docs/TESTES.md](docs/TESTES.md)):
 
-- **Testes unitários**: `npm test` → **288 testes, 288 pass, 0 fail** (inclui `tests/core.test.mts`, `tests/features.test.mts`, `tests/i18n-meta.test.mts`, `tests/host-cdp.test.mts`, `tests/host-modulos.test.mts`, `tests/resolver.test.mts` e `tests/etapa2.test.mts`).
+- **Testes unitários**: `npm test` → **293 testes, 293 pass, 0 fail** (inclui `tests/core.test.mts`, `tests/features.test.mts`, `tests/i18n-meta.test.mts`, `tests/host-cdp.test.mts`, `tests/host-modulos.test.mts`, `tests/resolver.test.mts` e `tests/etapa2.test.mts`).
 - **i18n PT/EN, aba META, hub local e single-flight do Resolver (v1.2.0)**: cobertos por testes unitários e HTTP (validação de token/rate limit/corpo, allow-list, patch estrito, endpoints do dashboard e HTML da central), além dos 288 testes no total.
 - **Modo legit e perfis Team/No Move/NMPZ (2026-12-24)**: implementados e cobertos por testes unitários e `-DryRun` do iniciador; a verificação ao vivo ficou bloqueada pela restrição da conta em Multiplayer até 31/12/2026 (Quickplay/Competitive exigem conta liberada/assinatura), então o ciclo real desses modos ainda não foi observado em partida.
 - **Validação do menu**: `npm run validate:menu` → OK (artefatos de auditoria do plano de desenvolvimento; fora do pacote).
@@ -668,7 +670,7 @@ npm ci                                # instala devDependencies (esbuild, typesc
 npm run build                         # tsc -> dist/host, dist/resolver, dist/core (modulos)
 npm run build:core                    # esbuild -> dist/core/core.js (bundle IIFE)
 npm run build:ext                     # esbuild -> extension/dist/* + build-manifest.json (copia core.js)
-npm test                              # build:test + node --test (288 testes)
+npm test                              # build:test + node --test (293 testes)
 npm run empacotar                     # baixa/verifica Node portatil + staging limpo + release/geoguessr-menu-v<versao>.zip deterministico
 npm run build:installer               # empacota de novo + gera release/geoguessr-menu-v<versao>-setup.exe (payload AES-256 + HMAC-SHA256)
 ```

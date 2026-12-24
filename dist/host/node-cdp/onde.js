@@ -23,6 +23,18 @@ import { ClienteCDP } from "./cdp.js";
 export const ONDE_TIMEOUT_PADRAO_MS = 8000;
 export const ONDE_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
 export const ONDE_PORTA_PADRAO = 9333;
+/** Porta CDP aleatoria do Chrome auxiliar (9300..9899) para evitar fingerprint da 9333 fixa. */
+export function escolherPortaOnde(aleatorio = Math.random) {
+    let r = 0;
+    try {
+        r = aleatorio();
+    }
+    catch {
+        r = 0;
+    }
+    const f = Number.isFinite(r) ? Math.min(0.999999, Math.max(0, r)) : 0;
+    return 9300 + Math.floor(f * 600);
+}
 export const ONDE_POLL_MS = 200;
 export const ONDE_MAX_TEXTO = 120;
 export const ONDE_CHROME_PADRAO = "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe";
@@ -188,9 +200,10 @@ export class BuscadorOnde {
     #fechando = null;
     constructor(opcoes = {}) {
         this.#chromePath = opcoes.chromePath ?? ONDE_CHROME_PADRAO;
-        this.#porta = opcoes.porta ?? ONDE_PORTA_PADRAO;
+        this.#porta = opcoes.porta === undefined || opcoes.porta === 0 ? escolherPortaOnde() : opcoes.porta;
         this.#timeoutMs = Math.max(500, opcoes.timeoutMs ?? ONDE_TIMEOUT_PADRAO_MS);
-        this.#perfilDir = opcoes.perfilDir ?? join(tmpdir(), "gg-onde-profile");
+        const sufixoPerfil = `${process.pid}-${Math.floor(Math.random() * 0xffffffff).toString(16)}`;
+        this.#perfilDir = opcoes.perfilDir ?? join(tmpdir(), `gg-onde-profile-${sufixoPerfil}`);
         this.#hl = opcoes.hl ?? "pt-BR";
         this.#log = opcoes.log ?? null;
         this.#existeChrome = opcoes.existeChrome ?? existsSync;

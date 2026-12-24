@@ -9,7 +9,30 @@
 import { ABAS, ABAS_AVANCADAS, ABAS_ESTUDO, ASAR, BLOCOS_PAINEL, CONTROLES, DICA_MS, NOTAS_ABA, PRESETS, STEAM_APPID, VERSOES_APP, controleEhBasico, detectarPreset, dicaControle, distanciaPalpiteM, estadoCabecalho, formatarCoord, formatarDistancia, formatarLatencia, haversineM, lerControle, montarLinhasHud, normalizarLng, projetarMercator, resumoAsar, resumoContadores, resumoVersoes, rotuloFonte, rotuloTecla, teclaDoEvento, truncarPanoId, } from "./nucleo.js";
 import { dicaControleLang, detalheControleLang, introLang, notaLang, presetTextoLang, rotuloAbaLang, rotuloControleLang, rotuloOpcaoLang, t, } from "./i18n.js";
 import { PAISES_META, TIERS_META, buscarPaisesMeta, nomePaisMeta, textoMeta, } from "./tierlist.js";
-const ID_HOST = "gg-core-root";
+/**
+ * Id aleatório do host no DOM: evita fingerprint por id fixo. Usa
+ * crypto.getRandomValues quando disponível e cai para Math.random.
+ */
+export function gerarIdHost() {
+    const c = globalThis.crypto;
+    if (c && typeof c.getRandomValues === "function") {
+        try {
+            const bytes = new Uint8Array(8);
+            c.getRandomValues(bytes);
+            let out = "r";
+            for (let i = 0; i < bytes.length; i++)
+                out += (bytes[i] ?? 0).toString(16).padStart(2, "0");
+            return out;
+        }
+        catch {
+            // fallback abaixo
+        }
+    }
+    let out = "r";
+    for (let i = 0; i < 16; i++)
+        out += Math.floor(Math.random() * 16).toString(16);
+    return out;
+}
 /** Rótulos claros no painel; o id interno das abas continua o mesmo. */
 const ROTULOS_ABAS = {
     locator: "Localizar",
@@ -64,6 +87,7 @@ const ROTULOS_OPCOES = {
     "loc.source": { "keyless-rpc": "Keyless (automático)", manual: "Manual", cache: "Somente cache" },
     "map.style": { pin: "Pin", circle: "Círculo", crosshair: "Mira" },
     "human.perfil": { auto: "Automático", move: "Move", nomove: "No Move", nmpz: "NMPZ" },
+    "human.range": { off: "Desligado", alto: "Alto (4300–4800)", medio: "Médio (2800–4300)", baixo: "Baixo (1000–2800)", custom: "Personalizado" },
     "play.mode": { solo: "Solo", team: "Team (2v2)", daily: "Daily", competitive: "Competitive" },
     "play.legit_mode": { vitorias: "Vitórias", partidas: "Partidas" },
     "custom.mode": { espelhar: "Espelhar oponente", gg: "GG", aleatorio: "Aleatório" },
@@ -725,7 +749,8 @@ function htmlPainel(lang) {
 }
 export function criarUi(doc, acoes, configInicial) {
     const host = doc.createElement("div");
-    host.id = ID_HOST;
+    host.id = gerarIdHost();
+    host.setAttribute("data-gg-host", "1");
     host.style.cssText =
         "all: initial; position: fixed; top: 0; left: 0; width: 0; height: 0; z-index: 2147483647;";
     const shadow = host.attachShadow({ mode: "closed" });
@@ -739,6 +764,7 @@ export function criarUi(doc, acoes, configInicial) {
     shadow.appendChild(wrap);
     const destino = doc.body ?? doc.documentElement;
     destino.appendChild(host);
+    let anexado = true;
     let abaAtiva = "locator";
     let painelAberto = false;
     let removido = false;
@@ -1313,29 +1339,66 @@ export function criarUi(doc, acoes, configInicial) {
             }
         }, DICA_MS);
     }
+    function limparHudStreamer() {
+        const hud = q("[data-hud]");
+        if (hud) {
+            hud.style.display = "none";
+            hud.classList.toggle("off", false);
+        }
+        setTexto("[data-hud-l1]", "");
+        setTexto("[data-hud-l2]", "");
+        const dicaEl = q("[data-dica]");
+        if (dicaEl) {
+            dicaEl.style.display = "none";
+            dicaEl.textContent = "";
+        }
+        if (dicaTimer !== null) {
+            clearTimeout(dicaTimer);
+            dicaTimer = null;
+        }
+    }
     function atualizar(estado, config, extras = {}) {
         if (removido)
             return;
         ultimoEstado = estado;
         ultimaConfig = config;
         ultimosExtras = extras;
+        const streamer = config.cfg.streamer === true;
+        if (streamer) {
+            // Modo streamer: remove o host do DOM (não só esconde) e apaga HUD/dica.
+            // O atalho do painel e o kill switch (F9) seguem ativos no listener global.
+            if (painelAberto)
+                fechar();
+            limparHudStreamer();
+            if (anexado) {
+                try {
+                    host.remove();
+                }
+                catch {
+                    // host já removido
+                }
+                anexado = false;
+            }
+            return;
+        }
+        if (!anexado) {
+            try {
+                destino.appendChild(host);
+                anexado = true;
+            }
+            catch {
+                // sem destino no DOM: segue invisível até o próximo update
+            }
+        }
         const lang = langDe(config);
         if (lang !== idiomaRenderizado)
             trocarIdiomaRender(lang);
         const linhas = montarLinhasHud(estado, config);
-        const streamer = config.cfg.streamer === true;
-        // Modo streamer: tela limpa — HUD some e o painel fecha sozinho; o kill
-        // switch (F9) e o atalho do painel continuam funcionando para desligar.
-        if (streamer && painelAberto)
-            fechar();
         const hud = q("[data-hud]");
         if (hud) {
-            hud.style.display = estado.ativo && !estado.morto && config.loc.hud && !streamer ? "block" : "none";
+            hud.style.display = estado.ativo && !estado.morto && config.loc.hud ? "block" : "none";
             hud.classList.toggle("off", config.loc.on !== true);
         }
-        const dicaEl = q("[data-dica]");
-        if (streamer && dicaEl)
-            dicaEl.style.display = "none";
         setTexto("[data-hud-l1]", linhas.linha1);
         setTexto("[data-hud-l2]", linhas.linha2);
         atualizarDicaHud(estado, config, extras);
@@ -1373,6 +1436,8 @@ export function criarUi(doc, acoes, configInicial) {
     }
     function abrir() {
         if (removido)
+            return;
+        if (ultimaConfig.cfg.streamer === true)
             return;
         painelAberto = true;
         setDisplay("[data-painel]", true);
@@ -1625,7 +1690,16 @@ export function criarUi(doc, acoes, configInicial) {
             shadow.removeEventListener("click", aoClicar);
             shadow.removeEventListener("change", aoMudar);
             shadow.removeEventListener("input", aoInput);
-            host.remove();
+            if (anexado) {
+                try {
+                    host.remove();
+                }
+                catch {
+                    // host já fora do DOM
+                }
+                anexado = false;
+            }
+            limparHudStreamer();
         },
     };
 }
@@ -1657,4 +1731,4 @@ export function baixarTexto(doc, nome, texto, tipo = "application/json") {
         return false;
     }
 }
-export const ID_HOST_CORE = ID_HOST;
+export const MARCA_HOST_CORE = "data-gg-host";

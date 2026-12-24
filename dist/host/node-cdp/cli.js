@@ -18,7 +18,7 @@ export const USO_HOST = `Uso: node dist/host/node-cdp/cli.js [opcoes]
   --once                     encerra apos entregar 1 pano resolvido
   --onde / --no-onde         rotulo do Google Maps no HUD (default: ligado)
   --chrome <exe>             Chrome usado pelo onde (default ${ONDE_CHROME_PADRAO})
-  --maps-port <n>            porta CDP do Chrome aux do onde (default ${ONDE_PORTA_PADRAO})
+  --maps-port <n>            porta CDP do Chrome aux do onde (0 = livre/aleatoria; default ${ONDE_PORTA_PADRAO})
   --onde-timeout-ms <n>      timeout de cada consulta do onde em ms (default ${ONDE_TIMEOUT_PADRAO_MS})
   --auto-pin / --no-auto-pin       arma AUTO-PIN no Core (default: desligado)
   --auto-submit / --no-auto-submit clica GUESS apos o pino (default: desligado; v1)
@@ -27,6 +27,22 @@ export const USO_HOST = `Uso: node dist/host/node-cdp/cli.js [opcoes]
   --auto-jitter <n>          jitter do AUTO-PIN em ms, 0..500 (default 120)
   --human / --no-human       Humanizer v1: timing/offset/mouse humanos (default: desligado)
   --human-profile <p>        perfil auto|move|nomove|nmpz (default auto)
+  --human-max-daily <n>      maximo de partidas/dia no humanizer, 1..200 (default 30)
+  --human-offset / --no-human-offset       offset espacial (default ligado)
+  --human-mouse / --no-human-mouse         mouse Bezier (default ligado)
+  --human-actions / --no-human-actions     pan/zoom/drag (default ligado)
+  --human-range <r>          Range de score: off|alto|medio|baixo|custom (default off)
+  --human-range-min <n>      score minimo do Range custom, 0..5000 passo 50 (default 3500)
+  --human-range-max <n>      score maximo do Range custom, 0..5000 passo 50 (default 4700)
+  --human-janela-inicio <h>  inicio da janela de horario UTC, 0..24 (default 0)
+  --human-janela-fim <h>     fim da janela de horario UTC, 0..24 (default 24)
+  --human-fadiga-apos <n>    fadiga apos N partidas no dia, 0..100 (default 10; 0 desliga)
+  --human-max-derrotas <n>   para a sessao apos N derrotas seguidas, 1..10 (default 3)
+  --human-pausa-min <s>      pausa minima entre partidas em s, 0..600 (default 15)
+  --human-pausa-max <s>      pausa maxima entre partidas em s, 0..600 (default 45)
+  --human-pausa-longa-min <s> pausa longa minima em s, 0..1800 (default 60)
+  --human-pausa-longa-max <s> pausa longa maxima em s, 0..1800 (default 180)
+  --human-pausa-longa-apos <n> pausa longa a cada N partidas, 1..50 (default 5)
   --probe / --no-probe       sonda de modo: grava WS/DOM/transicoes em probe-*.jsonl
   --autoplay / --no-autoplay Autoplay Quickplay: fila/ready/requeue (default: desligado)
   --autoplay-mode <m>        solo|team|daily|competitive (default solo)
@@ -72,7 +88,7 @@ export function parseArgsHost(argv) {
         once: false,
         onde: true,
         chromePath: ONDE_CHROME_PADRAO,
-        mapsPort: ONDE_PORTA_PADRAO,
+        mapsPort: 0,
         ondeTimeoutMs: ONDE_TIMEOUT_PADRAO_MS,
         autoPin: false,
         autoSubmit: false,
@@ -81,6 +97,22 @@ export function parseArgsHost(argv) {
         autoJitter: 120,
         human: false,
         humanProfile: "auto",
+        humanMaxDaily: 30,
+        humanOffset: true,
+        humanMouse: true,
+        humanActions: true,
+        humanRange: "off",
+        humanRangeMin: 3500,
+        humanRangeMax: 4700,
+        humanJanelaInicio: 0,
+        humanJanelaFim: 24,
+        humanFadigaApos: 10,
+        humanMaxDerrotas: 3,
+        humanPausaMin: 15,
+        humanPausaMax: 45,
+        humanPausaLongaMin: 60,
+        humanPausaLongaMax: 180,
+        humanPausaLongaApos: 5,
         probe: false,
         autoplay: false,
         autoplayMode: "solo",
@@ -157,6 +189,30 @@ export function parseArgsHost(argv) {
         }
         if (arg === "--no-human") {
             args.human = false;
+            continue;
+        }
+        if (arg === "--human-offset") {
+            args.humanOffset = true;
+            continue;
+        }
+        if (arg === "--no-human-offset") {
+            args.humanOffset = false;
+            continue;
+        }
+        if (arg === "--human-mouse") {
+            args.humanMouse = true;
+            continue;
+        }
+        if (arg === "--no-human-mouse") {
+            args.humanMouse = false;
+            continue;
+        }
+        if (arg === "--human-actions") {
+            args.humanActions = true;
+            continue;
+        }
+        if (arg === "--no-human-actions") {
+            args.humanActions = false;
             continue;
         }
         if (arg === "--probe") {
@@ -310,7 +366,7 @@ export function parseArgsHost(argv) {
                 const v = pegar();
                 if (v === null)
                     return { ok: false, erro: "faltou valor para --maps-port" };
-                const n = inteiro(v, 1, 65535);
+                const n = inteiro(v, 0, 65535);
                 if (n === null)
                     return { ok: false, erro: `--maps-port invalido: ${v}` };
                 args.mapsPort = n;
@@ -344,6 +400,54 @@ export function parseArgsHost(argv) {
                     return { ok: false, erro: `--human-profile invalido: ${v}` };
                 }
                 args.humanProfile = v;
+                break;
+            }
+            case "--human-max-daily":
+            case "--human-range-min":
+            case "--human-range-max":
+            case "--human-janela-inicio":
+            case "--human-janela-fim":
+            case "--human-fadiga-apos":
+            case "--human-max-derrotas":
+            case "--human-pausa-min":
+            case "--human-pausa-max":
+            case "--human-pausa-longa-min":
+            case "--human-pausa-longa-max":
+            case "--human-pausa-longa-apos": {
+                const v = pegar();
+                if (v === null)
+                    return { ok: false, erro: `faltou valor para ${arg}` };
+                const faixas = {
+                    "--human-max-daily": [1, 200, "humanMaxDaily"],
+                    "--human-range-min": [0, 5000, "humanRangeMin"],
+                    "--human-range-max": [0, 5000, "humanRangeMax"],
+                    "--human-janela-inicio": [0, 24, "humanJanelaInicio"],
+                    "--human-janela-fim": [0, 24, "humanJanelaFim"],
+                    "--human-fadiga-apos": [0, 100, "humanFadigaApos"],
+                    "--human-max-derrotas": [1, 10, "humanMaxDerrotas"],
+                    "--human-pausa-min": [0, 600, "humanPausaMin"],
+                    "--human-pausa-max": [0, 600, "humanPausaMax"],
+                    "--human-pausa-longa-min": [0, 1800, "humanPausaLongaMin"],
+                    "--human-pausa-longa-max": [0, 1800, "humanPausaLongaMax"],
+                    "--human-pausa-longa-apos": [1, 50, "humanPausaLongaApos"],
+                };
+                const faixa = faixas[arg];
+                if (faixa === undefined)
+                    return { ok: false, erro: `flag desconhecida: ${arg}` };
+                const n = inteiro(v, faixa[0], faixa[1]);
+                if (n === null)
+                    return { ok: false, erro: `${arg} invalido: ${v}` };
+                args[faixa[2]] = n;
+                break;
+            }
+            case "--human-range": {
+                const v = pegar();
+                if (v === null)
+                    return { ok: false, erro: "faltou valor para --human-range" };
+                if (v !== "off" && v !== "alto" && v !== "medio" && v !== "baixo" && v !== "custom") {
+                    return { ok: false, erro: `--human-range invalido: ${v}` };
+                }
+                args.humanRange = v;
                 break;
             }
             case "--autoplay-mode": {
@@ -555,6 +659,22 @@ async function main() {
         autoJitter: args.autoJitter,
         human: args.human,
         humanProfile: args.humanProfile,
+        humanMaxDaily: args.humanMaxDaily,
+        humanOffset: args.humanOffset,
+        humanMouse: args.humanMouse,
+        humanActions: args.humanActions,
+        humanRange: args.humanRange,
+        humanRangeMin: args.humanRangeMin,
+        humanRangeMax: args.humanRangeMax,
+        humanJanelaInicio: args.humanJanelaInicio,
+        humanJanelaFim: args.humanJanelaFim,
+        humanFadigaApos: args.humanFadigaApos,
+        humanMaxDerrotas: args.humanMaxDerrotas,
+        humanPausaMin: args.humanPausaMin,
+        humanPausaMax: args.humanPausaMax,
+        humanPausaLongaMin: args.humanPausaLongaMin,
+        humanPausaLongaMax: args.humanPausaLongaMax,
+        humanPausaLongaApos: args.humanPausaLongaApos,
         probe: args.probe,
         autoplay: args.autoplay,
         autoplayMode: args.autoplayMode,

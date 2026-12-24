@@ -12,7 +12,7 @@
 
 > **100% keyless** · no API key · no injection · no telemetry · no admin · **PT/EN** · [README em português](README.md)
 
-| `288` unit tests | `Node 24.15.0` portable runtime bundled | `Steam` app 3478870 | `Chrome/Edge` ≥ 116 |
+| `293` unit tests | `Node 24.15.0` portable runtime bundled | `Steam` app 3478870 | `Chrome/Edge` ≥ 116 |
 |---|---|---|---|
 | `node:test`, 0 fail | `node\node.exe` SHA-256 verified | CDP host + Core | MV3 extension |
 
@@ -81,7 +81,7 @@ In either option, the first-session tip shows in the HUD for ~10 s (`RShift pain
 - **Local dashboard and hub**: dark dashboard at `http://127.0.0.1:8765/` (KPIs, heatmap, country performance, urgency/time, autoplay, map clicks and rounds) plus a **Control Center** card (autoplay on/off, pause/resume, preset/mode/legit/emoji/language, status and recent logs) backed by `POST /api/hub`. Telemetry JSONL, PNG+JSON snapshots, optional webhook and a local HTTP bridge (`127.0.0.1:8787`).
 - **Streamer mode and kill switch**: `--streamer` hides HUD/panel/tip; `F9` tears down the overlay and stops work immediately.
 - **Verifiable distribution**: deterministic ZIP with `ARQUIVOS.sha256` and an `.exe` installer whose payload is encrypted with **AES-256-CBC + HMAC-SHA256** (PBKDF2-HMAC-SHA256, 100k iterations), decrypted only in memory after HMAC validation; ZIP and `.exe` hashes ship as release assets.
-- **Quality**: 288 unit tests (`node:test`), TypeScript/esbuild builds, GitHub Actions CI (tests, builds, `core.js` parity, keyless/browser-safe guards) and recorded live verification in [docs/TESTES.md](docs/TESTES.md).
+- **Quality**: 293 unit tests (`node:test`), TypeScript/esbuild builds, GitHub Actions CI (tests, builds, `core.js` parity, keyless/browser-safe guards) and recorded live verification in [docs/TESTES.md](docs/TESTES.md).
 - **MV3 browser extension**: ships the same Core bundle plus a keyless service worker resolver and a bridge that detects the page `panoId`.
 
 ---
@@ -189,7 +189,7 @@ Held keys do not repeat; invalid or reserved keybinds (`F3`, `F4`, `F7`) are rej
 | **LOCATOR** | Resolve pano (F3), Source (`keyless-rpc`), Cache by panoId, TTL (1–168 h), Confirm pano, Pano HUD (F4), Decimals (4/5/6), Country; last-resolution summary with panoId, coordinates, country, where, confidence, latency and guess/distance. |
 | **MAP** | Marker, Guess line, Distance, Zoom (1–6), Style — all 5 visible in basic mode too. |
 | **AUTO** | Mark guess, Send guess, Move only, Delay (50–3000 ms), Jitter (0–500 ms). |
-| **HUMAN** | Humanizer on/off, Profile (`auto`/`move`/`nomove`/`nmpz`), Spatial offset, Bezier mouse, Pan/zoom/drag, Max matches/day. |
+| **HUMAN** | Humanizer on/off, Profile (`auto`/`move`/`nomove`/`nmpz`), Spatial offset, Bezier mouse, Pan/zoom/drag, Max matches/day, Score range (`off`/`alto`/`medio`/`baixo`/`custom` + min/max), UTC time window, fatigue, stop after loss streak, pauses (min/max) and long pause (min/max/every N). |
 | **PLAY** | Autoplay Quickplay on/off, Mode (`solo`/`team`), Requeue after match, Max matches/hour (1–60), Cooldown (0–900 s), Stop after losses (0–10; 0 disables), Legit mode, Legit by (`vitorias`/`partidas`), Cede every (1–20); stats cards and current match. |
 | **CUSTOM** | React in chat (emojis), Mode (`espelhar`/`gg`/`aleatorio`), Chance (0–100%) and Cooldown (5–120 s). |
 | **META** | 42-country tier list (S/A/B/C) with plates, driving side, landscape, bollards, road lines and clue; local PT/EN search and tier filter. |
@@ -215,6 +215,8 @@ With `--dashboard-port 8765`, `http://127.0.0.1:8765/` (and `/api/dados`) render
 - **Move only** (`auto.only_move`, default on): only acts on Move rounds; disable it for No Move/NMPZ.
 - `--auto-delay` (default 400 ms) and `--auto-jitter` (default 120 ms) control timing.
 - Humanizer v1 (`--human`, `--human-profile auto|move|nomove|nmpz`): spatial offset per profile (never 0 m), lognormal 1.5–6 s timing, Bezier mouse with overshoot, 60–140 ms press, Street View camera actions (Move 1–3, No Move pan/zoom only, NMPZ none), minimap gestures and an exact final click. `human.max_daily` caps matches per day.
+- **Range + realistic session (Stage 3)**: `human.range` (`off`/`alto 4300–4800`/`medio 2800–4300`/`baixo 1000–2800`/`custom`) draws the target score inside the window with a per-error-profile curve (`nomove`→careful, `nmpz`→erratic, `move`→balanced); `SessaoHumanizada` enforces the UTC time window, daily cap, fatigue (pauses up to 1.5× after `fadiga_apos` matches), a long pause every N matches and stopping after `max_derrotas` straight losses; a per-session personality varies reaction/mouse/camera/pause. Host flags: `--human-range`, `--human-range-min/max`, `--human-janela-inicio/fim`, `--human-fadiga-apos`, `--human-max-derrotas`, `--human-pausa-min/max`, `--human-pausa-longa-min/max/apos`, `--human-max-daily`, `--human-offset/mouse/actions`.
+- **Stealth (A2)**: the overlay root gets a random ID (`r` + 16 hex) and a `data-gg-host` marker; with `cfg.streamer` the host is removed from the DOM and HUD/tip are cleared (reattached when turned off); the auxiliary Chrome CDP port (`--maps-port 0`) and temp profile are randomized per run, and `iniciar-steam.ps1` picks a free port + `--js-flags=--random-seed=<random>` when `-Porta 0` (default).
 
 ---
 
@@ -246,7 +248,7 @@ Exit codes: `0` graceful shutdown, `1` invalid arguments, `2` CDP unreachable or
 
 ## Testing status
 
-- **Unit tests**: `npm test` → **288 tests, 288 pass, 0 fail** (`core`, `features`, `etapa2`, `i18n-meta`, `host-cdp`, `host-modulos`, `resolver`).
+- **Unit tests**: `npm test` → **293 tests, 293 pass, 0 fail** (`core`, `features`, `etapa2`, `i18n-meta`, `host-cdp`, `host-modulos`, `resolver`).
 - **v1.2.0 features**: PT/EN i18n, META tier list, dashboard hub (`POST /api/hub`) and resolver single-flight are unit/HTTP tested (token, rate limit, body limit, allow-list, strict config patch, HTML card).
 - **Legit mode, Team, No Move/NMPZ**: implemented and covered by unit tests and launcher `-DryRun`; live multiplayer verification is blocked by the account restriction until 2026-12-31 (Quickplay/Competitive need a cleared account/subscription), so the real match cycle has not been observed yet.
 - **Live STEAM playtests** (2026-12-17 and 2026-12-24) and full limitations are recorded in [docs/TESTES.md](docs/TESTES.md). Kill switch `F9` was exercised live on 2026-12-24 on the singleplayer daily challenge. The installer has no commercial code-signing certificate, so SmartScreen may warn; verify the release hashes instead.
@@ -260,7 +262,7 @@ npm ci                                # devDependencies (esbuild, typescript, @t
 npm run build                         # tsc -> dist/host, dist/resolver, dist/core
 npm run build:core                    # esbuild -> dist/core/core.js (IIFE bundle)
 npm run build:ext                     # esbuild -> extension/dist/* + build-manifest.json
-npm test                              # build:test + node --test (288 tests)
+npm test                              # build:test + node --test (293 tests)
 npm run empacotar                     # portable Node + clean staging + deterministic release ZIP
 npm run build:installer               # packs again + builds encrypted release .exe
 ```

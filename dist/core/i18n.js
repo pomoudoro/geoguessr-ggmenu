@@ -112,6 +112,10 @@ const TEXTOS = {
         "O Humanizer só age com o Humanizer ligado; o driver de teste (400–520 ms) continua intacto.",
         "The Humanizer only acts when enabled; the test driver (400–520 ms) stays untouched.",
     ],
+    "ui.rangeResumo": [
+        "Range {range} · score {min}–{max}",
+        "Range {range} · score {min}–{max}",
+    ],
     "ui.estadoCore": ["Estado do Core", "Core state"],
     "ui.copiarDiag": ["Copiar diagnóstico", "Copy diagnostics"],
     "ui.copiarDiagTitle": [
@@ -260,8 +264,8 @@ const TEXTOS = {
     ],
     "intro.human.titulo": ["Humanizer", "Humanizer"],
     "intro.human.descricao": [
-        "Humaniza timing, offset, mouse e gestos — só age com auto-pin/GUESS ligados. Desligado no Legit.",
-        "Humanizes timing, offset, mouse and gestures — only acts with auto-pin/GUESS on. Off in Legit.",
+        "Humaniza timing, offset, Range de score, mouse e gestos; sessão realista com janela, fadiga, pausas e limites — só age com auto-pin/GUESS ligados. Desligado no Legit.",
+        "Humanizes timing, offset, score Range, mouse and gestures; realistic session with time window, fatigue, breaks and limits — only acts with auto-pin/GUESS on. Off in Legit.",
     ],
     "intro.play.titulo": ["Autoplay Quickplay e Daily", "Quickplay and Daily Autoplay"],
     "intro.play.descricao": [
@@ -301,8 +305,8 @@ const TEXTOS = {
         "defaults off; only_move requires move mode; server-side validation",
     ],
     "nota.human": [
-        "perfis move/nomove/nmpz: offset 20-400 m + cauda rara, timing 1.5-6 s, mouse Bezier, pan/zoom/drag",
-        "move/nomove/nmpz profiles: 20-400 m offset + rare tail, 1.5-6 s timing, Bezier mouse, pan/zoom/drag",
+        "perfis move/nomove/nmpz: offset 20-400 m + cauda rara, timing 1.5-6 s, mouse Bezier, pan/zoom/drag; Range de score e sessao realista (janela, fadiga, pausas, limite diario/derrotas)",
+        "move/nomove/nmpz profiles: 20-400 m offset + rare tail, 1.5-6 s timing, Bezier mouse, pan/zoom/drag; score Range and realistic session (window, fatigue, breaks, daily/loss limits)",
     ],
     "nota.play": [
         "Quickplay solo/team: fila, ready-check, requeue com cooldown, teto por hora e parada por derrotas; modo legit cede 1 partida por ciclo (N vitorias ou N partidas); F7 pausa",
@@ -371,7 +375,7 @@ export function t(lang, chave, vars) {
 // ---------------------------------------------------------------------------
 // Catalogos traduzidos (controles, tooltips, opcoes, presets)
 // ---------------------------------------------------------------------------
-/** Rotulo EN de cada um dos 46 controles (PT canonico continua em CONTROLES). */
+/** Rotulo EN de cada um dos 58 controles (PT canonico continua em CONTROLES). */
 export const ROTULOS_CONTROLES_EN = {
     "loc.on": "Resolve pano",
     "loc.source": "Source",
@@ -397,6 +401,18 @@ export const ROTULOS_CONTROLES_EN = {
     "human.mouse": "Bezier mouse",
     "human.actions": "Pan/zoom/drag",
     "human.max_daily": "Max matches/day",
+    "human.range": "Score range",
+    "human.range_min": "Range min",
+    "human.range_max": "Range max",
+    "human.janela_inicio": "Window start",
+    "human.janela_fim": "Window end",
+    "human.fadiga_apos": "Fatigue after",
+    "human.max_derrotas": "Stop after losses",
+    "human.pausa_min": "Break min",
+    "human.pausa_max": "Break max",
+    "human.pausa_longa_min": "Long break min",
+    "human.pausa_longa_max": "Long break max",
+    "human.pausa_longa_apos": "Long break every",
     "play.on": "Autoplay Quickplay",
     "play.mode": "Mode",
     "play.requeue": "Requeue after match",
@@ -424,7 +440,7 @@ export const ROTULOS_CONTROLES_EN = {
 export const DETALHES_CONTROLES_EN = {
     "auto.submit": "clicks GUESS automatically",
 };
-/** Tooltip EN de cada um dos 46 controles. */
+/** Tooltip EN de cada um dos 58 controles. */
 export const TOOLTIPS_CONTROLES_EN = {
     "loc.on": "Automatically resolves the round panoId through the keyless route (F3 toggles).",
     "loc.source": "Resolution source: keyless-rpc is the only network source (GetMetadata without API key); manual and cache are local indicators.",
@@ -450,6 +466,18 @@ export const TOOLTIPS_CONTROLES_EN = {
     "human.mouse": "Moves the mouse on a Bezier curve with overshoot and micro-pauses.",
     "human.actions": "Performs pan/zoom/drag in Street View according to the round type.",
     "human.max_daily": "Maximum matches per day with the humanizer on (1-200).",
+    "human.range": "Plausible score Range per round: off (profile offset), alto (4300-4800), medio (2800-4300), baixo (1000-2800) or custom; the target score becomes a distance on the map.",
+    "human.range_min": "Minimum score for the custom Range (0-5000, step 50). Moving one slider clamps the other to keep min <= max and switches Range to custom.",
+    "human.range_max": "Maximum score for the custom Range (0-5000, step 50). Moving one slider clamps the other to keep min <= max and switches Range to custom.",
+    "human.janela_inicio": "Start of the allowed time window in UTC hours (0-24); with end <= start the window is off (24 h).",
+    "human.janela_fim": "End of the allowed time window in UTC hours (0-24); outside it the session pauses.",
+    "human.fadiga_apos": "After N matches in the day, breaks between matches grow up to 1.5x (0 disables).",
+    "human.max_derrotas": "The session stops after N consecutive losses (1-10).",
+    "human.pausa_min": "Minimum break between matches, in seconds (0-600).",
+    "human.pausa_max": "Maximum break between matches, in seconds (0-600).",
+    "human.pausa_longa_min": "Minimum long break every N matches, in seconds (0-1800).",
+    "human.pausa_longa_max": "Maximum long break every N matches, in seconds (0-1800).",
+    "human.pausa_longa_apos": "Every N matches the session adds a long break (1-50).",
     "play.on": "Turns on Autoplay Quickplay in the Core; the host must be started with --autoplay (-Auto) for the queue to run.",
     "play.mode": "Queue mode: solo (solo Quickplay), team (Team Duels 2v2), daily (free Daily Challenge, once a day) or competitive (ranked Duels, opt-in, 3 duels with PLAY NEXT DUEL).",
     "play.requeue": "After the result screen, waits for the cooldown and clicks Play again.",
@@ -478,6 +506,7 @@ export const ROTULOS_OPCOES_EN = {
     "loc.source": { "keyless-rpc": "Keyless (automatic)", manual: "Manual", cache: "Cache only" },
     "map.style": { pin: "Pin", circle: "Circle", crosshair: "Crosshair" },
     "human.perfil": { auto: "Automatic", move: "Move", nomove: "No Move", nmpz: "NMPZ" },
+    "human.range": { off: "Off", alto: "High (4300-4800)", medio: "Medium (2800-4300)", baixo: "Low (1000-2800)", custom: "Custom" },
     "play.mode": { solo: "Solo", team: "Team (2v2)", daily: "Daily", competitive: "Competitive" },
     "play.legit_mode": { vitorias: "Wins", partidas: "Matches" },
     "custom.mode": { espelhar: "Mirror opponent", gg: "GG", aleatorio: "Random" },

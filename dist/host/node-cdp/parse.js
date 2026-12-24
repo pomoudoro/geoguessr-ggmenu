@@ -515,7 +515,7 @@ export function montarExpressaoSondaTela(opcoes = {}) {
         if (mt) { timerRodada = { texto: tt, restanteS: Number(mt[1]) * 60 + Number(mt[2]) }; break; }
       }
     } catch (e) { timerRodada = null; }
-    return { ok: true, href: String(location.href || ""), titulo: String(document.title || ""), texto: textoPagina, botoes, guessPresente, miniMapaPresente, esperaTeammate, timerRodada, corePresente: !!(window.__GG_CORE__), overlayPresente: !!document.getElementById("gg-core-root"), viewport: { width: window.innerWidth || 0, height: window.innerHeight || 0 }, agoraMs: Date.now() };
+    return { ok: true, href: String(location.href || ""), titulo: String(document.title || ""), texto: textoPagina, botoes, guessPresente, miniMapaPresente, esperaTeammate, timerRodada, corePresente: !!(window.__GG_CORE__), overlayPresente: !!(typeof document.querySelector === "function" && document.querySelector("[data-gg-host]")), viewport: { width: window.innerWidth || 0, height: window.innerHeight || 0 }, agoraMs: Date.now() };
   } catch (e) {
     return { ok: false, href: "", titulo: "", texto: "", botoes: [], guessPresente: false, miniMapaPresente: false, esperaTeammate: false, timerRodada: null, corePresente: false, overlayPresente: false, viewport: null, agoraMs: null };
   } })()`;

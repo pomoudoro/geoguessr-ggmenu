@@ -746,3 +746,31 @@ test("cli host: flags novas de streamer, webhook, ponte, dashboard, snapshots e 
     assert.equal(r.ok, false, `esperava erro para ${argv.join(" ")}`);
   }
 });
+
+test("hub human S3: valida range e sessao e rejeita fora de faixa", () => {
+  const ok = validarPatchConfigHub({
+    human: {
+      on: true, perfil: "move", offset: false, mouse: true, actions: false, max_daily: 12,
+      range: "custom", range_min: 1500, range_max: 4200, janela_inicio: 8, janela_fim: 22,
+      fadiga_apos: 5, max_derrotas: 4, pausa_min: 10, pausa_max: 30,
+      pausa_longa_min: 60, pausa_longa_max: 180, pausa_longa_apos: 6,
+    },
+  });
+  assert.equal(ok.ok, true);
+  if (ok.ok) {
+    assert.equal(ok.patch.human?.range, "custom");
+    assert.equal(ok.patch.human?.range_min, 1500);
+    assert.equal(ok.patch.human?.offset, false);
+    assert.equal(ok.patch.human?.pausa_longa_apos, 6);
+  }
+  for (const invalido of [
+    { human: { range: "extremo" } },
+    { human: { range_min: 5001 } },
+    { human: { janela_fim: 25 } },
+    { human: { max_derrotas: 0 } },
+    { human: { pausa_longa_apos: 0 } },
+    { human: { offset: "sim" } },
+  ]) {
+    assert.equal(validarPatchConfigHub(invalido).ok, false, JSON.stringify(invalido));
+  }
+});

@@ -387,6 +387,40 @@ test("expressoes AUTO: instalar com binding, palpite, config explicita e prontid
   assert.ok(!armada.includes("<"), "sem < cru");
 });
 
+test("parseArgsHost: flags S3 do humanizer (range e sessao)", () => {
+  const r = parseArgsHost([
+    "--human", "--human-range", "custom", "--human-range-min", "1200", "--human-range-max", "2600",
+    "--human-janela-inicio", "9", "--human-janela-fim", "23", "--human-fadiga-apos", "4",
+    "--human-max-derrotas", "5", "--human-pausa-min", "10", "--human-pausa-max", "30",
+    "--human-pausa-longa-min", "120", "--human-pausa-longa-max", "240", "--human-pausa-longa-apos", "7",
+    "--human-max-daily", "12", "--no-human-offset", "--no-human-mouse", "--no-human-actions",
+  ]);
+  assert.equal(r.ok, true);
+  if (r.ok) {
+    assert.equal(r.args.humanRange, "custom");
+    assert.equal(r.args.humanRangeMin, 1200);
+    assert.equal(r.args.humanRangeMax, 2600);
+    assert.equal(r.args.humanJanelaInicio, 9);
+    assert.equal(r.args.humanJanelaFim, 23);
+    assert.equal(r.args.humanFadigaApos, 4);
+    assert.equal(r.args.humanMaxDerrotas, 5);
+    assert.equal(r.args.humanPausaMin, 10);
+    assert.equal(r.args.humanPausaMax, 30);
+    assert.equal(r.args.humanPausaLongaMin, 120);
+    assert.equal(r.args.humanPausaLongaMax, 240);
+    assert.equal(r.args.humanPausaLongaApos, 7);
+    assert.equal(r.args.humanMaxDaily, 12);
+    assert.equal(r.args.humanOffset, false);
+    assert.equal(r.args.humanMouse, false);
+    assert.equal(r.args.humanActions, false);
+  }
+  assert.equal(parseArgsHost(["--human-range", "x"]).ok, false);
+  assert.equal(parseArgsHost(["--human-range-min", "6000"]).ok, false);
+  assert.equal(parseArgsHost(["--human-janela-fim", "25"]).ok, false);
+  assert.ok(USO_HOST.includes("--human-range"));
+  assert.ok(USO_HOST.includes("--human-janela-inicio"));
+});
+
 test("parseArgsHost: defaults, flags, ajuda e erros", () => {
   const padrao = parseArgsHost([]);
   assert.equal(padrao.ok, true);
@@ -400,7 +434,7 @@ test("parseArgsHost: defaults, flags, ajuda e erros", () => {
     assert.equal(padrao.args.connectTimeoutMs, 15000);
     assert.equal(padrao.args.once, false);
     assert.equal(padrao.args.onde, true);
-    assert.equal(padrao.args.mapsPort, 9333);
+    assert.equal(padrao.args.mapsPort, 0);
     assert.equal(padrao.args.ondeTimeoutMs, 8000);
     assert.match(padrao.args.chromePath, /chrome\.exe$/i);
     assert.equal(padrao.args.help, false);
@@ -489,7 +523,7 @@ test("parseArgsHost: defaults, flags, ajuda e erros", () => {
   assert.equal(parseArgsHost(["--port", "abc"]).ok, false);
   assert.equal(parseArgsHost(["--duration-ms", "-1"]).ok, false);
   assert.equal(parseArgsHost(["--chrome"]).ok, false);
-  assert.equal(parseArgsHost(["--maps-port", "0"]).ok, false);
+  assert.equal(parseArgsHost(["--maps-port", "0"]).ok, true);
   assert.equal(parseArgsHost(["--maps-port", "70000"]).ok, false);
   assert.equal(parseArgsHost(["--maps-port", "abc"]).ok, false);
   assert.equal(parseArgsHost(["--onde-timeout-ms", "100"]).ok, false);

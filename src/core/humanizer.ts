@@ -102,6 +102,207 @@ export const REGRAS_SESSAO_PADRAO = {
   pausaLongaMaxMs: 180_000,
 } as const;
 
+// ---------------------------------------------------------------------------
+// Range de score (S3): alvo de pontuacao plausivel -> distancia no mapa
+// ---------------------------------------------------------------------------
+
+export type RangeHumano = "off" | "alto" | "medio" | "baixo" | "custom";
+export const RANGES_HUMANO: readonly RangeHumano[] = ["off", "alto", "medio", "baixo", "custom"];
+export const RANGE_CUSTOM_PADRAO = { min: 3500, max: 4700 } as const;
+
+export const RANGES_HUMANO_SCORE: Readonly<
+  Record<Exclude<RangeHumano, "off" | "custom">, { min: number; max: number }>
+> = {
+  alto: { min: 4300, max: 4800 },
+  medio: { min: 2800, max: 4300 },
+  baixo: { min: 1000, max: 2800 },
+};
+
+export interface JanelaRangeHumano {
+  min: number;
+  max: number;
+}
+
+/** Snap de score no slider: 0..5000 em passos de 50; invalido vira padrao. */
+export function normalizarScoreHumano(v: unknown, padrao: number): number {
+  const n =
+    typeof v === "number"
+      ? v
+      : typeof v === "string" && v.trim() !== ""
+        ? Number(v)
+        : Number.NaN;
+  if (!Number.isFinite(n)) return padrao;
+  const limitado = Math.min(5000, Math.max(0, n));
+  return Math.min(5000, Math.max(0, Math.round(limitado / 50) * 50));
+}
+
+/** Janela de score [min,max] do Range; `off`/invalido devolve null. */
+export function janelaRangeHumano(
+  range: unknown,
+  minScore?: unknown,
+  maxScore?: unknown,
+): JanelaRangeHumano | null {
+  if (range === "alto" || range === "medio" || range === "baixo") {
+    return { ...RANGES_HUMANO_SCORE[range] };
+  }
+  if (range !== "custom") return null;
+  let min = normalizarScoreHumano(minScore, RANGE_CUSTOM_PADRAO.min);
+  let max = normalizarScoreHumano(maxScore, RANGE_CUSTOM_PADRAO.max);
+  if (min > max) [min, max] = [max, min];
+  return { min, max };
+}
+
+/** Distancia (m) que produz a pontuacao alvo no GeoGuessr (inversa de pontuacaoPlausivel). */
+export function distanciaParaPontuacao(pontuacao: number, maxErrorDistance = 18_499_075): number {
+  const mapa = Number.isFinite(maxErrorDistance) && maxErrorDistance > 0 ? maxErrorDistance : 18_499_075;
+  if (!Number.isFinite(pontuacao) || pontuacao >= 5000) return 0;
+  if (pontuacao <= 1) return mapa;
+  const s = Math.min(5000, Math.max(1, pontuacao));
+  const d = -(mapa / 10) * Math.log(s / 5000);
+  return Math.min(mapa, Math.max(0, d));
+}
+
+/** Perfis de erro: como o score e distribuido dentro da janela do Range. */
+export type PerfilErroHumano = "cuidadoso" | "equilibrado" | "erratico";
+export const PERFIS_ERRO_HUMANO: readonly PerfilErroHumano[] = ["cuidadoso", "equilibrado", "erratico"];
+
+export interface PerfilErroDef {
+  id: PerfilErroHumano;
+  rotulo: string;
+  /** Expoente da curva uniforme (1 = uniforme; <1 puxa score alto; >1 puxa baixo). */
+  curva: number;
+}
+
+export const PERFIS_ERRO_DEF: Readonly<Record<PerfilErroHumano, PerfilErroDef>> = {
+  cuidadoso: { id: "cuidadoso", rotulo: "Cuidadoso", curva: 0.72 },
+  equilibrado: { id: "equilibrado", rotulo: "Equilibrado", curva: 1 },
+  erratico: { id: "erratico", rotulo: "Errático", curva: 1.35 },
+};
+
+/** Perfil de erro natural de cada modo de rodada. */
+export function perfilErroDoModo(modo: ModoHumano): PerfilErroHumano {
+  if (modo === "nomove") return "cuidadoso";
+  if (modo === "nmpz") return "erratico";
+  return "equilibrado";
+}
+
+/**
+ * Sorteia um score dentro da janela. Equilibrado = uniforme puro; cuidadoso
+ * puxa para o topo da janela e erratico para a base, sempre dentro [min,max].
+ */
+export function sortearPontuacaoRange(
+  janela: JanelaRangeHumano,
+  aleatorio: () => number = Math.random,
+  perfilErro: PerfilErroHumano = "equilibrado",
+): number {
+  const min = Math.min(5000, Math.max(0, janela.min));
+  const max = Math.min(5000, Math.max(min, janela.max));
+  const u = rng01(aleatorio);
+  const curva = PERFIS_ERRO_DEF[perfilErro]?.curva ?? 1;
+  const t = curva === 1 ? u : Math.pow(u, curva);
+  return min + (max - min) * t;
+}
+
+export interface OffsetRangeHumano {
+  offsetM: number;
+  pontuacaoAlvo: number;
+  janela: JanelaRangeHumano;
+}
+
+/** Offset (m) sorteado a partir do Range de score; null quando Range desligado. */
+export function sortearOffsetRangeM(
+  range: unknown,
+  rangeMin: unknown,
+  rangeMax: unknown,
+  aleatorio: () => number = Math.random,
+  perfilErro: PerfilErroHumano = "equilibrado",
+): OffsetRangeHumano | null {
+  const janela = janelaRangeHumano(range, rangeMin, rangeMax);
+  if (janela === null) return null;
+  const alvo = sortearPontuacaoRange(janela, aleatorio, perfilErro);
+  const offsetM = distanciaParaPontuacao(alvo);
+  return {
+    offsetM: Math.max(1, Number(offsetM.toFixed(1))),
+    pontuacaoAlvo: Number(alvo.toFixed(1)),
+    janela,
+  };
+}
+
+/** Personalidade da sessao: pequenos fatores estaveis por sessao (mouse/reação/câmera). */
+export interface PersonalidadeSessaoHumana {
+  semente: number;
+  fatorReacao: number;
+  fatorMouse: number;
+  fatorCamera: number;
+  fatorPausa: number;
+}
+
+/** Deriva uma personalidade estavel de uma semente (0..1) ou RNG injetado. */
+export function criarPersonalidadeSessao(
+  sementeOuRng: number | (() => number) = Math.random,
+): PersonalidadeSessaoHumana {
+  const r1 =
+    typeof sementeOuRng === "function" ? rng01(sementeOuRng) : rng01(() => sementeOuRng);
+  const r2 = typeof sementeOuRng === "function" ? rng01(sementeOuRng) : rng01(() => (sementeOuRng * 7.31) % 1);
+  const r3 = typeof sementeOuRng === "function" ? rng01(sementeOuRng) : rng01(() => (sementeOuRng * 13.17) % 1);
+  const r4 = typeof sementeOuRng === "function" ? rng01(sementeOuRng) : rng01(() => (sementeOuRng * 19.73) % 1);
+  const semente =
+    typeof sementeOuRng === "number" && Number.isFinite(sementeOuRng)
+      ? sementeOuRng
+      : Number((r1 * 1000).toFixed(3));
+  return {
+    semente,
+    fatorReacao: Number((0.88 + 0.24 * r1).toFixed(3)),
+    fatorMouse: Number((0.9 + 0.22 * r2).toFixed(3)),
+    fatorCamera: Number((0.85 + 0.3 * r3).toFixed(3)),
+    fatorPausa: Number((0.9 + 0.2 * r4).toFixed(3)),
+  };
+}
+
+export interface ConfigSessaoHumanaSnake {
+  max_daily?: number;
+  max_derrotas?: number;
+  pausa_min?: number;
+  pausa_max?: number;
+  pausa_longa_min?: number;
+  pausa_longa_max?: number;
+  pausa_longa_apos?: number;
+  janela_inicio?: number;
+  janela_fim?: number;
+  fadiga_apos?: number;
+}
+
+/** Converte a config snake_case do host/core para regras de SessaoHumanizada. */
+export function regrasSessaoDeConfig(
+  cfg: ConfigSessaoHumanaSnake | null | undefined,
+): Partial<RegrasSessaoHumana> {
+  if (!cfg || typeof cfg !== "object") return {};
+  const out: Partial<RegrasSessaoHumana> = {};
+  const num = (v: unknown): number | null =>
+    typeof v === "number" && Number.isFinite(v) ? v : null;
+  const maxD = num(cfg.max_daily);
+  if (maxD !== null) out.maxDiario = Math.min(200, Math.max(1, Math.trunc(maxD)));
+  const maxDer = num(cfg.max_derrotas);
+  if (maxDer !== null) out.maxDerrotasSeguidas = Math.min(10, Math.max(1, Math.trunc(maxDer)));
+  const pMin = num(cfg.pausa_min);
+  if (pMin !== null) out.pausaMinMs = Math.min(600, Math.max(0, pMin)) * 1000;
+  const pMax = num(cfg.pausa_max);
+  if (pMax !== null) out.pausaMaxMs = Math.min(600, Math.max(0, pMax)) * 1000;
+  const plMin = num(cfg.pausa_longa_min);
+  if (plMin !== null) out.pausaLongaMinMs = Math.min(1800, Math.max(0, plMin)) * 1000;
+  const plMax = num(cfg.pausa_longa_max);
+  if (plMax !== null) out.pausaLongaMaxMs = Math.min(1800, Math.max(0, plMax)) * 1000;
+  const plApos = num(cfg.pausa_longa_apos);
+  if (plApos !== null) out.pausaLongaAposPartidas = Math.min(50, Math.max(1, Math.trunc(plApos)));
+  const ji = num(cfg.janela_inicio);
+  if (ji !== null) out.janelaInicioH = Math.min(24, Math.max(0, Math.trunc(ji)));
+  const jf = num(cfg.janela_fim);
+  if (jf !== null) out.janelaFimH = Math.min(24, Math.max(0, Math.trunc(jf)));
+  const fad = num(cfg.fadiga_apos);
+  if (fad !== null) out.fadigaAposPartidas = Math.min(100, Math.max(0, Math.trunc(fad)));
+  return out;
+}
+
 function limitar(v: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, v));
 }
@@ -176,6 +377,15 @@ export interface PontoHumano {
   offsetM: number;
   bearingRad: number;
   perfil: ModoHumano;
+  /** Score alvo do Range (quando Range ativo); null no offset por perfil. */
+  pontuacaoAlvo?: number | null;
+}
+
+export interface RangePontoHumano {
+  range: RangeHumano;
+  range_min?: number;
+  range_max?: number;
+  perfilErro?: PerfilErroHumano;
 }
 
 /** Destino esferico a partir de (lat,lng) por offsetM no rumo bearingRad. */
@@ -205,16 +415,33 @@ export function sortearPontoHumano(
   lng: number,
   perfilBruto: ModoHumano | PerfilHumanoModo,
   aleatorio: () => number = Math.random,
+  range?: RangePontoHumano | null,
 ): PontoHumano {
   const perfil = perfilHumanizador(perfilBruto).modo;
-  const offsetM = sortearOffsetM(perfil, aleatorio);
+  const rangeRes = range
+    ? sortearOffsetRangeM(
+        range.range,
+        range.range_min,
+        range.range_max,
+        aleatorio,
+        range.perfilErro ?? perfilErroDoModo(perfil),
+      )
+    : null;
+  const offsetM = rangeRes !== null ? rangeRes.offsetM : sortearOffsetM(perfil, aleatorio);
   const bearingRad = uniforme(0, Math.PI * 2, rng01(aleatorio));
   let destino = deslocarPonto(lat, lng, offsetM, bearingRad);
   // Garante deslocamento nao nulo mesmo apos arredondamento.
   if (Math.abs(destino.lat - lat) < 1e-7 && Math.abs(destino.lng - lng) < 1e-7) {
     destino = deslocarPonto(lat, lng, Math.max(offsetM, 1.5), bearingRad + 0.1);
   }
-  return { lat: destino.lat, lng: destino.lng, offsetM, bearingRad, perfil };
+  return {
+    lat: destino.lat,
+    lng: destino.lng,
+    offsetM,
+    bearingRad,
+    perfil,
+    pontuacaoAlvo: rangeRes !== null ? rangeRes.pontuacaoAlvo : null,
+  };
 }
 
 export interface PontoCedido {
@@ -258,13 +485,15 @@ export function sortearPontoCedido(
 export function sortearAtrasoHumanoMs(
   perfilBruto: ModoHumano | PerfilHumanoModo,
   aleatorio: () => number = Math.random,
+  fatorReacao = 1,
 ): number {
   const p = perfilHumanizador(perfilBruto);
   const mu = Math.log(Math.sqrt(p.delayMinMs * p.delayMaxMs));
   const sigma = 0.32;
   const z = normalPadrao(aleatorio);
   const bruto = Math.exp(mu + sigma * z);
-  return Math.round(limitar(bruto, p.delayMinMs, p.delayMaxMs));
+  const fator = Number.isFinite(fatorReacao) ? limitar(fatorReacao, 0.7, 1.3) : 1;
+  return Math.round(limitar(bruto * fator, p.delayMinMs, p.delayMaxMs));
 }
 
 export function sortearPressMs(
@@ -1015,37 +1244,44 @@ function diaUtc(agora: Date): string {
   return agora.toISOString().slice(0, 10);
 }
 
+function normalizarRegrasSessao(regras: Partial<RegrasSessaoHumana>): RegrasSessaoHumana {
+  const r: RegrasSessaoHumana = {
+    maxDiario: inteiroMin(regras.maxDiario, REGRAS_SESSAO_PADRAO.maxDiario, 1),
+    maxDerrotasSeguidas: inteiroMin(
+      regras.maxDerrotasSeguidas,
+      REGRAS_SESSAO_PADRAO.maxDerrotasSeguidas,
+      1,
+    ),
+    pausaMinMs: inteiroMin(regras.pausaMinMs, REGRAS_SESSAO_PADRAO.pausaMinMs, 0),
+    pausaMaxMs: inteiroMin(regras.pausaMaxMs, REGRAS_SESSAO_PADRAO.pausaMaxMs, 0),
+    pausaLongaAposPartidas: inteiroMin(
+      regras.pausaLongaAposPartidas,
+      REGRAS_SESSAO_PADRAO.pausaLongaAposPartidas,
+      1,
+    ),
+    pausaLongaMinMs: inteiroMin(regras.pausaLongaMinMs, REGRAS_SESSAO_PADRAO.pausaLongaMinMs, 0),
+    pausaLongaMaxMs: inteiroMin(regras.pausaLongaMaxMs, REGRAS_SESSAO_PADRAO.pausaLongaMaxMs, 0),
+    janelaInicioH:
+      typeof regras.janelaInicioH === "number" && Number.isFinite(regras.janelaInicioH)
+        ? Math.min(24, Math.max(0, Math.trunc(regras.janelaInicioH)))
+        : 0,
+    janelaFimH:
+      typeof regras.janelaFimH === "number" && Number.isFinite(regras.janelaFimH)
+        ? Math.min(24, Math.max(0, Math.trunc(regras.janelaFimH)))
+        : 24,
+    fadigaAposPartidas: inteiroMin(regras.fadigaAposPartidas, 0, 0),
+  };
+  if (r.pausaMaxMs < r.pausaMinMs) r.pausaMaxMs = r.pausaMinMs;
+  if (r.pausaLongaMaxMs < r.pausaLongaMinMs) r.pausaLongaMaxMs = r.pausaLongaMinMs;
+  return r;
+}
+
 export class SessaoHumanizada {
   #regras: RegrasSessaoHumana;
   #estado: EstadoSessaoHumana;
 
   constructor(regras: Partial<RegrasSessaoHumana> = {}, agora: Date = new Date()) {
-    this.#regras = {
-      maxDiario: inteiroMin(regras.maxDiario, REGRAS_SESSAO_PADRAO.maxDiario, 1),
-      maxDerrotasSeguidas: inteiroMin(regras.maxDerrotasSeguidas, REGRAS_SESSAO_PADRAO.maxDerrotasSeguidas, 1),
-      pausaMinMs: inteiroMin(regras.pausaMinMs, REGRAS_SESSAO_PADRAO.pausaMinMs, 0),
-      pausaMaxMs: inteiroMin(regras.pausaMaxMs, REGRAS_SESSAO_PADRAO.pausaMaxMs, 0),
-      pausaLongaAposPartidas: inteiroMin(
-        regras.pausaLongaAposPartidas,
-        REGRAS_SESSAO_PADRAO.pausaLongaAposPartidas,
-        1,
-      ),
-      pausaLongaMinMs: inteiroMin(regras.pausaLongaMinMs, REGRAS_SESSAO_PADRAO.pausaLongaMinMs, 0),
-      pausaLongaMaxMs: inteiroMin(regras.pausaLongaMaxMs, REGRAS_SESSAO_PADRAO.pausaLongaMaxMs, 0),
-      janelaInicioH:
-        typeof regras.janelaInicioH === "number" && Number.isFinite(regras.janelaInicioH)
-          ? Math.min(24, Math.max(0, Math.trunc(regras.janelaInicioH)))
-          : 0,
-      janelaFimH:
-        typeof regras.janelaFimH === "number" && Number.isFinite(regras.janelaFimH)
-          ? Math.min(24, Math.max(0, Math.trunc(regras.janelaFimH)))
-          : 24,
-      fadigaAposPartidas: inteiroMin(regras.fadigaAposPartidas, 0, 0),
-    };
-    if (this.#regras.pausaMaxMs < this.#regras.pausaMinMs) this.#regras.pausaMaxMs = this.#regras.pausaMinMs;
-    if (this.#regras.pausaLongaMaxMs < this.#regras.pausaLongaMinMs) {
-      this.#regras.pausaLongaMaxMs = this.#regras.pausaLongaMinMs;
-    }
+    this.#regras = normalizarRegrasSessao(regras);
     this.#estado = {
       dia: diaUtc(agora),
       partidas: 0,
@@ -1056,6 +1292,11 @@ export class SessaoHumanizada {
       paradaPor: null,
       ultimaPartidaEm: null,
     };
+  }
+
+  /** Atualiza as regras sem perder os contadores do dia (patch do hub/config). */
+  atualizarRegras(regras: Partial<RegrasSessaoHumana>): void {
+    this.#regras = normalizarRegrasSessao(regras);
   }
 
   #virarDia(agora: Date): void {

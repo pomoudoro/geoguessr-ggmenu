@@ -118,12 +118,14 @@ function estadoComRespostaOk(): EstadoCore {
   return reduzirResposta(estado, resposta);
 }
 
-test("CONTROLES: 46 ids únicos, 42 editáveis + 4 botões, 8 abas", () => {
+test("CONTROLES: 58 ids únicos, 54 editáveis + 4 botões, 8 abas", () => {
   const esperados = [
     "loc.on", "loc.source", "loc.cache", "loc.ttl", "loc.confirm", "loc.hud", "loc.decimals", "loc.country",
     "map.marker", "map.line", "map.dist", "map.zoom", "map.style",
     "auto.pin", "auto.submit", "auto.only_move", "auto.delay", "auto.jitter",
     "human.on", "human.perfil", "human.offset", "human.mouse", "human.actions", "human.max_daily",
+    "human.range", "human.range_min", "human.range_max", "human.janela_inicio", "human.janela_fim", "human.fadiga_apos",
+    "human.max_derrotas", "human.pausa_min", "human.pausa_max", "human.pausa_longa_min", "human.pausa_longa_max", "human.pausa_longa_apos",
     "play.on", "play.mode", "play.requeue", "play.max_hour", "play.cooldown_s", "play.max_loss",
     "play.legit", "play.legit_mode", "play.legit_cada",
     "custom.on", "custom.mode", "custom.chance", "custom.cooldown_s",
@@ -131,11 +133,11 @@ test("CONTROLES: 46 ids únicos, 42 editáveis + 4 botões, 8 abas", () => {
     "cfg.hotkey", "cfg.kill", "cfg.stealth", "cfg.streamer", "cfg.reset",
   ];
   assert.deepEqual([...IDS_CONTROLES], esperados);
-  assert.equal(CONTROLES.length, 46);
-  assert.equal(new Set(IDS_CONTROLES).size, 46);
-  assert.equal(CONTROLES_EDITAVEIS.length, 42);
+  assert.equal(CONTROLES.length, 58);
+  assert.equal(new Set(IDS_CONTROLES).size, 58);
+  assert.equal(CONTROLES_EDITAVEIS.length, 54);
   assert.equal(CONTROLES_BOTOES.length, 4);
-  assert.equal(CONTROLES_EDITAVEIS.filter((c) => c.tipo !== "button").length, 42);
+  assert.equal(CONTROLES_EDITAVEIS.filter((c) => c.tipo !== "button").length, 54);
   assert.deepEqual(
     CONTROLES_BOTOES.map((c) => c.id),
     ["diag.export", "diag.sel", "diag.version", "cfg.reset"],
@@ -156,16 +158,35 @@ test("CONTROLES: 46 ids únicos, 42 editáveis + 4 botões, 8 abas", () => {
       porAba("diag"),
       porAba("cfg"),
     ],
-    [8, 5, 5, 6, 9, 4, 4, 5],
+    [8, 5, 5, 18, 9, 4, 4, 5],
   );
 });
 
-test("defaults dos 46 controles batem com menu.json", () => {
+test("defaults dos 58 controles batem com menu.json", () => {
   assert.deepEqual(CONFIG_PADRAO, {
     loc: { on: true, source: "keyless-rpc", cache: true, ttl: 24, confirm: true, hud: true, decimals: 5, country: true },
     map: { marker: true, line: true, dist: true, zoom: 3, style: "crosshair" },
     auto: { pin: false, submit: false, only_move: true, delay: 400, jitter: 120 },
-    human: { on: false, perfil: "auto", offset: true, mouse: true, actions: true, max_daily: 30 },
+    human: {
+      on: false,
+      perfil: "auto",
+      offset: true,
+      mouse: true,
+      actions: true,
+      max_daily: 30,
+      range: "off",
+      range_min: 3500,
+      range_max: 4700,
+      janela_inicio: 0,
+      janela_fim: 24,
+      fadiga_apos: 10,
+      max_derrotas: 3,
+      pausa_min: 15,
+      pausa_max: 45,
+      pausa_longa_min: 60,
+      pausa_longa_max: 180,
+      pausa_longa_apos: 5,
+    },
     play: {
       on: false,
       mode: "solo",
@@ -1250,4 +1271,49 @@ test("montarDiagnostico: versao, config efetiva, autoplay e ultimos erros", () =
   assert.ok(diagMuitos.includes("erro=E8"));
   assert.ok(!diagMuitos.includes("erro=E1 "));
   assert.ok(!diagMuitos.includes("erro=E3 "));
+});
+
+test("S3 humanizer: range nomeado, custom, sliders e preset com 18 campos", () => {
+  const base = clonarConfig(CONFIG_PADRAO);
+  const alto = aplicarPatch(base, { "human.range": "alto" });
+  assert.equal(alto.human.range, "alto");
+  assert.equal(alto.human.range_min, 4300);
+  assert.equal(alto.human.range_max, 4800);
+  const custom = aplicarPatch(alto, { "human.range_min": 2000 });
+  assert.equal(custom.human.range, "custom");
+  assert.equal(custom.human.range_max, 4800);
+  const invertido = aplicarPatch(custom, { "human.range_min": 4900 });
+  assert.equal(invertido.human.range_min, 4900);
+  assert.equal(invertido.human.range_max, 4900);
+  // range nomeado no mesmo patch sobrescreve min/max soltos
+  const nomeadoVence = aplicarPatch(base, {
+    human: { range: "medio", range_min: 500, range_max: 700 },
+  });
+  assert.equal(nomeadoVence.human.range, "medio");
+  assert.equal(nomeadoVence.human.range_min, 2800);
+  assert.equal(nomeadoVence.human.range_max, 4300);
+  // sliders nao alteram preset nomeado quando batem com a janela
+  const igual = aplicarPatch(base, { "human.range": "baixo", "human.range_min": 1000, "human.range_max": 2800 });
+  assert.equal(igual.human.range, "baixo");
+  assert.equal(aplicarPatch(base, { "human.janela_inicio": 8 }).human.janela_inicio, 8);
+  assert.equal(aplicarPatch(base, { "human.janela_fim": 99 }).human.janela_fim, 24);
+  const pausaAjustada = aplicarPatch(base, { "human.pausa_min": 90, "human.pausa_max": 10 });
+  assert.equal(pausaAjustada.human.pausa_min, 10);
+  assert.equal(pausaAjustada.human.pausa_max, 10);
+  assert.equal(aplicarPatch(base, { "human.pausa_min": 90 }).human.pausa_max, 90);
+  assert.equal(aplicarPatch(base, { "human.range": "x" }).human.range, "off");
+  assert.equal(aplicarPatch(base, { "human.fadiga_apos": 0 }).human.fadiga_apos, 0);
+  // todos os 18 campos entram nos presets e na deteccao
+  for (const p of PRESETS) {
+    const h = (p.patch as { human?: Record<string, unknown> }).human;
+    assert.equal(Object.keys(h ?? {}).length, 18, "preset " + p.id + " tem 18 campos human");
+  }
+  assert.equal(detectarPreset(aplicarPatch(base, { "human.range": "alto" })), null);
+  assert.equal(detectarPreset(aplicarPreset(base, "autoplay-solo")), "autoplay-solo");
+  const spec = (id: string): EspecificacaoControle => {
+    const c = CONTROLES.find((x) => x.id === id);
+    assert.ok(c);
+    return c;
+  };
+  assert.deepEqual([...(spec("human.range").opcoes ?? [])], ["off", "alto", "medio", "baixo", "custom"]);
 });
