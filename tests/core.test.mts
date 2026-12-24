@@ -851,8 +851,8 @@ test("StoreCore: assinatura recebe estado e unsubscribe funciona", () => {
 });
 
 test("fatos medidos do cliente: 4 versões, asar e AppID", () => {
-  assert.equal(VERSOES_APP.exe, "1.2.0.0");
-  assert.equal(VERSOES_APP.pacote, "1.2.0");
+  assert.equal(VERSOES_APP.exe, "1.3.0.0");
+  assert.equal(VERSOES_APP.pacote, "1.3.0");
   assert.equal(VERSOES_APP.ipc, "1.1.143");
   assert.equal(VERSOES_APP.sentry, "steam-app@1.1.143+3810171");
   assert.match(ASAR.sha256, /^[A-F0-9]{64}$/);
@@ -860,7 +860,7 @@ test("fatos medidos do cliente: 4 versões, asar e AppID", () => {
   assert.equal(ASAR.bytes, 561_915);
   assert.equal(STEAM_APPID, 3_478_870);
   const resumo = resumoVersoes();
-  for (const v of ["1.2.0.0", "1.2.0", "1.1.143", "steam-app@1.1.143+3810171"]) {
+  for (const v of ["1.3.0.0", "1.3.0", "1.1.143", "steam-app@1.1.143+3810171"]) {
     assert.ok(resumo.includes(v), `resumo contém ${v}`);
   }
 });
@@ -1307,7 +1307,7 @@ test("montarDiagnostico: versao, config efetiva, autoplay e ultimos erros", () =
   assert.match(comResumo, /^GeoGuessr Menu - diagnostico\n/);
   assert.ok(comResumo.includes("gerado: 2026-12-16T12:00:00.000Z"));
   assert.ok(comResumo.includes(`versao: core ${VERSAO_CORE} (API ${VERSAO_CORE})`));
-  assert.ok(comResumo.includes("EXE 1.2.0.0"));
+  assert.ok(comResumo.includes("EXE 1.3.0.0"));
   assert.ok(comResumo.includes(ASAR.sha256));
   assert.ok(comResumo.includes(`estado: status=ok ativo=true morto=false pano=${PANO}`));
   assert.ok(comResumo.includes(JSON.stringify(CONFIG_PADRAO, null, 2)));

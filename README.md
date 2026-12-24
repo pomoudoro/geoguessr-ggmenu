@@ -42,15 +42,15 @@
 
 **Opção A — instalador `.exe` (recomendado; sem admin, sem instalar Node):**
 
-1. Baixe `geoguessr-menu-v1.2.0-setup.exe` na página de Releases e dê duplo clique. (Binário sem assinatura comercial pode disparar o aviso do SmartScreen: “Mais informações” → “Executar assim mesmo”.)
+1. Baixe `geoguessr-menu-v1.3.0-setup.exe` na página de Releases e dê duplo clique. (Binário sem assinatura comercial pode disparar o aviso do SmartScreen: “Mais informações” → “Executar assim mesmo”.)
 2. O instalador pede a pasta (padrão `%LOCALAPPDATA%\GeoGuessrMenu`), decifra o payload em memória, extrai os arquivos, confere `ARQUIVOS.sha256`, cria os atalhos na Área de Trabalho (**Steam/Legit**, **Auto-pin**, **Autoplay**, **Autoplay legit** no build atual, **Extensão**) e roda a verificação com o Node 24 embutido.
 3. Com a Steam aberta e logada, abra o jogo pelo atalho **GeoGuessr Menu (Steam)** (perfil **Legit**) ou escolha outro perfil na tabela abaixo. No jogo, `RShift` abre o painel.
 
-Instalação silenciosa do `.exe` (para scripts): `geoguessr-menu-v1.2.0-setup.exe /silent /dir "C:\GeoGuessrMenu" /no-shortcuts` (veja `/help`).
+Instalação silenciosa do `.exe` (para scripts): `geoguessr-menu-v1.3.0-setup.exe /silent /dir "C:\GeoGuessrMenu" /no-shortcuts` (veja `/help`).
 
 **Opção B — ZIP portátil (sem instalador):**
 
-1. Baixe `geoguessr-menu-v1.2.0.zip`, extraia em uma pasta (ex.: `C:\GeoGuessrMenu`) e rode `instalar.bat` (ou `instalar.bat -Verificar`). O Node 24 portátil já vai em `node\node.exe`.
+1. Baixe `geoguessr-menu-v1.3.0.zip`, extraia em uma pasta (ex.: `C:\GeoGuessrMenu`) e rode `instalar.bat` (ou `instalar.bat -Verificar`). O Node 24 portátil já vai em `node\node.exe`.
 2. Abra o jogo por um dos iniciadores (`iniciar-steam.bat`, `iniciar-steam-autopin.bat`, `iniciar-steam-auto.bat`, `iniciar-steam-auto-legit.bat`, `iniciar-steam-team.bat`, `iniciar-steam-nomove.bat` ou `iniciar-steam-nmpz.bat`).
 
 Em qualquer opção, a dica de primeira sessão aparece no HUD por ~10 s (`RShift painel · F7 pausa · F9 desliga`) e o painel abre o **wizard de 3 cartões** (boas-vindas, detecção de Steam/jogo, atualização + helper da extensão). Pressione `RShift` para abrir o painel e escolher o preset (**Legit** / **Auto-pin** / **Autoplay solo** / **Competitivo** opt-in), o idioma (**PT/EN/ES/FR/DE** no cabeçalho), a aba **META** (tier list de 42 países e pistas) ou ligar “Avançado” para DIAG/CFG. O iniciador ainda autodetecta Steam/jogo, avisa quando há atualização e mostra um ícone na bandeja (`-SemTray` / `-SemUpdate` desligam).
@@ -155,12 +155,12 @@ O pacote da release **não precisa de `npm install`**: `dist/`, `extension/dist/
 
 ### Opção A — instalador `.exe` criptografado
 
-Baixe `geoguessr-menu-v1.2.0-setup.exe` na release e dê duplo clique (ou rode no terminal):
+Baixe `geoguessr-menu-v1.3.0-setup.exe` na release e dê duplo clique (ou rode no terminal):
 
 ```bat
-geoguessr-menu-v1.2.0-setup.exe
-geoguessr-menu-v1.2.0-setup.exe /silent /dir "C:\GeoGuessrMenu" /no-shortcuts
-geoguessr-menu-v1.2.0-setup.exe /help
+geoguessr-menu-v1.3.0-setup.exe
+geoguessr-menu-v1.3.0-setup.exe /silent /dir "C:\GeoGuessrMenu" /no-shortcuts
+geoguessr-menu-v1.3.0-setup.exe /help
 ```
 
 O que o `.exe` faz:
@@ -175,7 +175,7 @@ O `.exe` não é assinado com certificado comercial; o SmartScreen pode exibir �
 
 ### Opção B — ZIP portátil
 
-Baixe `geoguessr-menu-v1.2.0.zip`, extraia em uma pasta qualquer (ex.: `C:\GeoGuessrMenu`) e dê duplo clique em:
+Baixe `geoguessr-menu-v1.3.0.zip`, extraia em uma pasta qualquer (ex.: `C:\GeoGuessrMenu`) e dê duplo clique em:
 
 ```bat
 instalar.bat
@@ -686,7 +686,7 @@ npm ci                                # instala devDependencies (esbuild, typesc
 npm run build                         # tsc -> dist/host, dist/resolver, dist/core (modulos)
 npm run build:core                    # esbuild -> dist/core/core.js (bundle IIFE)
 npm run build:ext                     # esbuild -> extension/dist/* + build-manifest.json (copia core.js)
-npm test                              # build:test + node --test (329 testes)
+npm test                              # build:test + node --test (336 testes)
 npm run empacotar                     # baixa/verifica Node portatil + staging limpo + release/geoguessr-menu-v<versao>.zip deterministico
 npm run build:installer               # empacota de novo + gera release/geoguessr-menu-v<versao>-setup.exe (payload AES-256 + HMAC-SHA256)
 ```
@@ -712,20 +712,20 @@ O `tools/build-installer.mjs` compila `tools/installer/Instalador.cs` (C# 5, `cs
 
 ## Versão e integridade
 
-- Versão: **1.2.0** (`package.json`, `package-lock.json`, `src/core/nucleo.ts`, `src/host/extension/manifest.json`, `extension/dist/manifest.json`, `extension/dist/build-manifest.json`, `tools/installer/Instalador.cs`). A release **v1.2.0** publica o build da tag: modo Legit no Autoplay solo, perfis Team/No Move/NMPZ, guarda de ranked/competitive, i18n PT/EN, aba META (tier list), hub local no dashboard, single-flight no Resolver, CI no GitHub Actions e documentação revisada. O release v1.1.0 e o v1.0.0 permanecem no histórico do repositório original.
-- Artefatos principais do build 1.2.0 (SHA-256):
-  - `dist/core/core.js` = `extension/dist/core.js`: `660ACC612EB279EEE00424EC32ED09386C44CD473593977DE02BCD504F175C93` (253.302 B)
-  - `dist/core/autoplay.js`: `12FD53D4075F2B6DF551E3263A3EA17709DC28DB18D023F7F0EDBE1D01901AC0` (29.028 B)
-  - `dist/core/tela.js`: `ACC2C46A0060BCC8D684785495648EE07D983221BC25814ECC7548A31C276F38` (10.770 B)
-  - `extension/dist/build-manifest.json`: `22AA7B98CC8A5549A4F6C1CB3AEC71A3A482B106D35D12C2AAC45A9458B0C202` (688 B, confere com os arquivos da extensão)
-  - `extension/dist/manifest.json`: `B3447F97C14AD56D6B63249A9EDA16128DFB53E516A090FEE97F3749271947D1` (811 B)
-  - `extension/dist/sw.js`: `1F301DA23178683E68189C928DBDAAEE63041C4CC4DCBBEAA36A36AB566CA333` (24.473 B)
-  - `extension/dist/bridge.js`: `B1A2F9A42371B5659B927DF1D46B10E4B26BC56370F01E32B57E27085CC6E5F6` (15.220 B)
-  - `extension/dist/main-hook.js`: `951C6E235CB638EA0A2B174DC5D4DDDDC0C6C4EF0A42AD1122A6D8D3934A8B37` (12.637 B)
-  - `dist/host/node-cdp/host.js`: `D8C2F99F260C07430450E9F89CC796E2E0BD7852C398151B5AE0FA3CC0BAFC9C` (188.649 B)
-  - `dist/host/node-cdp/dom.js`: `BF7809E0A15865E0A2A2ACB86CE1F33FE3873D25FDBF992FFF453285BEC88B2C` (58.754 B)
-  - `dist/host/node-cdp/cli.js`: `BC636FD2AD0F2B9BFD05B83059E4EE270AAEA8CEA639DECEB9045B67CEF222DE` (22.572 B)
-  - `dist/host/node-cdp/dashboard.js`: `EFA8F860917110866168F0000BC60463BEE109EE1220CEF143C075E41409F622` (55.568 B)
+- Versão: **1.3.0** (`package.json`, `package-lock.json`, `src/core/nucleo.ts`, `src/host/extension/manifest.json`, `extension/dist/manifest.json`, `extension/dist/build-manifest.json`, `tools/installer/Instalador.cs`). A release **v1.3.0** publica o pacote das Etapas 1–5: modos gratuitos completos (solo, Team 2v2, Daily) com recuperação A1, auto-update assinado + config remota (Ed25519/SHA-256), humanização Range + sessão realista + stealth A2, fallback keyless + OCR local + pacote opcional GeoCLIP, 5 idiomas (PT/EN/ES/FR/DE), onboarding em 3 cartões, preset Competitive opt-in, tray/autodetecção/aviso de update no iniciador e adapters da extensão para OpenGuessr/WorldGuessr/FreeGuessr/Geotastic. Os releases v1.2.0, v1.1.0 e v1.0.0 permanecem no histórico.
+- Artefatos principais do build 1.3.0 (SHA-256):
+  - `dist/core/core.js` = `extension/dist/core.js`: `8105120B995DC3376F08560A3E0A2D18198A11BB82F63E50C47186D707D188D5` (417.944 B)
+  - `dist/core/autoplay.js`: `379F00C46C134AB81B6E01BBD39440EE7F967DCF33CF5A21402622C38DE291B4` (48.502 B)
+  - `dist/core/tela.js`: `E6E84B0667865570D508ADD57DAC6E9EF2742CE1FCDDEFB79DBA07463D130F88` (17.179 B)
+  - `extension/dist/build-manifest.json`: `25CB1EC6B027F80472B26E77EB898DD7068DB91EC5EF5F3E3E380D89C4E30660` (689 B, confere com os arquivos da extensão)
+  - `extension/dist/manifest.json`: `C9F7AD2EDD5A519EE2D5FB9172C51B40FB89CF0EDB385764742408384244F65F` (2.042 B)
+  - `extension/dist/sw.js`: `76761196E35D2C4DAF88BB5ECBB985D5DDFD9FD733CA667A130E1239D14B3F21` (26.685 B)
+  - `extension/dist/bridge.js`: `8C1CB333E216DCD349268080C317B03EC4A56FE58A39318134BC5144993C61C8` (15.220 B)
+  - `extension/dist/main-hook.js`: `61606CC892DA21F754F5AB4B35BDF973844AC001B9B0050504C8335241780894` (22.731 B)
+  - `dist/host/node-cdp/host.js`: `45D6C3679BE7F5FC317C2B7D3292C1E232951BD43AC6039B533F2F95898A00F8` (222.200 B)
+  - `dist/host/node-cdp/dom.js`: `1A85941BBFDE53688721EDE0B6DE0B968271F15E753F077EB1D0B218F5DE9B90` (59.665 B)
+  - `dist/host/node-cdp/cli.js`: `EFCA37249264E008BDF983477E05BA59D35B62470D26FD8F8A9482A02E809AF2` (32.383 B)
+  - `dist/host/node-cdp/dashboard.js`: `E3A778FC42188CC1E5A61C3BF24D8C686CEBF08B4B26F706B385BD1A686BFFEC` (66.181 B)
   - `node/node.exe` (Node.js 24.15.0 portátil): `3331E1FFE19874215472217C5E94F5A0C6D8E18C4AC7111D3937AA0AD5E9B4A5` (91.694.408 B; ZIP oficial `node-v24.15.0-win-x64.zip` conferido contra o SHA-256 `cc5149eabd53779ce1e7bdc5401643622d0c7e6800ade18928a767e940bb0e62`)
-- Anexos da release v1.2.0: `geoguessr-menu-v1.2.0-setup.exe` (instalador criptografado), `geoguessr-menu-v1.2.0.zip` (portátil, 68 arquivos, `ARQUIVOS.sha256` com 67 hashes) e os respectivos `.sha256` (confira com `sha256sum -c` / `certutil -hashfile <arquivo> SHA256`). Os hashes do ZIP e do `.exe` ficam nesses anexos porque o conteúdo do `.exe`/ZIP inclui este README (não é possível embutir o hash do próprio arquivo).
-- Histórico: hashes do ZIP v1.0.0 e dos artefatos v1.1.0 ficam nos anexos das releases correspondentes (`ARQUIVOS.sha256` dentro de cada ZIP).
+- Anexos da release v1.3.0: `geoguessr-menu-v1.3.0-setup.exe` (instalador criptografado), `geoguessr-menu-v1.3.0.zip` (portátil, 85 arquivos, `ARQUIVOS.sha256` com 84 hashes), `geoguessr-menu-v1.3.0.zip.sig` (assinatura Ed25519 para o auto-update) e os respectivos `.sha256` (confira com `sha256sum -c` / `certutil -hashfile <arquivo> SHA256`). Os hashes do ZIP e do `.exe` ficam nesses anexos porque o conteúdo do `.exe`/ZIP inclui este README (não é possível embutir o hash do próprio arquivo).
+- Histórico: hashes do ZIP v1.0.0 e dos artefatos v1.1.0/v1.2.0 ficam nos anexos das releases correspondentes (`ARQUIVOS.sha256` dentro de cada ZIP).

@@ -118,7 +118,9 @@ test("extension/dist: artefatos batem com o manifesto, keyless, browser-safe e c
   assert.match(bridge, /gg-ext-v1/);
   assert.ok(!/geoguessr\.com/i.test(bridge), "bridge segue origin-agnóstico");
   const sw = ler("extension/dist/sw.js");
-  assert.match(sw, /gg-ext-1\.2\.0/);
+  const versaoExt = (JSON.parse(ler("package.json")) as { version: string }).version.replace(/\./g, "\\.");
+  assert.match(sw, new RegExp(`gg-ext-${versaoExt}`));
+  assert.match(bridge, new RegExp(`gg-ext-${versaoExt}`));
   assert.ok(!/geoguessr\.com/i.test(sw), "service worker segue origin-agnóstico");
 
   // Scripts da extensão continuam leves (não inflam o pacote base).

@@ -13,7 +13,7 @@ using System.Text;
 
 static class Instalador
 {
-    const string Versao = "1.2.0";
+    const string Versao = "1.3.0";
     const string Prefixo = "geoguessr-menu-v" + Versao + "/";
     const int Iteracoes = 100000;
 

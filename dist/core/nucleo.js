@@ -15,7 +15,7 @@ import { normalizarIdioma, t } from "./i18n.js";
 import { resumoPistas } from "./pistas.js";
 import { janelaRangeHumano, RANGES_HUMANO, RANGES_HUMANO_SCORE, } from "./humanizer.js";
 export { RANGES_HUMANO };
-export const VERSAO_CORE = "1.2.0";
+export const VERSAO_CORE = "1.3.0";
 export const CHAVE_CONFIG = "gg_core_cfg_v1";
 /** Marca que a dica de primeira sessão do HUD já foi exibida. */
 export const CHAVE_DICA = "gg_core_dica_v1";
@@ -2057,8 +2057,8 @@ export function montarDiagnostico(dados) {
 // Fatos medidos do cliente (S4/DIAG)
 // ---------------------------------------------------------------------------
 export const VERSOES_APP = {
-    exe: "1.2.0.0",
-    pacote: "1.2.0",
+    exe: "1.3.0.0",
+    pacote: "1.3.0",
     ipc: "1.1.143",
     sentry: "steam-app@1.1.143+3810171",
 };

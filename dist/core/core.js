@@ -3691,7 +3691,7 @@
   }
 
   // src/core/nucleo.ts
-  var VERSAO_CORE = "1.2.0";
+  var VERSAO_CORE = "1.3.0";
   var CHAVE_CONFIG = "gg_core_cfg_v1";
   var CHAVE_DICA = "gg_core_dica_v1";
   var CHAVE_ONBOARDING = "gg_core_onboarding_v1";
@@ -5569,8 +5569,8 @@
     return linhas.join("\n");
   }
   var VERSOES_APP = {
-    exe: "1.2.0.0",
-    pacote: "1.2.0",
+    exe: "1.3.0.0",
+    pacote: "1.3.0",
     ipc: "1.1.143",
     sentry: "steam-app@1.1.143+3810171"
   };

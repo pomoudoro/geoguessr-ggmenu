@@ -19,7 +19,7 @@ const MARCA = "__ggExt";
 const NOME_PORT = "gg-resolve";
 const TIMEOUT_RESOLVE_MS = 12_000;
 const MAX_TENTATIVAS_REENVIO = 2;
-const VERSAO_BRIDGE = "gg-ext-1.2.0";
+const VERSAO_BRIDGE = "gg-ext-1.3.0";
 const diag = {
     v: 1,
     extensao: VERSAO_BRIDGE,
