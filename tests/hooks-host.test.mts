@@ -1,0 +1,335 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { test } from "node:test";
+import type { RespostaResolve, RequisicaoResolve } from "../src/resolver/contract.js";
+import type { Resolver } from "../src/resolver/resolver.js";
+import { iniciarHost } from "../src/host/node-cdp/host.js";
+import { HOOK_BINDING } from "../src/host/node-cdp/parse.js";
+import { FakeCdpServer, SEM_RESPOSTA, aguardar, type ComandoCdp, type RespostaCdp } from "./helpers/fake-cdp.mjs";
+
+const CANONICO = "8gzc_5BP-ACBDvCSGoGFkw";
+const HOOKS_BUNDLE = readFileSync("dist/host/hooks/hooks.js", "utf8");
+const URL_DUELO = "https://www.geoguessr.com/duels";
+const PAGINA = "https://www.geoguessr.com/duels/abc";
+
+interface RegistroEval {
+  expressao: string;
+  sessao: string | undefined;
+  contexto: unknown;
+}
+
+function resolverFalso(chamadas: RequisicaoResolve[]): Resolver {
+  return {
+    resolver: async (req: RequisicaoResolve): Promise<RespostaResolve> => {
+      chamadas.push(req);
+      return {
+        v: 1,
+        reqId: req.reqId,
+        ok: true,
+        panoId: req.panoId,
+        lat: -23.55,
+        lng: -46.63,
+        pais: "BR",
+        fonte: "keyless-rpc",
+        latencia_ms: 12,
+        cache: "miss",
+        confianca: 0.9,
+        status: "OK",
+        ts: "2026-12-24T12:00:00.000Z",
+      };
+    },
+  } as unknown as Resolver;
+}
+
+/** Handler padrao do CDP falso: responde os comandos que o host usa no boot. */
+function criarHandler(evals: RegistroEval[], opcoes: { semRespostaScript?: string[] } = {}) {
+  return (msg: ComandoCdp): RespostaCdp => {
+    const sid = msg.sessionId;
+    const params = msg.params ?? {};
+    if (msg.method === "Target.setDiscoverTargets" || msg.method === "Target.setAutoAttach") return {};
+    if (msg.method === "Target.getTargets") {
+      return { targetInfos: [{ targetId: "P1", type: "page", url: URL_DUELO, title: "GeoGuessr" }] };
+    }
+    if (msg.method === "Target.attachToTarget") return { sessionId: "S1" };
+    if (msg.method === "Page.enable" || msg.method === "Runtime.enable" || msg.method === "Network.enable") return {};
+    if (msg.method === "Runtime.addBinding") return {};
+    if (msg.method === "Page.addScriptToEvaluateOnNewDocument") {
+      if (opcoes.semRespostaScript?.includes(sid ?? "")) return SEM_RESPOSTA;
+      return { identifier: `script-${sid ?? "x"}` };
+    }
+    if (msg.method === "Page.getFrameTree") return { frameTree: { frame: { id: "F1" } } };
+    if (msg.method === "Page.createIsolatedWorld") return { executionContextId: 7 };
+    if (msg.method === "Runtime.evaluate") {
+      const expressao = typeof params.expression === "string" ? params.expression : "";
+      evals.push({ expressao, sessao: sid, contexto: params.contextId });
+      if (expressao.includes("return h&&h.instalado===true")) {
+        return { result: { type: "boolean", value: true } };
+      }
+      if (expressao.includes("typeof window.__GG_CORE__.entregarPano === 'function'")) {
+        return { result: { type: "boolean", value: true } };
+      }
+      if (expressao.includes("setConfig(")) {
+        return {
+          result: {
+            type: "object",
+            value: { auto: {}, human: null, play: null, custom: null, cfg: { streamer: false, lang: "pt" } },
+          },
+        };
+      }
+      if (expressao.includes("consumirAutoPins")) {
+        return { result: { type: "object", value: { host: [], core: [] } } };
+      }
+      if (expressao.includes("cfg.auto && cfg.auto.pin")) {
+        return {
+          result: {
+            type: "object",
+            value: { pronto: false, armado: false, motivo: "teste", modo: null, atrasoMaxMs: null },
+          },
+        };
+      }
+      return { result: { type: "boolean", value: true } };
+    }
+    if (msg.method === "Page.addScriptToEvaluateOnNewDocument") return { identifier: "ok" };
+    return {};
+  };
+}
+
+async function hostComFake(
+  fake: FakeCdpServer,
+  logs: Array<Record<string, unknown>>,
+  resolver: Resolver,
+  extras: Record<string, unknown> = {},
+): Promise<ReturnType<typeof iniciarHost>> {
+  return iniciarHost({
+    porta: fake.porta,
+    corePath: "dist/core/core.js",
+    coreTexto: "/* core fake: avaliacoes respondidas pelo CDP falso */",
+    resolver,
+    remoteConfig: false,
+    onde: false,
+    bridgePort: 0,
+    dashboardPort: 0,
+    dataDir: "data",
+    log: (linha) => {
+      logs.push(linha);
+    },
+    hooksTexto: HOOKS_BUNDLE,
+    connectTimeoutMs: 3000,
+    ...extras,
+  });
+}
+
+test("host CDP: boot script + binding dos hooks antes do fallback e entrega via binding (once)", async (t) => {
+  const fake = new FakeCdpServer();
+  const evals: RegistroEval[] = [];
+  fake.aoComando = criarHandler(evals);
+  await fake.iniciar();
+  t.after(() => fake.fechar());
+
+  const logs: Array<Record<string, unknown>> = [];
+  const chamadas: RequisicaoResolve[] = [];
+  const rodando = hostComFake(fake, logs, resolverFalso(chamadas), { once: true });
+
+  await aguardar(() => logs.some((l) => l.evento === "core-injected"), 6000, "core-injected");
+
+  const idxBind = fake.mensagens.findIndex(
+    (m) => m.method === "Runtime.addBinding" && m.params?.name === HOOK_BINDING && m.sessionId === "S1",
+  );
+  const idxScript = fake.mensagens.findIndex(
+    (m) => m.method === "Page.addScriptToEvaluateOnNewDocument" && m.sessionId === "S1",
+  );
+  const idxFallback = fake.mensagens.findIndex(
+    (m) =>
+      m.method === "Runtime.evaluate" &&
+      m.sessionId === "S1" &&
+      typeof m.params?.expression === "string" &&
+      (m.params.expression as string).includes("return h&&h.instalado===true"),
+  );
+  assert.ok(idxBind >= 0, "Runtime.addBinding do binding de hooks foi enviado");
+  assert.ok(idxScript > idxBind, "Page.addScriptToEvaluateOnNewDocument vem depois do binding");
+  assert.ok(idxFallback > idxScript, "fallback no documento atual vem depois do boot script");
+  const script = fake.mensagens[idxScript]?.params?.source;
+  assert.equal(typeof script, "string");
+  assert.ok((script as string).includes("__GG_HOOKS_CONFIG__"));
+  assert.ok((script as string).includes("__GG_HOOKS__"));
+  assert.ok((script as string).includes(HOOKS_BUNDLE.slice(0, 80)), "boot script embute o bundle de hooks");
+  assert.ok((script as string).includes(`\"binding\":\"${HOOK_BINDING}\"`), "boot script aponta para o binding do host");
+
+  const autoAttach = fake.mensagens.find((m) => m.method === "Target.setAutoAttach");
+  assert.ok(autoAttach !== undefined);
+  assert.equal(autoAttach.params?.autoAttach, true);
+  assert.equal(autoAttach.params?.waitForDebuggerOnStart, true);
+  assert.equal(autoAttach.params?.flatten, true);
+
+  const configLog = logs.find((l) => l.evento === "hooks-config");
+  assert.ok(configLog !== undefined);
+  assert.equal(configLog.ativo, true);
+  assert.equal(configLog.fonte, "injetado");
+  const sessaoLog = logs.find((l) => l.evento === "hooks-sessao");
+  assert.ok(sessaoLog !== undefined);
+  assert.equal(sessaoLog.ok, true);
+  assert.equal(sessaoLog.boot, true);
+  assert.equal(sessaoLog.avaliadoAtual, true);
+
+  // Evento pronto vindo do binding registra recursos observados.
+  fake.enviarEvento(
+    "Runtime.bindingCalled",
+    {
+      name: HOOK_BINDING,
+      payload: JSON.stringify({
+        v: 1,
+        tipo: "pronto",
+        versao: 1,
+        origem: "host",
+        config: { ws: true, fetch: true },
+        recursos: { ws: true, fetch: true, xhr: true, clones: false },
+      }),
+      executionContextId: 1,
+    },
+    "S1",
+  );
+  await aguardar(() => logs.some((l) => l.evento === "hooks"), 3000, "log hooks");
+  const hookLog = logs.find((l) => l.evento === "hooks");
+  assert.equal(hookLog?.ok, true);
+  assert.equal(hookLog?.versao, 1);
+
+  // Pano entregue pelo hook (binding) resolve e e entregue ao Core; once encerra.
+  fake.enviarEvento(
+    "Runtime.bindingCalled",
+    {
+      name: HOOK_BINDING,
+      payload: JSON.stringify({ v: 1, tipo: "pano", panoId: CANONICO, origem: "ws", rodada: 2, total: 5, modo: "move" }),
+      executionContextId: 1,
+    },
+    "S1",
+  );
+  const result = await Promise.race([
+    rodando,
+    new Promise<never>((_, reject) => setTimeout(() => reject(new Error("timeout host once")), 6000)),
+  ]);
+  assert.equal(result.codigo, 0);
+  assert.equal(result.panos, 1);
+  assert.equal(result.entregues, 1);
+  assert.equal(chamadas.length, 1);
+  assert.equal(chamadas[0]?.panoId, CANONICO);
+
+  const evalPano = evals.find((e) => e.expressao.includes("entregarPano") && e.expressao.includes(CANONICO));
+  assert.ok(evalPano !== undefined, "expressao de entrega do pano inclui o panoId");
+  assert.ok(evalPano.expressao.includes('"rodada":2') || evalPano.expressao.includes("rodada:2"), "meta da rodada chegou ao Core");
+  assert.ok(evalPano.expressao.includes('"total":5') || evalPano.expressao.includes("total:5"));
+  assert.ok(evalPano.expressao.includes('"modo":"move"') || evalPano.expressao.includes('modo:"move"'));
+  assert.equal(evalPano.contexto, 7, "entrega no isolated world do Core");
+  const evalResp = evals.find((e) => e.expressao.includes("entregarResposta") && e.expressao.includes(CANONICO));
+  assert.ok(evalResp !== undefined, "resposta resolvida entregue ao Core");
+  assert.ok(evalResp.expressao.includes("-23.55"));
+
+  // Evento invalido nao derruba nem gera novo pano.
+  assert.equal(result.panos, 1);
+});
+
+test("host CDP: alvo novo waitingForDebugger aguarda registro dos hooks e timeout de seguranca libera", async (t) => {
+  const fake = new FakeCdpServer();
+  const evals: RegistroEval[] = [];
+  fake.aoComando = (msg) => {
+    if (msg.method === "Target.getTargets") return { targetInfos: [] };
+    if (msg.method === "Page.addScriptToEvaluateOnNewDocument" && msg.sessionId === "S3") return SEM_RESPOSTA;
+    return criarHandler(evals, { semRespostaScript: ["S3"] })(msg);
+  };
+  await fake.iniciar();
+  t.after(() => fake.fechar());
+
+  const logs: Array<Record<string, unknown>> = [];
+  const chamadas: RequisicaoResolve[] = [];
+  const controller = new AbortController();
+  const rodando = hostComFake(fake, logs, resolverFalso(chamadas), {
+    hooksReleaseTimeoutMs: 150,
+    sinal: controller.signal,
+  });
+
+  await aguardar(() => fake.mensagens.some((m) => m.method === "Target.setAutoAttach"), 4000, "setAutoAttach");
+
+  // S2: alvo novo aguardando debugger -> registro completo e depois libera.
+  fake.enviarEvento("Target.attachedToTarget", {
+    sessionId: "S2",
+    waitingForDebugger: true,
+    targetInfo: { targetId: "P2", type: "page", url: URL_DUELO, title: "GeoGuessr" },
+  });
+  await aguardar(
+    () => fake.mensagens.some((m) => m.method === "Runtime.runIfWaitingForDebugger" && m.sessionId === "S2"),
+    4000,
+    "liberacao S2",
+  );
+  const idxScriptS2 = fake.mensagens.findIndex(
+    (m) => m.method === "Page.addScriptToEvaluateOnNewDocument" && m.sessionId === "S2",
+  );
+  const idxBindS2 = fake.mensagens.findIndex(
+    (m) => m.method === "Runtime.addBinding" && m.params?.name === HOOK_BINDING && m.sessionId === "S2",
+  );
+  const idxPageS2 = fake.mensagens.findIndex((m) => m.method === "Page.enable" && m.sessionId === "S2");
+  const idxRunS2 = fake.mensagens.findIndex(
+    (m) => m.method === "Runtime.runIfWaitingForDebugger" && m.sessionId === "S2",
+  );
+  assert.ok(idxBindS2 > idxPageS2 && idxBindS2 >= 0);
+  assert.ok(idxScriptS2 > idxBindS2);
+  assert.ok(idxRunS2 > idxScriptS2, "runIfWaitingForDebugger enviado so depois do boot script");
+  const logS2 = logs.find((l) => l.evento === "hooks-sessao" && l.sessao === "S2".slice(0, 8));
+  assert.equal(logS2?.ok, true);
+  assert.equal(logS2?.aguardando, true);
+  assert.equal(logS2?.boot, true);
+
+  // S3: Page.addScriptToEvaluateOnNewDocument trava; timeout de seguranca libera o alvo.
+  fake.enviarEvento("Target.attachedToTarget", {
+    sessionId: "S3",
+    waitingForDebugger: true,
+    targetInfo: { targetId: "P3", type: "iframe", url: "https://www.geoguessr.com/iframe" },
+  });
+  await aguardar(
+    () => fake.mensagens.some((m) => m.method === "Runtime.runIfWaitingForDebugger" && m.sessionId === "S3"),
+    2000,
+    "liberacao por timeout S3",
+  );
+  const idxRunS3 = fake.mensagens.findIndex(
+    (m) => m.method === "Runtime.runIfWaitingForDebugger" && m.sessionId === "S3",
+  );
+  assert.ok(idxRunS3 >= 0);
+
+  controller.abort();
+  const result = await Promise.race([
+    rodando,
+    new Promise<never>((_, reject) => setTimeout(() => reject(new Error("timeout host sinal")), 4000)),
+  ]);
+  assert.equal(result.codigo, 0);
+});
+
+test("host CDP: --no-hooks (hooks:false) nao injeta binding nem boot script", async (t) => {
+  const fake = new FakeCdpServer();
+  const evals: RegistroEval[] = [];
+  fake.aoComando = criarHandler(evals);
+  await fake.iniciar();
+  t.after(() => fake.fechar());
+
+  const logs: Array<Record<string, unknown>> = [];
+  const chamadas: RequisicaoResolve[] = [];
+  const controller = new AbortController();
+  const rodando = hostComFake(fake, logs, resolverFalso(chamadas), { hooks: false, sinal: controller.signal });
+
+  await aguardar(() => logs.some((l) => l.evento === "core-injected"), 6000, "core-injected sem hooks");
+  const idxBindHook = fake.mensagens.findIndex(
+    (m) => m.method === "Runtime.addBinding" && m.params?.name === HOOK_BINDING,
+  );
+  const idxScript = fake.mensagens.findIndex((m) => m.method === "Page.addScriptToEvaluateOnNewDocument");
+  assert.equal(idxBindHook, -1);
+  assert.equal(idxScript, -1);
+  const configLog = logs.find((l) => l.evento === "hooks-config");
+  assert.equal(configLog?.ativo, false);
+  assert.equal(configLog?.motivo, "flag");
+  const startLog = logs.find((l) => l.evento === "start");
+  assert.equal(startLog?.hooks, false);
+
+  controller.abort();
+  const result = await Promise.race([
+    rodando,
+    new Promise<never>((_, reject) => setTimeout(() => reject(new Error("timeout host no-hooks")), 4000)),
+  ]);
+  assert.equal(result.codigo, 0);
+});

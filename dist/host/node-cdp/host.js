@@ -6,7 +6,7 @@
  * NÃO usa MCP, não usa API key, não adiciona dependências.
  */
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { normalizarIdioma } from "../../core/i18n.js";
 import { CacheResolver } from "../../resolver/cache.js";
 import { FileStorage } from "../../resolver/cache-file.js";
@@ -19,10 +19,11 @@ import { GeoClipLocal, dirGeoClipPadrao, instalarGeoClip, removerGeoClip, status
 import { BuscadorOnde, ONDE_CHROME_PADRAO, ONDE_TIMEOUT_PADRAO_MS, escolherPortaOnde } from "./onde.js";
 import { CONFIG_REMOTA_PADRAO, URL_CONFIG_REMOTA_PADRAO, aplicarRotasRemotas, resolverConfigRemota, } from "./remote-config.js";
 import { API_RELEASE_PADRAO, aplicarAtualizacao, baixarAtualizacao, lerEstadoUpdates, lerVersaoPacote, rollbackAtualizacao, salvarEstadoUpdates, salvarPacoteBaixado, verificarAtualizacao, } from "./update.js";
-import { AUTO_PIN_BINDING, ONBOARDING_BINDING, extrairEmoteChatWS, extrairEventoDueloWS, extrairMetaDaRodada, extrairPanoIdDeLocationHealth, extrairPanoIdsDeFrameWS, mesclarMetaRodada, montarExpressaoAplicarConfigAuto, montarExpressaoCliqueDom, montarExpressaoConsumirAutoPins, montarExpressaoConsultarAutoplay, montarExpressaoDescobrirSelfId, montarExpressaoVisibilidade, montarExpressaoEntregarAutoplay, montarExpressaoEntregarGameState, montarExpressaoEntregarIa, montarExpressaoEntregarOnde, montarExpressaoEntregarOnboarding, montarExpressaoEntregarPalpite, montarExpressaoEntregarPistas, montarExpressaoEntregarPano, montarExpressaoEntregarResposta, montarExpressaoEntregarRespostaArmada, montarExpressaoEstadoPickerEmote, montarExpressaoInstalarAutoPin, montarExpressaoInstalarOnboarding, montarExpressaoLerTimerRodada, montarExpressaoProntidaoAuto, montarExpressaoSlotsEmote, montarExpressaoSondaTela, montarExpressaoVerificarCore, normalizarPanoIdFlexivel, selecionarAlvos, } from "./parse.js";
+import { AUTO_PIN_BINDING, HOOK_BINDING, ONBOARDING_BINDING, extrairEmoteChatWS, extrairEventoDueloWS, extrairMetaDaRodada, extrairPanoIdDeLocationHealth, extrairPanoIdsDeFrameWS, mesclarMetaRodada, montarExpressaoAplicarConfigAuto, montarExpressaoCliqueDom, montarExpressaoConsumirAutoPins, montarExpressaoConsultarAutoplay, montarExpressaoDescobrirSelfId, montarExpressaoVisibilidade, montarExpressaoEntregarAutoplay, montarExpressaoEntregarGameState, montarExpressaoEntregarIa, montarExpressaoEntregarOnde, montarExpressaoEntregarOnboarding, montarExpressaoEntregarPalpite, montarExpressaoEntregarPistas, montarExpressaoEntregarPano, montarExpressaoEntregarResposta, montarExpressaoEntregarRespostaArmada, montarExpressaoEstadoPickerEmote, montarExpressaoInstalarAutoPin, montarExpressaoInstalarOnboarding, montarExpressaoLerTimerRodada, montarExpressaoProntidaoAuto, montarExpressaoSlotsEmote, montarExpressaoSondaTela, montarExpressaoVerificarCore, normalizarPanoIdFlexivel, selecionarAlvos, } from "./parse.js";
 import { EMOJI_GG, EMOJI_POR_HOTKEY, escolherSlotEmoji, normalizarConfigEmoji, normalizarEmote, planejarReacaoEmoji, podeEnviarEmojiAgora, } from "./emoji.js";
 import { normalizarSnapshotTela } from "../../core/tela.js";
 import { SondaModo } from "../../core/mode-probe.js";
+import { CAMINHO_HOOKS_RELATIVO, HOOKS_RELEASE_TIMEOUT_MS, configHooksHost, interpretarEventoHook, montarExpressaoInstalarHooksAgora, montarFonteBootHooks, urlRecebeHooks, } from "./hooks.js";
 import { decidirAutoplay, estadoAutoplayInicial, normalizarConfigAutoplay, pausarAutoplay, planejarPreAquecimento, registrarFalhaClique, registrarSucessoClique, resumoAutoplay, restaurarEstadoAutoplay, retomarAutoplay, serializarEstadoAutoplay, } from "../../core/autoplay.js";
 import { DURACAO_POS_PALPITE_PADRAO_S, limitarPausaPrazo, nivelPorPrazo, planejarAcoesPano, planejarOrcamentoTempo, planejarPalpiteHumano, podeAcaoOpcional, RESERVA_EXECUTOR_CAMERA_MS, RANGES_HUMANO_SCORE, normalizarScoreHumano, regrasSessaoDeConfig, resolverPerfilHumano, SessaoHumanizada, sortearAtrasoHumanoMs, sortearPressMs, sortearPressUrgenciaMs, trajetoriaBezier, trajetoriaBezierRapida, } from "../../core/humanizer.js";
 import { distanciaHaversineM, montarRegistroTelemetria, pontuacaoPlausivelM, } from "./telemetry.js";
@@ -137,6 +138,11 @@ class HostSteam {
     #durationMs;
     #connectTimeoutMs;
     #once;
+    #hooksConfig;
+    #hookTextoInjetado;
+    #hookPathCustom;
+    #hookReleaseTimeoutMs;
+    #hookTexto = "";
     #sinal;
     #fetchImpl;
     #wsImpl;
@@ -231,7 +237,11 @@ class HostSteam {
     #ondesAgendados = new Set();
     #ondes = 0;
     #sessoes = new Map();
+    #registrandoSessoes = new Map();
     #bindingSessoes = new Set();
+    #hookSessoes = new Set();
+    #hookBindingSessoes = new Set();
+    #hookInstalando = new Map();
     #autoProntos = new Map();
     /** Janela curta apos andar com as setas: ignora o panoId do proprio deslocamento. */
     #ignorarPanoAteMs = 0;
@@ -275,6 +285,18 @@ class HostSteam {
         this.#durationMs = opcoes.durationMs ?? 0;
         this.#connectTimeoutMs = opcoes.connectTimeoutMs ?? 15000;
         this.#once = opcoes.once === true;
+        this.#hooksConfig = configHooksHost({
+            hooks: opcoes.hooks,
+            fetchIntercept: opcoes.fetchIntercept,
+            mapsHook: opcoes.mapsHook,
+            wsSend: opcoes.wsSend,
+        });
+        this.#hookTextoInjetado = typeof opcoes.hooksTexto === "string" ? opcoes.hooksTexto : null;
+        const hp = typeof opcoes.hooksPath === "string" ? opcoes.hooksPath.trim() : "";
+        this.#hookPathCustom = hp !== "" ? hp : null;
+        const hrt = opcoes.hooksReleaseTimeoutMs;
+        this.#hookReleaseTimeoutMs =
+            typeof hrt === "number" && Number.isFinite(hrt) ? Math.max(100, Math.min(30_000, Math.trunc(hrt))) : HOOKS_RELEASE_TIMEOUT_MS;
         this.#sinal = opcoes.sinal ?? null;
         this.#fetchImpl = opcoes.fetchImpl ?? fetch;
         this.#wsImpl = opcoes.WebSocketImpl ?? WebSocket;
@@ -1620,7 +1642,72 @@ class HostSteam {
         if (this.#streamerAtivo) {
             this.#log("streamer-config", { streamer: true, nota: "HUD/painel limpos no Core (cfg.streamer)" });
         }
+        this.#prepararHooks();
         return true;
+    }
+    /**
+     * Carrega o bundle de hooks de main world (default `dist/host/hooks/hooks.js`).
+     * Ausencia do bundle nao falha o host: apenas desliga os hooks com log claro.
+     */
+    #prepararHooks() {
+        if (!this.#hooksConfig.ativo) {
+            this.#hookTexto = "";
+            this.#log("hooks-config", { ativo: false, motivo: "flag" });
+            return;
+        }
+        const resumo = {
+            fetch: this.#hooksConfig.fetch,
+            maps: this.#hooksConfig.maps,
+            wsSend: this.#hooksConfig.wsSend,
+            clones: this.#hooksConfig.clones,
+        };
+        if (this.#hookTextoInjetado !== null) {
+            if (this.#hookTextoInjetado.trim() === "") {
+                this.#hookTexto = "";
+                this.#log("hooks-config", { ativo: false, motivo: "texto-vazio", ...resumo });
+                return;
+            }
+            this.#hookTexto = this.#hookTextoInjetado;
+            this.#log("hooks-config", { ativo: true, fonte: "injetado", bytes: this.#hookTexto.length, ...resumo });
+            return;
+        }
+        const candidatos = [];
+        if (this.#hookPathCustom !== null)
+            candidatos.push(this.#hookPathCustom);
+        candidatos.push(join(this.#raizPacote, CAMINHO_HOOKS_RELATIVO));
+        try {
+            candidatos.push(join(dirname(this.#corePath), "..", "host", "hooks", "hooks.js"));
+        }
+        catch {
+            /* corePath atipico */
+        }
+        candidatos.push(join(process.cwd(), CAMINHO_HOOKS_RELATIVO));
+        const tentados = new Set();
+        for (const caminho of candidatos) {
+            if (tentados.has(caminho))
+                continue;
+            tentados.add(caminho);
+            try {
+                if (!existsSync(caminho))
+                    continue;
+                const texto = readFileSync(caminho, "utf8");
+                if (texto.trim() === "")
+                    continue;
+                this.#hookTexto = texto;
+                this.#log("hooks-config", { ativo: true, fonte: "arquivo", caminho, bytes: texto.length, ...resumo });
+                return;
+            }
+            catch (erro) {
+                this.#log("error", { onde: "hooks-bundle", caminho, motivo: mensagem(erro) });
+            }
+        }
+        this.#hookTexto = "";
+        this.#log("hooks-config", {
+            ativo: false,
+            motivo: "bundle-ausente",
+            caminho: join(this.#raizPacote, CAMINHO_HOOKS_RELATIVO),
+            ...resumo,
+        });
     }
     #abrirWs(ws, timeoutMs) {
         return new Promise((resolve, reject) => {
@@ -1699,7 +1786,11 @@ class HostSteam {
         if (cdp === null)
             throw new Error("CDP ausente");
         await cdp.enviar("Target.setDiscoverTargets", { discover: true });
-        await cdp.enviar("Target.setAutoAttach", { autoAttach: true, waitForDebuggerOnStart: false, flatten: true });
+        // waitForDebuggerOnStart: true garante que o boot script dos hooks
+        // (Page.addScriptToEvaluateOnNewDocument + Runtime.addBinding) seja
+        // registrado ANTES de qualquer script da pagina rodar; o alvo e liberado
+        // com Runtime.runIfWaitingForDebugger ao fim do registro (ou por timeout).
+        await cdp.enviar("Target.setAutoAttach", { autoAttach: true, waitForDebuggerOnStart: true, flatten: true });
         let alvos = [];
         try {
             const r = await cdp.enviar("Target.getTargets", {});
@@ -1736,7 +1827,23 @@ class HostSteam {
             selecionados: selecionarAlvos(alvos),
         });
     }
-    async #registrarSessao(sid, alvo) {
+    async #registrarSessao(sid, alvo, aguardando = false) {
+        const emAndamento = this.#registrandoSessoes.get(sid);
+        if (emAndamento !== undefined) {
+            await emAndamento;
+            return;
+        }
+        const p = this.#registrarSessaoInterno(sid, alvo, aguardando)
+            .catch((erro) => {
+            this.#log("error", { onde: "registrarSessao", sessao: sid.slice(0, 8), motivo: mensagem(erro) });
+        })
+            .finally(() => {
+            this.#registrandoSessoes.delete(sid);
+        });
+        this.#registrandoSessoes.set(sid, p);
+        await p;
+    }
+    async #registrarSessaoInterno(sid, alvo, aguardando) {
         const existente = this.#sessoes.get(sid);
         if (existente !== undefined) {
             existente.url = alvo.url;
@@ -1775,12 +1882,94 @@ class HostSteam {
             }
         }
         if (ehPagina) {
+            if (this.#hooksConfig.ativo && this.#hookTexto !== "") {
+                if (urlRecebeHooks(alvo.url)) {
+                    await this.#instalarHooksSessao(sid, aguardando);
+                }
+                else {
+                    this.#log("hooks-sessao", { sessao: sid.slice(0, 8), ok: false, motivo: "url-fora-allowlist" });
+                }
+            }
             this.#log("frame", {
                 sessao: sid.slice(0, 8),
                 targetId: alvo.targetId.slice(0, 8),
                 type: alvo.type,
                 url: alvo.url.slice(0, 140),
             });
+        }
+    }
+    /**
+     * Registra binding + boot script dos hooks numa sessao de pagina/iframe.
+     * Em alvos novos (`aguardando=true`) o documento ainda nao existe: o boot
+     * script roda no document_start quando o alvo for liberado. Em alvos
+     * pre-existentes instala tambem no documento atual (idempotente).
+     */
+    async #instalarHooksSessao(sid, aguardando) {
+        const cdp = this.#cdp;
+        if (cdp === null)
+            return;
+        if (this.#hookSessoes.has(sid))
+            return;
+        const emAndamento = this.#hookInstalando.get(sid);
+        if (emAndamento !== undefined) {
+            await emAndamento;
+            return;
+        }
+        const p = this.#instalarHooksSessaoInterno(sid, aguardando, cdp).finally(() => {
+            this.#hookInstalando.delete(sid);
+        });
+        this.#hookInstalando.set(sid, p);
+        await p;
+    }
+    async #instalarHooksSessaoInterno(sid, aguardando, cdp) {
+        try {
+            if (!this.#hookBindingSessoes.has(sid)) {
+                const rb = await cdp.enviarBruto("Runtime.addBinding", { name: HOOK_BINDING }, sid, 2500);
+                if (rb.error !== undefined) {
+                    this.#log("hooks-sessao", {
+                        sessao: sid.slice(0, 8),
+                        ok: false,
+                        onde: "Runtime.addBinding",
+                        motivo: rb.error.message ?? "erro",
+                    });
+                    return;
+                }
+                this.#hookBindingSessoes.add(sid);
+            }
+            const fonte = montarFonteBootHooks(this.#hookTexto, this.#hooksConfig);
+            const rs = await cdp.enviarBruto("Page.addScriptToEvaluateOnNewDocument", { source: fonte }, sid, 3000);
+            if (rs.error !== undefined) {
+                this.#log("hooks-sessao", {
+                    sessao: sid.slice(0, 8),
+                    ok: false,
+                    onde: "Page.addScriptToEvaluateOnNewDocument",
+                    motivo: rs.error.message ?? "erro",
+                });
+                return;
+            }
+            this.#hookSessoes.add(sid);
+            let avaliado = null;
+            if (!aguardando) {
+                try {
+                    const expr = montarExpressaoInstalarHooksAgora(this.#hookTexto, this.#hooksConfig);
+                    const ev = await cdp.enviarBruto("Runtime.evaluate", { expression: expr, returnByValue: true }, sid, 3000);
+                    const valor = ev.result?.result?.value;
+                    avaliado = ev.error === undefined && ev.result?.exceptionDetails === undefined && valor === true;
+                }
+                catch {
+                    avaliado = false;
+                }
+            }
+            this.#log("hooks-sessao", {
+                sessao: sid.slice(0, 8),
+                ok: true,
+                boot: true,
+                aguardando,
+                avaliadoAtual: avaliado,
+            });
+        }
+        catch (erro) {
+            this.#log("error", { onde: "instalarHooksSessao", sessao: sid.slice(0, 8), motivo: mensagem(erro) });
         }
     }
     #sessaoAtual() {
@@ -2256,10 +2445,41 @@ class HostSteam {
                 const type = typeof info.type === "string" ? info.type : "";
                 const url = typeof info.url === "string" ? info.url : "";
                 if (sid !== null && targetId !== "") {
-                    void this.#registrarSessao(sid, { targetId, type, url });
-                    if (params.waitingForDebugger === true) {
-                        void this.#cdp?.enviar("Runtime.runIfWaitingForDebugger", {}, sid).catch(() => undefined);
+                    const aguardando = params.waitingForDebugger === true;
+                    let liberado = false;
+                    let timer = null;
+                    const liberar = async () => {
+                        if (liberado)
+                            return;
+                        liberado = true;
+                        if (timer !== null) {
+                            clearTimeout(timer);
+                            timer = null;
+                        }
+                        try {
+                            await this.#cdp?.enviarBruto("Runtime.runIfWaitingForDebugger", {}, sid, 3000);
+                        }
+                        catch {
+                            /* alvo pode ter sumido */
+                        }
+                    };
+                    if (aguardando) {
+                        // Seguranca: nunca deixa o alvo preso no debugger se o registro falhar/travar.
+                        timer = setTimeout(() => {
+                            timer = null;
+                            void liberar();
+                        }, this.#hookReleaseTimeoutMs);
+                        timer.unref?.();
                     }
+                    void (async () => {
+                        try {
+                            await this.#registrarSessao(sid, { targetId, type, url }, aguardando);
+                        }
+                        finally {
+                            if (aguardando)
+                                await liberar();
+                        }
+                    })();
                 }
                 return;
             }
@@ -2272,9 +2492,18 @@ class HostSteam {
                     return;
                 for (const s of this.#sessoes.values()) {
                     if (s.targetId === targetId) {
+                        const urlAnterior = s.url;
                         s.url = url;
                         if (type !== "")
                             s.type = type;
+                        if (url !== urlAnterior &&
+                            (s.type === "page" || s.type === "iframe") &&
+                            this.#hooksConfig.ativo &&
+                            this.#hookTexto !== "" &&
+                            !this.#hookSessoes.has(s.sessionId) &&
+                            urlRecebeHooks(url)) {
+                            void this.#instalarHooksSessao(s.sessionId, false);
+                        }
                     }
                 }
                 return;
@@ -2284,6 +2513,8 @@ class HostSteam {
                 if (sid !== null) {
                     this.#sessoes.delete(sid);
                     this.#bindingSessoes.delete(sid);
+                    this.#hookSessoes.delete(sid);
+                    this.#hookBindingSessoes.delete(sid);
                     if (this.#sessaoCtx === sid)
                         this.#invalidarContexto();
                 }
@@ -2293,6 +2524,10 @@ class HostSteam {
                 return;
             if (method === "Runtime.bindingCalled") {
                 const nome = typeof params.name === "string" ? params.name : "";
+                if (nome === HOOK_BINDING) {
+                    this.#processarMensagemHook(sessionId, typeof params.payload === "string" ? params.payload : "");
+                    return;
+                }
                 if (nome === ONBOARDING_BINDING) {
                     const payloadOnb = typeof params.payload === "string" ? params.payload : "";
                     let pedidoOnb = null;
@@ -2414,6 +2649,33 @@ class HostSteam {
         }
         catch (erro) {
             this.#log("error", { onde: method, motivo: mensagem(erro) });
+        }
+    }
+    /** Eventos dos hooks de main world (binding `__ggHooksHostNotify`). */
+    #processarMensagemHook(sessionId, payload) {
+        const ev = interpretarEventoHook(payload);
+        if (ev === null)
+            return;
+        if (ev.tipo === "pronto") {
+            this.#log("hooks", {
+                ok: true,
+                sessao: sessionId.slice(0, 8),
+                versao: ev.versao,
+                origem: ev.origem,
+                config: ev.config,
+                recursos: ev.recursos,
+            });
+            return;
+        }
+        if (ev.tipo === "pano") {
+            const meta = {};
+            if (ev.rodada !== undefined)
+                meta.rodada = ev.rodada;
+            if (ev.total !== undefined)
+                meta.total = ev.total;
+            if (ev.modo !== undefined)
+                meta.modo = ev.modo;
+            this.#agendarPano(ev.panoId, meta);
         }
     }
     #solicitarAutoPins() {
@@ -4930,6 +5192,12 @@ class HostSteam {
             cacheDir: this.#cacheDir,
             logDir: this.#logDir,
             once: this.#once,
+            hooks: this.#hooksConfig.ativo && this.#hookTexto !== "",
+            hooksConfig: {
+                fetch: this.#hooksConfig.fetch,
+                maps: this.#hooksConfig.maps,
+                wsSend: this.#hooksConfig.wsSend,
+            },
             durationMs: this.#durationMs,
             connectTimeoutMs: this.#connectTimeoutMs,
             streamer: this.#streamerAtivo,
@@ -4969,6 +5237,9 @@ class HostSteam {
                     break;
                 this.#sessoes.clear();
                 this.#healthReq.clear();
+                this.#bindingSessoes.clear();
+                this.#hookSessoes.clear();
+                this.#hookBindingSessoes.clear();
                 this.#log("error", { onde: "cdp", motivo: "conexao fechada; reconectando" });
                 await this.#dormir(1000);
                 if (this.#encerrar)

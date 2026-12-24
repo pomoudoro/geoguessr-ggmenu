@@ -496,6 +496,8 @@ export function montarExpressaoConsumirAutoPins(): string {
 
 /** Nome do binding CDP que acorda o host quando o Core dispara um AUTO-PIN. */
 export const AUTO_PIN_BINDING = "__ggAutoPinHostNotify";
+/** Binding CDP usado pelos hooks de main world (eventos pagina -> host). */
+export const HOOK_BINDING = "__ggHooksHostNotify";
 
 export interface ConfigAutoHost {
   pin: boolean;

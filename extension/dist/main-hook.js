@@ -229,13 +229,54 @@
     return meta;
   }
 
-  // src/host/extension/main-hook.ts
-  var CANAL = "gg-ext-v1";
-  var MARCA = "__ggExt";
-  var MAX_RECENTES = 16;
-  var MAX_FRAME_CHARS = 262144;
-  var recentes = [];
-  var vistos = /* @__PURE__ */ new Set();
+  // src/host/hooks/tipos.ts
+  var HOOKS_VERSAO = 1;
+  var HOOKS_MARCA = "__GG_HOOKS__";
+  var MAX_FRAME_PADRAO = 262144;
+  var MAX_TEXTO_PADRAO = 7e5;
+  function booleano(v, padrao) {
+    return typeof v === "boolean" ? v : padrao;
+  }
+  function inteiroLimite(v, padrao, minimo, maximo) {
+    if (typeof v !== "number" || !Number.isFinite(v)) return padrao;
+    const n = Math.trunc(v);
+    if (n < minimo || n > maximo) return padrao;
+    return n;
+  }
+  function normalizarConfigHooks(parcial) {
+    const p = parcial !== null && typeof parcial === "object" ? parcial : {};
+    return {
+      ws: booleano(p.ws, true),
+      fetch: booleano(p.fetch, true),
+      maps: booleano(p.maps, true),
+      wsSend: booleano(p.wsSend, true),
+      clones: booleano(p.clones, true),
+      maxFrameChars: inteiroLimite(p.maxFrameChars, MAX_FRAME_PADRAO, 4096, 2e6),
+      maxTexto: inteiroLimite(p.maxTexto, MAX_TEXTO_PADRAO, 4096, 2e6)
+    };
+  }
+  function copiarConfigHooks(cfg) {
+    return {
+      ws: cfg.ws,
+      fetch: cfg.fetch,
+      maps: cfg.maps,
+      wsSend: cfg.wsSend,
+      clones: cfg.clones,
+      maxFrameChars: cfg.maxFrameChars,
+      maxTexto: cfg.maxTexto
+    };
+  }
+
+  // src/host/hooks/nucleo.ts
+  var MAX_RECENTES_INTERNO = 256;
+  var CLONE_HOSTS = [
+    /(^|\.)openguessr\.com$/i,
+    /(^|\.)worldguessr\.com$/i,
+    /(^|\.)freeguessr\.com$/i,
+    /(^|\.)guesswhereyouare\.(?:com|info)$/i,
+    /(^|\.)geotastic\.net$/i
+  ];
+  var REGEX_URL_API_JOGO = /(?:\/api\/|\/game|\/round|\/location|\/panorama|\/streetview|\/pano|\/duel|\/match|\/challenge|\/daily|\/multiplayer|getPanorama)/i;
   function metaLimpa(meta) {
     const saida = {};
     if (typeof meta.rodada === "number" && Number.isFinite(meta.rodada)) saida.rodada = Math.trunc(meta.rodada);
@@ -243,6 +284,453 @@
     if (typeof meta.modo === "string" && meta.modo !== "") saida.modo = meta.modo;
     return saida;
   }
+  function hostnameDe(win) {
+    try {
+      const loc = win.location;
+      return loc !== null && loc !== void 0 && typeof loc.hostname === "string" ? loc.hostname : "";
+    } catch {
+      return "";
+    }
+  }
+  function hrefDe(win) {
+    try {
+      const loc = win.location;
+      return loc !== null && loc !== void 0 && typeof loc.href === "string" ? loc.href : "";
+    } catch {
+      return "";
+    }
+  }
+  function ehClone(win) {
+    const host = hostnameDe(win);
+    return host !== "" && CLONE_HOSTS.some((re) => re.test(host));
+  }
+  function urlCandidataPano(url) {
+    return typeof url === "string" && url.length > 8 && url.length <= 2048 && /panoid|pano_id|panorama|[?&]p=/i.test(url);
+  }
+  function extrairPanoDeCorpo(win, texto) {
+    try {
+      const porJson = extrairPanoIdDeLocationHealth(texto);
+      if (porJson !== null) return porJson;
+    } catch {
+    }
+    try {
+      const USP = win.URLSearchParams;
+      if (typeof USP === "function") {
+        const params = new USP(texto);
+        const bruto = params.get("panoId");
+        if (bruto !== null) return normalizarPanoIdFlexivel(bruto);
+      }
+    } catch {
+    }
+    return null;
+  }
+  function textoDeCorpo(win, corpo) {
+    if (typeof corpo === "string") return corpo;
+    if (corpo === null || corpo === void 0) return null;
+    try {
+      const USP = win.URLSearchParams;
+      if (typeof USP === "function" && corpo instanceof USP) return corpo.toString();
+    } catch {
+    }
+    return null;
+  }
+  function urlDeFetch(win, input) {
+    if (typeof input === "string") return input;
+    const URLC = win.URL;
+    if (typeof URLC === "function" && input instanceof URLC) return input.href;
+    if (input !== null && typeof input === "object" && typeof input.url === "string") {
+      return input.url;
+    }
+    return "";
+  }
+  function instalarHooks(opcoes) {
+    const win = opcoes.win;
+    const existente = win[HOOKS_MARCA];
+    if (existente !== void 0 && existente !== null && existente.instalado === true) return existente;
+    const config = normalizarConfigHooks(opcoes.config);
+    const origem = typeof opcoes.origem === "string" && opcoes.origem !== "" ? opcoes.origem : "pagina";
+    const vistos2 = /* @__PURE__ */ new Set();
+    const emitirSeguro = (evento) => {
+      try {
+        opcoes.emitir(evento);
+      } catch {
+      }
+    };
+    const anunciar2 = (candidatos) => {
+      for (const ev of candidatos) {
+        try {
+          if (ev === null || typeof ev !== "object") continue;
+          const panoId = typeof ev.panoId === "string" && ev.panoId !== "" ? normalizarPanoIdFlexivel(ev.panoId) : null;
+          if (panoId === null) continue;
+          const meta = metaLimpa({ rodada: ev.rodada, total: ev.total, modo: ev.modo });
+          const chave = `${panoId}|${ev.origem}|${meta.rodada ?? ""}|${meta.total ?? ""}|${meta.modo ?? ""}`;
+          if (vistos2.has(chave)) continue;
+          vistos2.add(chave);
+          if (vistos2.size > MAX_RECENTES_INTERNO) {
+            for (const k of vistos2) {
+              if (vistos2.size <= MAX_RECENTES_INTERNO / 2) break;
+              vistos2.delete(k);
+            }
+          }
+          emitirSeguro({ tipo: "pano", panoId, origem: ev.origem, ...meta });
+        } catch {
+        }
+      }
+    };
+    const processarCorpoHealth = (url, corpo, origemEvento) => {
+      try {
+        if (typeof url !== "string" || !/location-health\/loaded/i.test(url)) return;
+        const texto = textoDeCorpo(win, corpo);
+        if (texto === null || texto === "") return;
+        const panoId = extrairPanoDeCorpo(win, texto);
+        if (panoId !== null) anunciar2([{ tipo: "pano", panoId, origem: origemEvento }]);
+      } catch {
+      }
+    };
+    const observarUrlPano = (url, origemEvento) => {
+      try {
+        if (!urlCandidataPano(url)) return;
+        const panoId = extrairPanoIdDeUrl(url);
+        if (panoId !== null) anunciar2([{ tipo: "pano", panoId, origem: origemEvento }]);
+      } catch {
+      }
+    };
+    const observarCorpoGenerico = (url, texto, origemEvento) => {
+      try {
+        if (!config.clones || !ehClone(win)) return;
+        if (typeof url !== "string" || !REGEX_URL_API_JOGO.test(url)) return;
+        if (typeof texto !== "string" || texto === "" || texto.length > config.maxTexto) return;
+        const ids = extrairPanoIdsDeTexto(texto, 2);
+        if (ids.length === 0) return;
+        const eventos = [];
+        for (const panoId of ids) eventos.push({ tipo: "pano", panoId, origem: origemEvento });
+        anunciar2(eventos);
+      } catch {
+      }
+    };
+    const instalarWebSocket = () => {
+      try {
+        const Orig = win.WebSocket;
+        if (!config.ws || typeof Orig !== "function") return false;
+        const clone = ehClone(win);
+        const Hook = function(url, protocols) {
+          const ws = protocols === void 0 ? new Orig(url) : new Orig(url, protocols);
+          try {
+            ws.addEventListener("message", (ev) => {
+              try {
+                const dados = ev.data;
+                if (typeof dados !== "string" || dados === "" || dados.length > config.maxFrameChars) return;
+                let ids = [];
+                if (clone) {
+                  if (!/pano|streetview|panoram|[?&]p=/i.test(dados)) return;
+                  ids = extrairPanoIdsDeTexto(dados, 4);
+                } else {
+                  if (!/pano/i.test(dados)) return;
+                  ids = extrairPanoIdsDeFrameWS(dados);
+                }
+                if (ids.length === 0) return;
+                const meta = metaLimpa(extrairMetaDaRodada(dados));
+                const eventos = [];
+                for (const id of ids) eventos.push({ tipo: "pano", panoId: id, origem: "ws", ...meta });
+                anunciar2(eventos);
+              } catch {
+              }
+            });
+          } catch {
+          }
+          return ws;
+        };
+        Hook.prototype = Orig.prototype;
+        try {
+          Object.setPrototypeOf(Hook, Orig);
+        } catch {
+        }
+        try {
+          Object.defineProperty(Hook, "name", { value: "WebSocket", configurable: true });
+        } catch {
+        }
+        win.WebSocket = Hook;
+        return true;
+      } catch {
+        return false;
+      }
+    };
+    const instalarFetch = () => {
+      try {
+        const orig = win.fetch;
+        if (!config.fetch || typeof orig !== "function") return false;
+        const hook = function(...args) {
+          try {
+            const input = args[0];
+            const init = args[1];
+            const url = urlDeFetch(win, input);
+            if (/location-health\/loaded/i.test(url)) {
+              if (init !== void 0 && init.body !== void 0 && init.body !== null) {
+                processarCorpoHealth(url, init.body, "fetch");
+              } else if (typeof input !== "string" && input !== null && typeof input === "object") {
+                const URLC = win.URL;
+                const ehURL = typeof URLC === "function" && input instanceof URLC;
+                if (!ehURL) {
+                  try {
+                    const cloneReq = input.clone();
+                    void cloneReq.text().then(
+                      (texto) => processarCorpoHealth(url, texto, "fetch"),
+                      () => void 0
+                    );
+                  } catch {
+                  }
+                }
+              }
+            }
+            observarUrlPano(url, "fetch-url");
+          } catch {
+          }
+          const alvo = this === void 0 || this === null ? win : this;
+          const promessa = orig.apply(alvo, args);
+          try {
+            const input = args[0];
+            const url = urlDeFetch(win, input);
+            if (config.clones && ehClone(win) && REGEX_URL_API_JOGO.test(url)) {
+              void promessa.then(
+                (resp) => {
+                  try {
+                    if (resp === null || resp === void 0 || typeof resp.clone !== "function") return;
+                    const tipo = resp.headers && typeof resp.headers.get === "function" ? resp.headers.get("content-type") ?? "" : "";
+                    if (tipo !== "" && !/json|text|javascript|xml/i.test(tipo)) return;
+                    const copia = resp.clone();
+                    void copia.text().then(
+                      (texto) => observarCorpoGenerico(url, texto, "fetch-resposta"),
+                      () => void 0
+                    );
+                  } catch {
+                  }
+                },
+                () => void 0
+              );
+            }
+          } catch {
+          }
+          return promessa;
+        };
+        win.fetch = hook;
+        return true;
+      } catch {
+        return false;
+      }
+    };
+    const instalarXhr = () => {
+      try {
+        const XHR = win.XMLHttpRequest;
+        if (!config.fetch || typeof XHR !== "function" || !XHR.prototype) return false;
+        const proto = XHR.prototype;
+        const abrirOrig = proto.open;
+        const enviarOrig = proto.send;
+        if (typeof abrirOrig !== "function" || typeof enviarOrig !== "function") return false;
+        proto.open = function(...args) {
+          try {
+            this.__ggUrl = typeof args[1] === "string" ? args[1] : String(args[1] ?? "");
+          } catch {
+          }
+          return abrirOrig.apply(this, args);
+        };
+        proto.send = function(corpo) {
+          try {
+            const url = typeof this.__ggUrl === "string" ? this.__ggUrl : "";
+            observarUrlPano(url, "xhr-url");
+            if (/location-health\/loaded/i.test(url)) {
+              if (corpo !== void 0 && corpo !== null) processarCorpoHealth(url, corpo, "xhr");
+              try {
+                this.addEventListener(
+                  "load",
+                  () => {
+                    try {
+                      if (this.responseType === "" || this.responseType === "text") {
+                        const texto = this.responseText;
+                        if (typeof texto === "string" && texto !== "") {
+                          const panoId = extrairPanoDeCorpo(win, texto);
+                          if (panoId !== null) anunciar2([{ tipo: "pano", panoId, origem: "xhr-resposta" }]);
+                        }
+                      }
+                    } catch {
+                    }
+                  },
+                  { once: true }
+                );
+              } catch {
+              }
+            } else if (config.clones && ehClone(win) && REGEX_URL_API_JOGO.test(url)) {
+              try {
+                this.addEventListener(
+                  "load",
+                  () => {
+                    try {
+                      if (this.responseType === "" || this.responseType === "text") {
+                        const texto = this.responseText;
+                        if (typeof texto === "string" && texto !== "") observarCorpoGenerico(url, texto, "xhr-resposta");
+                      }
+                    } catch {
+                    }
+                  },
+                  { once: true }
+                );
+              } catch {
+              }
+            }
+          } catch {
+          }
+          return enviarOrig.apply(this, arguments);
+        };
+        return true;
+      } catch {
+        return false;
+      }
+    };
+    let ultimoRecursoIdx = 0;
+    const observarElementoPano = (el, origemEvento) => {
+      try {
+        if (el === null || el === void 0 || typeof el !== "object") return;
+        const elemento = el;
+        if (elemento.nodeType !== 1) return;
+        const tag = elemento.tagName;
+        if (tag !== "IFRAME" && tag !== "IMG" && tag !== "EMBED" && tag !== "SOURCE" && tag !== "OBJECT") return;
+        const bruto = typeof elemento.getAttribute === "function" ? elemento.getAttribute(tag === "OBJECT" ? "data" : "src") : null;
+        if (typeof bruto === "string" && bruto !== "") observarUrlPano(bruto, origemEvento);
+      } catch {
+      }
+    };
+    const varrerRecursos = (origemEvento) => {
+      try {
+        const perf = win.performance;
+        if (perf === void 0 || perf === null || typeof perf.getEntriesByType !== "function") return;
+        const entradas = perf.getEntriesByType("resource");
+        const total = entradas.length;
+        if (total < ultimoRecursoIdx) ultimoRecursoIdx = 0;
+        const inicio = Math.max(ultimoRecursoIdx, total - 400);
+        for (let i = inicio; i < total; i++) {
+          const nome = entradas[i]?.name;
+          if (typeof nome !== "string" || nome === "") continue;
+          if (!/panoid|streetviewpixels|panorama|[?&]p=/i.test(nome)) continue;
+          const panoId = extrairPanoIdDeUrl(nome);
+          if (panoId !== null) anunciar2([{ tipo: "pano", panoId, origem: origemEvento }]);
+        }
+        ultimoRecursoIdx = total;
+      } catch {
+      }
+    };
+    const varrerPagina = () => {
+      try {
+        if (!ehClone(win)) return;
+        try {
+          observarUrlPano(hrefDe(win), "url");
+        } catch {
+        }
+        varrerRecursos("resource");
+        const doc = win.document;
+        if (doc === void 0 || doc === null || typeof doc.querySelectorAll !== "function") return;
+        const candidatos = doc.querySelectorAll("iframe[src],img[src],embed[src],object[data]");
+        const lim = Math.min(candidatos.length, 120);
+        for (let i = 0; i < lim; i++) {
+          const el = candidatos[i];
+          if (el !== void 0) observarElementoPano(el, "dom");
+        }
+      } catch {
+      }
+    };
+    const instalarObservadorDom = () => {
+      try {
+        const MO = win.MutationObserver;
+        const doc = win.document;
+        if (typeof MO !== "function" || doc === void 0 || doc === null) return;
+        const iniciar = () => {
+          try {
+            const raiz = doc.documentElement;
+            if (raiz === null || raiz === void 0) return;
+            const obs = new MO((mutacoes) => {
+              try {
+                for (const m of mutacoes) {
+                  if (m.type === "attributes") {
+                    observarElementoPano(m.target, "dom");
+                  } else if (m.type === "childList") {
+                    for (const no of Array.from(m.addedNodes ?? [])) {
+                      const node = no;
+                      if (node === null || node === void 0 || node.nodeType !== 1) continue;
+                      observarElementoPano(node, "dom");
+                      let filhos = null;
+                      try {
+                        filhos = typeof node.querySelectorAll === "function" ? node.querySelectorAll("iframe[src],img[src],embed[src],object[data]") : null;
+                      } catch {
+                        filhos = null;
+                      }
+                      if (filhos === null) continue;
+                      const lim = Math.min(filhos.length, 40);
+                      for (let i = 0; i < lim; i++) {
+                        const f = filhos[i];
+                        if (f !== void 0) observarElementoPano(f, "dom");
+                      }
+                    }
+                  }
+                }
+              } catch {
+              }
+            });
+            obs.observe(raiz, {
+              childList: true,
+              subtree: true,
+              attributes: true,
+              attributeFilter: ["src", "data"]
+            });
+          } catch {
+          }
+        };
+        if (doc.documentElement !== null && doc.documentElement !== void 0) iniciar();
+        else if (typeof doc.addEventListener === "function") doc.addEventListener("DOMContentLoaded", iniciar, { once: true });
+        return;
+      } catch {
+      }
+    };
+    const instalarAdaptadoresClones = () => {
+      try {
+        if (!config.clones || !ehClone(win)) return false;
+        instalarObservadorDom();
+        varrerPagina();
+        if (typeof win.setInterval === "function") win.setInterval(varrerPagina, 3e3);
+        return true;
+      } catch {
+        return false;
+      }
+    };
+    const recursos = { ws: false, fetch: false, xhr: false, clones: false };
+    const api = {
+      instalado: true,
+      versao: HOOKS_VERSAO,
+      origem,
+      config: copiarConfigHooks(config),
+      recursos
+    };
+    try {
+      win[HOOKS_MARCA] = api;
+    } catch {
+    }
+    recursos.ws = instalarWebSocket();
+    recursos.fetch = instalarFetch();
+    recursos.xhr = instalarXhr();
+    recursos.clones = instalarAdaptadoresClones();
+    emitirSeguro({
+      tipo: "pronto",
+      versao: HOOKS_VERSAO,
+      origem,
+      config: copiarConfigHooks(config),
+      recursos: { ...recursos }
+    });
+    return api;
+  }
+
+  // src/host/extension/main-hook.ts
+  var CANAL = "gg-ext-v1";
+  var MARCA = "__ggExt";
+  var MAX_RECENTES = 16;
+  var recentes = [];
+  var vistos = /* @__PURE__ */ new Set();
   function postar(dados) {
     try {
       window.postMessage({ [MARCA]: CANAL, ...dados }, "*");
@@ -268,346 +756,21 @@
     }
     if (novos.length > 0) postar({ tipo: "pano", eventos: novos });
   }
-  function extrairPanoDeCorpo(texto) {
+  function emitirHooks(ev) {
     try {
-      const porJson = extrairPanoIdDeLocationHealth(texto);
-      if (porJson !== null) return porJson;
-    } catch {
-    }
-    try {
-      const params = new URLSearchParams(texto);
-      const bruto = params.get("panoId");
-      if (bruto !== null) return normalizarPanoIdFlexivel(bruto);
-    } catch {
-    }
-    return null;
-  }
-  function textoDeCorpo(corpo) {
-    if (typeof corpo === "string") return corpo;
-    if (corpo === null || corpo === void 0) return null;
-    try {
-      if (typeof URLSearchParams !== "undefined" && corpo instanceof URLSearchParams) return corpo.toString();
-    } catch {
-    }
-    return null;
-  }
-  function processarCorpoHealth(url, corpo, origem) {
-    try {
-      if (typeof url !== "string" || !/location-health\/loaded/i.test(url)) return;
-      const texto = textoDeCorpo(corpo);
-      if (texto === null || texto === "") return;
-      const panoId = extrairPanoDeCorpo(texto);
-      if (panoId !== null) anunciar([{ panoId, origem }]);
-    } catch {
-    }
-  }
-  var CLONE_HOSTS = [
-    /(^|\.)openguessr\.com$/i,
-    /(^|\.)worldguessr\.com$/i,
-    /(^|\.)freeguessr\.com$/i,
-    /(^|\.)guesswhereyouare\.(?:com|info)$/i,
-    /(^|\.)geotastic\.net$/i
-  ];
-  var REGEX_URL_API_JOGO = /(?:\/api\/|\/game|\/round|\/location|\/panorama|\/streetview|\/pano|\/duel|\/match|\/challenge|\/daily|\/multiplayer|getPanorama)/i;
-  function ehClone() {
-    try {
-      const host = location.hostname;
-      return CLONE_HOSTS.some((re) => re.test(host));
-    } catch {
-      return false;
-    }
-  }
-  function urlCandidataPano(url) {
-    return typeof url === "string" && url.length > 8 && url.length <= 2048 && /panoid|pano_id|panorama|[?&]p=/i.test(url);
-  }
-  function observarUrlPano(url, origem) {
-    try {
-      if (!urlCandidataPano(url)) return;
-      const panoId = extrairPanoIdDeUrl(url);
-      if (panoId !== null) anunciar([{ panoId, origem }]);
-    } catch {
-    }
-  }
-  function observarCorpoGenerico(url, texto, origem) {
-    try {
-      if (!ehClone()) return;
-      if (typeof url !== "string" || !REGEX_URL_API_JOGO.test(url)) return;
-      if (typeof texto !== "string" || texto === "" || texto.length > 7e5) return;
-      const ids = extrairPanoIdsDeTexto(texto, 2);
-      if (ids.length === 0) return;
-      const eventos = [];
-      for (const panoId of ids) eventos.push({ panoId, origem });
-      anunciar(eventos);
-    } catch {
-    }
-  }
-  var ultimoRecursoIdx = 0;
-  function observarElementoPano(el, origem) {
-    try {
-      if (el === null || el.nodeType !== 1) return;
-      const tag = el.tagName;
-      if (tag !== "IFRAME" && tag !== "IMG" && tag !== "EMBED" && tag !== "SOURCE" && tag !== "OBJECT") return;
-      const bruto = tag === "OBJECT" ? el.getAttribute("data") : el.getAttribute("src");
-      if (typeof bruto === "string" && bruto !== "") observarUrlPano(bruto, origem);
-    } catch {
-    }
-  }
-  function varrerRecursos(origem) {
-    try {
-      if (typeof performance === "undefined" || typeof performance.getEntriesByType !== "function") return;
-      const entradas = performance.getEntriesByType("resource");
-      const total = entradas.length;
-      if (total < ultimoRecursoIdx) ultimoRecursoIdx = 0;
-      const inicio = Math.max(ultimoRecursoIdx, total - 400);
-      for (let i = inicio; i < total; i++) {
-        const nome = entradas[i]?.name;
-        if (typeof nome !== "string" || nome === "") continue;
-        if (!/panoid|streetviewpixels|panorama|[?&]p=/i.test(nome)) continue;
-        const panoId = extrairPanoIdDeUrl(nome);
-        if (panoId !== null) anunciar([{ panoId, origem }]);
+      if (ev.tipo === "pano") {
+        const evento = { panoId: ev.panoId, origem: ev.origem };
+        if (ev.rodada !== void 0) evento.rodada = ev.rodada;
+        if (ev.total !== void 0) evento.total = ev.total;
+        if (ev.modo !== void 0) evento.modo = ev.modo;
+        anunciar([evento]);
+        return;
       }
-      ultimoRecursoIdx = total;
-    } catch {
-    }
-  }
-  function varrerPagina() {
-    try {
-      if (!ehClone()) return;
-      try {
-        observarUrlPano(location.href, "url");
-      } catch {
+      if (ev.tipo === "pronto") {
+        postar({ tipo: "pronto", versao: ev.versao, config: ev.config, recursos: ev.recursos });
+        return;
       }
-      varrerRecursos("resource");
-      const candidatos = document.querySelectorAll("iframe[src],img[src],embed[src],object[data]");
-      const lim = Math.min(candidatos.length, 120);
-      for (let i = 0; i < lim; i++) {
-        const el = candidatos[i];
-        if (el !== void 0) observarElementoPano(el, "dom");
-      }
-    } catch {
-    }
-  }
-  function instalarObservadorDom() {
-    try {
-      if (typeof MutationObserver !== "function") return;
-      const iniciar = () => {
-        try {
-          const raiz = document.documentElement;
-          if (raiz === null) return;
-          const obs = new MutationObserver((mutacoes) => {
-            try {
-              for (const m of mutacoes) {
-                if (m.type === "attributes") {
-                  observarElementoPano(m.target, "dom");
-                } else if (m.type === "childList") {
-                  for (const no of m.addedNodes) {
-                    if (no.nodeType !== 1) continue;
-                    const el = no;
-                    observarElementoPano(el, "dom");
-                    let filhos = null;
-                    try {
-                      filhos = el.querySelectorAll("iframe[src],img[src],embed[src],object[data]");
-                    } catch {
-                      filhos = null;
-                    }
-                    if (filhos === null) continue;
-                    const lim = Math.min(filhos.length, 40);
-                    for (let i = 0; i < lim; i++) {
-                      const f = filhos[i];
-                      if (f !== void 0) observarElementoPano(f, "dom");
-                    }
-                  }
-                }
-              }
-            } catch {
-            }
-          });
-          obs.observe(raiz, {
-            childList: true,
-            subtree: true,
-            attributes: true,
-            attributeFilter: ["src", "data"]
-          });
-        } catch {
-        }
-      };
-      if (document.documentElement !== null) iniciar();
-      else document.addEventListener("DOMContentLoaded", iniciar, { once: true });
-    } catch {
-    }
-  }
-  function instalarAdaptadoresClones() {
-    try {
-      if (!ehClone()) return;
-      instalarObservadorDom();
-      varrerPagina();
-      window.setInterval(varrerPagina, 3e3);
-    } catch {
-    }
-  }
-  function instalarWebSocket() {
-    try {
-      const Orig = window.WebSocket;
-      if (typeof Orig !== "function") return;
-      const Hook = function(url, protocols) {
-        const ws = protocols === void 0 ? new Orig(url) : new Orig(url, protocols);
-        try {
-          ws.addEventListener("message", (ev) => {
-            try {
-              const dados = ev.data;
-              if (typeof dados !== "string" || dados === "" || dados.length > MAX_FRAME_CHARS) return;
-              let ids = [];
-              if (ehClone()) {
-                if (!/pano|streetview|panoram|[?&]p=/i.test(dados)) return;
-                ids = extrairPanoIdsDeTexto(dados, 4);
-              } else {
-                if (!/pano/i.test(dados)) return;
-                ids = extrairPanoIdsDeFrameWS(dados);
-              }
-              if (ids.length === 0) return;
-              const meta = metaLimpa(extrairMetaDaRodada(dados));
-              const eventos = [];
-              for (const id of ids) eventos.push({ panoId: id, origem: "ws", ...meta });
-              anunciar(eventos);
-            } catch {
-            }
-          });
-        } catch {
-        }
-        return ws;
-      };
-      Hook.prototype = Orig.prototype;
-      try {
-        Object.setPrototypeOf(Hook, Orig);
-      } catch {
-      }
-      try {
-        Object.defineProperty(Hook, "name", { value: "WebSocket", configurable: true });
-      } catch {
-      }
-      window.WebSocket = Hook;
-    } catch {
-    }
-  }
-  function instalarFetch() {
-    try {
-      const orig = window.fetch;
-      if (typeof orig !== "function") return;
-      const hook = function(...args) {
-        try {
-          const input = args[0];
-          const init = args[1];
-          const url = typeof input === "string" ? input : input instanceof URL ? input.href : input !== null && typeof input === "object" && typeof input.url === "string" ? input.url : "";
-          if (/location-health\/loaded/i.test(url)) {
-            if (init !== void 0 && init.body !== void 0 && init.body !== null) {
-              processarCorpoHealth(url, init.body, "fetch");
-            } else if (typeof input !== "string" && !(input instanceof URL) && input !== null && typeof input === "object") {
-              try {
-                const clone = input.clone();
-                void clone.text().then(
-                  (texto) => processarCorpoHealth(url, texto, "fetch"),
-                  () => void 0
-                );
-              } catch {
-              }
-            }
-          }
-          observarUrlPano(url, "fetch-url");
-        } catch {
-        }
-        const alvo = this === void 0 || this === null ? window : this;
-        const promessa = orig.apply(alvo, args);
-        try {
-          const input = args[0];
-          const url = typeof input === "string" ? input : input instanceof URL ? input.href : input !== null && typeof input === "object" && typeof input.url === "string" ? input.url : "";
-          if (ehClone() && REGEX_URL_API_JOGO.test(url)) {
-            void promessa.then(
-              (resp) => {
-                try {
-                  if (resp === null || resp === void 0 || typeof resp.clone !== "function") return;
-                  const tipo = resp.headers && typeof resp.headers.get === "function" ? resp.headers.get("content-type") ?? "" : "";
-                  if (tipo !== "" && !/json|text|javascript|xml/i.test(tipo)) return;
-                  const copia = resp.clone();
-                  void copia.text().then(
-                    (texto) => observarCorpoGenerico(url, texto, "fetch-resposta"),
-                    () => void 0
-                  );
-                } catch {
-                }
-              },
-              () => void 0
-            );
-          }
-        } catch {
-        }
-        return promessa;
-      };
-      window.fetch = hook;
-    } catch {
-    }
-  }
-  function instalarXhr() {
-    try {
-      const XHR = window.XMLHttpRequest;
-      if (typeof XHR !== "function" || !XHR.prototype) return;
-      const proto = XHR.prototype;
-      const abrirOrig = proto.open;
-      const enviarOrig = proto.send;
-      if (typeof abrirOrig !== "function" || typeof enviarOrig !== "function") return;
-      proto.open = function(...args) {
-        try {
-          this.__ggUrl = typeof args[1] === "string" ? args[1] : String(args[1] ?? "");
-        } catch {
-        }
-        return abrirOrig.apply(this, args);
-      };
-      proto.send = function(corpo) {
-        try {
-          const url = typeof this.__ggUrl === "string" ? this.__ggUrl : "";
-          observarUrlPano(url, "xhr-url");
-          if (/location-health\/loaded/i.test(url)) {
-            if (corpo !== void 0 && corpo !== null) processarCorpoHealth(url, corpo, "xhr");
-            try {
-              this.addEventListener(
-                "load",
-                () => {
-                  try {
-                    if (this.responseType === "" || this.responseType === "text") {
-                      const texto = this.responseText;
-                      if (typeof texto === "string" && texto !== "") {
-                        const panoId = extrairPanoDeCorpo(texto);
-                        if (panoId !== null) anunciar([{ panoId, origem: "xhr-resposta" }]);
-                      }
-                    }
-                  } catch {
-                  }
-                },
-                { once: true }
-              );
-            } catch {
-            }
-          } else if (ehClone() && REGEX_URL_API_JOGO.test(url)) {
-            try {
-              this.addEventListener(
-                "load",
-                () => {
-                  try {
-                    if (this.responseType === "" || this.responseType === "text") {
-                      const texto = this.responseText;
-                      if (typeof texto === "string" && texto !== "") observarCorpoGenerico(url, texto, "xhr-resposta");
-                    }
-                  } catch {
-                  }
-                },
-                { once: true }
-              );
-            } catch {
-            }
-          }
-        } catch {
-        }
-        return enviarOrig.apply(this, arguments);
-      };
+      postar({ tipo: "hook", evento: ev });
     } catch {
     }
   }
@@ -626,9 +789,13 @@
     } catch {
     }
   }
-  instalarWebSocket();
-  instalarFetch();
-  instalarXhr();
+  try {
+    instalarHooks({
+      win: window,
+      origem: "extensao",
+      emitir: emitirHooks
+    });
+  } catch {
+  }
   instalarListenerHello();
-  instalarAdaptadoresClones();
 })();

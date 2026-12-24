@@ -16,6 +16,10 @@ export const USO_HOST = `Uso: node dist/host/node-cdp/cli.js [opcoes]
   --duration-ms <n>          duracao maxima em ms; 0 = ate SIGINT (default 0)
   --connect-timeout-ms <n>   espera pelo CDP em ms (default 15000)
   --once                     encerra apos entregar 1 pano resolvido
+  --hooks / --no-hooks       hooks de main world no boot (WS/fetch/XHR; default: ligado)
+  --fetch-intercept / --no-fetch-intercept  observa fetch/XHR nos hooks (default: ligado)
+  --maps-hook / --no-maps-hook  instrumenta google.maps quando disponivel (default: ligado)
+  --ws-send / --no-ws-send   permite envio sintetico via WebSocket nos hooks (default: ligado)
   --onde / --no-onde         rotulo do Google Maps no HUD (default: ligado)
   --chrome <exe>             Chrome usado pelo onde (default ${ONDE_CHROME_PADRAO})
   --maps-port <n>            porta CDP do Chrome aux do onde (0 = livre/aleatoria; default ${ONDE_PORTA_PADRAO})
@@ -92,6 +96,10 @@ export function parseArgsHost(argv) {
         durationMs: 0,
         connectTimeoutMs: 15000,
         once: false,
+        hooks: true,
+        fetchIntercept: true,
+        mapsHook: true,
+        wsSend: true,
         onde: true,
         chromePath: ONDE_CHROME_PADRAO,
         mapsPort: 0,
@@ -161,6 +169,38 @@ export function parseArgsHost(argv) {
         }
         if (arg === "--once") {
             args.once = true;
+            continue;
+        }
+        if (arg === "--hooks") {
+            args.hooks = true;
+            continue;
+        }
+        if (arg === "--no-hooks") {
+            args.hooks = false;
+            continue;
+        }
+        if (arg === "--fetch-intercept") {
+            args.fetchIntercept = true;
+            continue;
+        }
+        if (arg === "--no-fetch-intercept") {
+            args.fetchIntercept = false;
+            continue;
+        }
+        if (arg === "--maps-hook") {
+            args.mapsHook = true;
+            continue;
+        }
+        if (arg === "--no-maps-hook") {
+            args.mapsHook = false;
+            continue;
+        }
+        if (arg === "--ws-send") {
+            args.wsSend = true;
+            continue;
+        }
+        if (arg === "--no-ws-send") {
+            args.wsSend = false;
             continue;
         }
         if (arg === "--onde") {
@@ -715,6 +755,10 @@ async function main() {
         durationMs: args.durationMs,
         connectTimeoutMs: args.connectTimeoutMs,
         once: args.once,
+        hooks: args.hooks,
+        fetchIntercept: args.fetchIntercept,
+        mapsHook: args.mapsHook,
+        wsSend: args.wsSend,
         onde: args.onde,
         chromePath: args.chromePath,
         mapsPort: args.mapsPort,

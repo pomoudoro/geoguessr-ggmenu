@@ -8,10 +8,11 @@
     "node": ">=24"
   },
   "scripts": {
-    "build": "tsc -p tsconfig.build.json && node tools/build-ocr.mjs",
+    "build": "tsc -p tsconfig.build.json && node tools/build-hooks.mjs && node tools/build-ocr.mjs",
     "build:ocr": "node tools/build-ocr.mjs",
+    "build:hooks": "node tools/build-hooks.mjs",
     "build:core": "esbuild src/core/main.ts --bundle --format=iife --target=es2020 --outfile=dist/core/core.js",
-    "build:ext": "node tools/build-extension.mjs",
+    "build:ext": "node tools/build-hooks.mjs && node tools/build-extension.mjs",
     "build:test": "tsc -p tsconfig.json",
     "test": "npm run build:test && node --test \"dist-test/**/*.test.mjs\"",
     "test:resolver": "tsc -p tsconfig.build.json && node dist/resolver/cli.js",
