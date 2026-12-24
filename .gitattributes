@@ -1,0 +1,7 @@
+# Artefatos com bytes/hashes conferidos por testes e CI: sempre LF no checkout.
+extension/dist/*.js text eol=lf
+extension/dist/*.json text eol=lf
+dist/**/*.js text eol=lf
+dist/**/*.json text eol=lf
+src/host/extension/*.ts text eol=lf
+src/host/extension/manifest.json text eol=lf
