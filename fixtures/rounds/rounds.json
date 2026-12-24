@@ -1,0 +1,25 @@
+{
+  "v": 1,
+  "descricao": "10 panos de rodada (3 jogos da Fase 0 + partida da Fase 1). Ground truth = raw/<panoId>.json (resposta crua da rota B GetMetadata keyless, sem API key; ver README.md); reveals reais em reveals.json.",
+  "fontes": [
+    "evidence/2026-12-16/cdp-net.jsonl (VERDICT.md §9; 3 jogos, 9 rodadas)",
+    "evidence/2026-12-16/fase1-match/cdp-net.jsonl (partida Solo Duels, 2 rodadas, 2 panoIds de rodada)"
+  ],
+  "panos": [
+    {"panoId":"8gzc_5BP-ACBDvCSGoGFkw","pais_observado":"RW","origem":"fase0 / jogo 6b2313b531611cb5a54c9b46 / R1","raw":"raw/8gzc_5BP-ACBDvCSGoGFkw.json"},
+    {"panoId":"1B5eQeo_WrfGr4lLaZpoug","pais_observado":null,"origem":"fase0 / jogo 6b2313b531611cb5a54c9b46 / R2 (sem reveal no snapshot)","raw":"raw/1B5eQeo_WrfGr4lLaZpoug.json"},
+    {"panoId":"myc6ix0aHYUxNnSZ-JaUlg","pais_observado":"NA","origem":"fase0 / jogo 6b23146b31611cb5a54c9d54 / R1","raw":"raw/myc6ix0aHYUxNnSZ-JaUlg.json"},
+    {"panoId":"SF1cVhVKo5f-o3a_sWom-Q","pais_observado":"IL","origem":"fase0 / jogo 6b23146b31611cb5a54c9d54 / R2","raw":"raw/SF1cVhVKo5f-o3a_sWom-Q.json"},
+    {"panoId":"O8F_OdsR8yQPk3JYt9oWig","pais_observado":"BA","origem":"fase0 / jogo 6b23146b31611cb5a54c9d54 / R3","raw":"raw/O8F_OdsR8yQPk3JYt9oWig.json"},
+    {"panoId":"x0SP_GrtKheXn29y7330oA","pais_observado":"FR","origem":"fase0 / jogo 6b2315c431611cb5a54ca0d4 / R1","raw":"raw/x0SP_GrtKheXn29y7330oA.json"},
+    {"panoId":"8ffk9Zo99niFbIS7goAkXw","pais_observado":"ZA","origem":"fase0 / jogo 6b2315c431611cb5a54ca0d4 / R2","raw":"raw/8ffk9Zo99niFbIS7goAkXw.json"},
+    {"panoId":"Vkx3LULrc_zFYhlV1ryeyQ","pais_observado":"ZA","origem":"fase0 / jogo 6b2315c431611cb5a54ca0d4 / R3","raw":"raw/Vkx3LULrc_zFYhlV1ryeyQ.json"},
+    {"panoId":"89Rx3YPWEB165oa70HFBJA","pais_observado":"NZ","origem":"fase0 / jogo 6b2315c431611cb5a54ca0d4 / R4","raw":"raw/89Rx3YPWEB165oa70HFBJA.json"},
+    {"panoId":"l094sjYOl4p0RWQCFQUkAA","pais_observado":null,"origem":"fase1-match / Solo Duels / R1 (jogo 6b234281ea6fb258ff32e3c3)","raw":"raw/l094sjYOl4p0RWQCFQUkAA.json"}
+  ],
+  "reserva": [
+    {"panoId":"6WgW2bRLCS6bUDXz1hUWZQ","motivo":"fase1-match / Solo Duels / R2 — 11º pano de rodada; usar se algum raw falhar"},
+    {"panoId":"KrdwoN2_7cY6VsTXz-415w","motivo":"fase1-match / LiveStreamSamples do oponente — não é pano de rodada"},
+    {"panoId":"G1Vojhf6DvRfdFY0vwIYng","motivo":"fase1-match / LiveStreamSamples do oponente — não é pano de rodada"}
+  ]
+}

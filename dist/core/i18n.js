@@ -1,0 +1,541 @@
+/**
+ * Dicionario central PT/EN do Core (browser-safe, sem DOM).
+ *
+ * O portugues e o idioma canonico: as exportacoes historicas de `nucleo.ts`
+ * (`CONTROLES`, `PRESETS`, `TOOLTIPS_CONTROLES`, `NOTAS_ABA`, ...) continuam em
+ * PT-BR sem alteracao. As funcoes `*Lang`/`t` daqui resolvem o texto no idioma
+ * escolhido (`cfg.lang`, default `"pt"`).
+ */
+export const IDIOMAS = ["pt", "en"];
+export const IDIOMA_PADRAO = "pt";
+export function normalizarIdioma(v) {
+    if (typeof v !== "string")
+        return null;
+    const t = v.trim().toLowerCase();
+    return t === "pt" || t === "en" ? t : null;
+}
+/** Dicionario de textos da UI/HUD/estado/diagnostico. */
+const TEXTOS = {
+    // genericos
+    "ui.avancado": ["Avançado", "Advanced"],
+    "ui.avancadoTitle": [
+        "Mostra todos os controles e as abas Diagnóstico e Ajustes",
+        "Shows all controls and the Diagnostics and Settings tabs",
+    ],
+    "ui.modo": ["Modo", "Mode"],
+    "ui.presetsAria": ["Presets", "Presets"],
+    "ui.abasAria": ["Seções", "Sections"],
+    "ui.abaAvancada": ["Aba avançada", "Advanced tab"],
+    "ui.dicaBadge": ["DICA", "TIP"],
+    "ui.copiar": ["Copiar", "Copy"],
+    "ui.copiado": ["Copiado", "Copied"],
+    "ui.falhou": ["Falhou", "Failed"],
+    "ui.copiarCoordTitle": ["Copiar coordenada resolvida", "Copy resolved coordinate"],
+    "ui.semCoordTitle": ["Sem coordenada resolvida", "No resolved coordinate"],
+    "ui.ultimaResolucao": ["Última resolução", "Last resolution"],
+    "ui.aguardandoPano": ["Aguardando pano…", "Waiting for pano…"],
+    "ui.falhaResolver": ["Falha ao resolver", "Failed to resolve"],
+    "ui.oculto": ["oculto", "hidden"],
+    "ui.pais": ["País", "Country"],
+    "ui.onde": ["ONDE", "WHERE"],
+    "ui.confianca": ["Confiança", "Confidence"],
+    "ui.palpite": ["Palpite", "Guess"],
+    "ui.distancia": ["Distância", "Distance"],
+    "ui.latencia": ["Latência", "Latency"],
+    "ui.pano": ["Pano", "Pano"],
+    "ui.semCoordenada": ["sem coordenada", "no coordinate"],
+    "ui.real": ["real", "actual"],
+    "ui.palpiteLower": ["palpite", "guess"],
+    "ui.legenda": ["real {real} · palpite {palpite}", "actual {real} · guess {palpite}"],
+    "ui.distLine": ["palpite → real {dist}", "guess → actual {dist}"],
+    "ui.autoOffBanner": [
+        "Auto-pin desligado · GUESS automático desligado",
+        "Auto-pin off · automatic GUESS off",
+    ],
+    "ui.ultimaAcao": ["Última ação: {acao} — {motivo}", "Last action: {acao} — {motivo}"],
+    "ui.autoResumo": [
+        "Auto-pin {pin} · GUESS automático {guess} · só em movimento: {move}",
+        "Auto-pin {pin} · automatic GUESS {guess} · move only: {move}",
+    ],
+    "ui.on": ["ligado", "on"],
+    "ui.off": ["desligado", "off"],
+    "ui.sim": ["sim", "yes"],
+    "ui.nao": ["não", "no"],
+    "ui.autoplayOff": ["Autoplay desligado", "Autoplay off"],
+    "ui.autoplayOn": ["Autoplay ligado · modo {modo}", "Autoplay on · mode {modo}"],
+    "ui.modoSolo": ["solo", "solo"],
+    "ui.modoTeam": ["team (2v2)", "team (2v2)"],
+    "ui.requeue": ["requeue {v}", "requeue {v}"],
+    "ui.maxHora": ["máx {n}/h", "max {n}/h"],
+    "ui.cooldown": ["cooldown {n}s", "cooldown {n}s"],
+    "ui.paraDerrotas": ["para após {n} derrotas", "stops after {n} losses"],
+    "ui.semParadaDerrotas": ["sem parada por derrotas", "no loss limit"],
+    "ui.legitResumo": [
+        "legit: cede 1 a cada {n} {unidade}{sufixo}",
+        "legit: cedes 1 every {n} {unit}{suffix}",
+    ],
+    "ui.vitorias": ["vitórias", "wins"],
+    "ui.partidas": ["partidas", "matches"],
+    "ui.ignoradoTeam": [" (ignorado no team)", " (ignored in team)"],
+    "ui.ciclo": ["ciclo {atual}/{total} · cedidas {cedidas}", "cycle {atual}/{total} · ceded {cedidas}"],
+    "ui.proximaCedida": ["próxima cedida", "next ceded"],
+    "ui.pausadoF7": ["PAUSADO (F7)", "PAUSED (F7)"],
+    "ui.hostNaoConectado": [
+        "host não conectado (use -Auto ou --autoplay)",
+        "host not connected (use -Auto or --autoplay)",
+    ],
+    "ui.hostFase": ["host: {fase}{motivo}", "host: {fase}{motivo}"],
+    "ui.statPartidas": ["Partidas", "Matches"],
+    "ui.statVitorias": ["Vitórias", "Wins"],
+    "ui.statDerrotas": ["Derrotas", "Losses"],
+    "ui.statEmpates": ["Empates", "Ties"],
+    "ui.statWinrate": ["Winrate", "Winrate"],
+    "ui.statUltimaHora": ["Última hora", "Last hour"],
+    "ui.statSequencia": ["Derrotas seguidas", "Loss streak"],
+    "ui.statCliques": ["Cliques", "Clicks"],
+    "ui.partidaAtual": ["Partida atual", "Current match"],
+    "ui.partidaAguardando": ["Partida: aguardando dados…", "Match: waiting for data…"],
+    "ui.partidaLinha": [
+        "Modo: {modo} · {movimento} · rodada {rodada}/{total} · multiplicador {mult} · código {codigo}",
+        "Mode: {modo} · {movimento} · round {rodada}/{total} · multiplier {mult} · code {codigo}",
+    ],
+    "ui.customOff": ["Emojis no chat desligados", "Chat emojis off"],
+    "ui.customOn": [
+        "Emojis no chat ligados · modo {modo} · chance {chance}% · cooldown {cooldown}s",
+        "Chat emojis on · mode {modo} · chance {chance}% · cooldown {cooldown}s",
+    ],
+    "ui.humanNota": [
+        "O Humanizer só age com o Humanizer ligado; o driver de teste (400–520 ms) continua intacto.",
+        "The Humanizer only acts when enabled; the test driver (400–520 ms) stays untouched.",
+    ],
+    "ui.estadoCore": ["Estado do Core", "Core state"],
+    "ui.copiarDiag": ["Copiar diagnóstico", "Copy diagnostics"],
+    "ui.copiarDiagTitle": [
+        "Copia versão, config efetiva, estado do autoplay e últimos erros",
+        "Copies version, effective config, autoplay state and latest errors",
+    ],
+    "ui.inspecao": ["Inspeção de seletores", "Selector inspection"],
+    "ui.inspecaoVazia": ["inspeção: —", "inspection: —"],
+    "ui.historicoRecente": ["Histórico recente", "Recent history"],
+    "ui.historicoVazio": ["histórico vazio", "empty history"],
+    "ui.cfgNota": ["Atalhos em captura: clique e pressione a tecla.", "Capturing shortcuts: click and press the key."],
+    "ui.cfgNotaLonga": [
+        "{hotkey} abre/fecha o painel · {kill} kill switch · F3 alterna resolver pano · F4 alterna HUD · F7 pausa/retoma o autoplay. Keybinds em captura: clique e pressione a tecla.",
+        "{hotkey} opens/closes the panel · {kill} kill switch · F3 toggles pano resolver · F4 toggles HUD · F7 pauses/resumes autoplay. Capturing shortcuts: click and press the key.",
+    ],
+    "ui.hint": ["{hotkey} menu · F7 pausa · {kill} desligar", "{hotkey} menu · F7 pause · {kill} kill"],
+    "ui.killBtn": ["Kill switch ({tecla})", "Kill switch ({tecla})"],
+    "ui.fecharBtn": ["Fechar painel ({tecla})", "Close panel ({tecla})"],
+    "ui.pausar": ["Pausar", "Pause"],
+    "ui.retomar": ["Retomar", "Resume"],
+    "ui.pausaTitle": ["F7: pausar o Autoplay", "F7: pause Autoplay"],
+    "ui.retomaTitle": ["F7: retomar o Autoplay", "F7: resume Autoplay"],
+    "ui.pressione": ["pressione…", "press…"],
+    "ui.subtitulo": ["keyless · sem API", "keyless · no API"],
+    "ui.tituloTitle": ["GeoGuessr Menu · keyless, sem API key", "GeoGuessr Menu · keyless, no API key"],
+    "ui.statusTitle": ["Estado real do Core e do Autoplay", "Real Core and Autoplay state"],
+    "ui.presetCustom": [
+        "Personalizado: automação ou emojis diferentes dos presets — escolha um card acima ou ajuste os controles.",
+        "Custom: automation or emojis differ from presets — pick a card above or adjust the controls.",
+    ],
+    "ui.rotuloPersonalizado": ["Personalizado", "Custom"],
+    "ui.idiomaTitle": ["Idioma do painel", "Panel language"],
+    "ui.idiomaAria": ["Idioma", "Language"],
+    // estado do cabecalho
+    "status.paradoKill": ["Parado: kill switch", "Stopped: kill switch"],
+    "status.parado": ["Parado: {motivo}", "Stopped: {motivo}"],
+    "status.pausado": ["Pausado (F7)", "Paused (F7)"],
+    "status.ok": ["Pano resolvido", "Pano resolved"],
+    "status.erro": ["Erro no pano", "Pano error"],
+    "status.resolvendo": ["Resolvendo pano", "Resolving pano"],
+    "status.aguardando": ["Aguardando pano", "Waiting for pano"],
+    // HUD
+    "hud.linha1": [
+        "PANO {pano} · RODADA {rodada}/{total} · PAÍS {pais}",
+        "PANO {pano} · ROUND {rodada}/{total} · COUNTRY {pais}",
+    ],
+    "hud.off": ["locator off · F3 liga · F4 HUD", "locator off · F3 toggles · F4 HUD"],
+    "hud.aguardando": ["aguardando pano", "waiting for pano"],
+    "hud.resolvendo": ["resolvendo {pano}…", "resolving {pano}…"],
+    "hud.erro": ["ERRO {erro} · {latencia}", "ERROR {erro} · {latencia}"],
+    "hud.conf": ["conf {v}", "conf {v}"],
+    "hud.onde": ["ONDE {onde}", "WHERE {onde}"],
+    "hud.cacheHit": ["cache hit", "cache hit"],
+    "hud.dica": ["{hotkey} painel · F7 pausa · {kill} desliga", "{hotkey} panel · F7 pause · {kill} kill"],
+    "hud.contadores": [
+        "eventos {eventos} · panos {panos} · ok {ok} · erro {erro} · auto-pins {autoPins} · erros internos {errosInternos}",
+        "events {eventos} · panos {panos} · ok {ok} · errors {erro} · auto-pins {autoPins} · internal errors {errosInternos}",
+    ],
+    "fmt.autoPin": ["auto-pin", "auto-pin"],
+    // diagnostico (texto copiavel)
+    "diag.titulo": ["GeoGuessr Menu - diagnostico", "GeoGuessr Menu - diagnostics"],
+    "diag.gerado": ["gerado: {ts}", "generated: {ts}"],
+    "diag.versao": ["versao: core {v} (API {v})", "version: core {v} (API {v})"],
+    "diag.versoesApp": ["versoes do app: {v}", "app versions: {v}"],
+    "diag.asar": ["asar: {v} · Steam AppID {id}", "asar: {v} · Steam AppID {id}"],
+    "diag.estado": [
+        "estado: status={status} ativo={ativo} morto={morto} pano={pano} rodada={rodada}/{total} modo={modo}",
+        "state: status={status} active={ativo} dead={morto} pano={pano} round={rodada}/{total} mode={modo}",
+    ],
+    "diag.contadores": ["contadores: {v}", "counters: {v}"],
+    "diag.ultimaAcao": [
+        "ultima acao auto: {acao} ({motivo}) em {ts}",
+        "last auto action: {acao} ({motivo}) at {ts}",
+    ],
+    "diag.configEfetiva": ["config efetiva:", "effective config:"],
+    "diag.autoplay": ["autoplay:", "autoplay:"],
+    "diag.playOn": ["  play.on={on} · pausado (F7)={pausado}", "  play.on={on} · paused (F7)={pausado}"],
+    "diag.hostSemResumo": [
+        "  host: sem resumo (host nao iniciado com --autoplay ou aguardando o 1o tick)",
+        "  host: no summary (host not started with --autoplay or waiting for the 1st tick)",
+    ],
+    "diag.hostResumo": [
+        "  host: fase={fase} pausado={pausado} motivoParada={motivo} partidas={partidas} vitorias={vitorias} derrotas={derrotas} empates={empates} sequenciaDerrotas={seq} ultimaHora={hora} cliques={cliques}",
+        "  host: phase={fase} paused={pausado} stopReason={motivo} matches={partidas} wins={vitorias} losses={derrotas} ties={empates} lossStreak={seq} lastHour={hora} clicks={cliques}",
+    ],
+    "diag.legit": [
+        "  legit: on={on} modo={modo} cada={cada} vitoriasCiclo={vc} partidasCiclo={pc} cedidas={ced} cedendo={cedendo}",
+        "  legit: on={on} mode={modo} every={cada} winsCycle={vc} matchesCycle={pc} ceded={ced} ceding={cedendo}",
+    ],
+    "diag.ultimosErros": ["ultimos erros ({n} no historico):", "latest errors ({n} in history):"],
+    "diag.nenhum": ["  (nenhum)", "  (none)"],
+    "diag.erroLinha": [
+        "  - {ts} · erro={erro} · auto={auto} · motivo={motivo} · pano={pano} · rodada={rodada}",
+        "  - {ts} · error={erro} · auto={auto} · reason={motivo} · pano={pano} · round={rodada}",
+    ],
+    "diagui.status": ["status {status} · ativo {ativo} · morto {morto}", "status {status} · active {ativo} · dead {morto}"],
+    "diagui.pano": [
+        "pano {pano} · rodada {rodada}/{total} · modo {modo}",
+        "pano {pano} · round {rodada}/{total} · mode {modo}",
+    ],
+    "diagui.resposta": ["resposta {v}", "response {v}"],
+    "diagui.respostaOk": [
+        "ok {coord} · {fonte} · {latencia} · conf {conf}",
+        "ok {coord} · {fonte} · {latencia} · conf {conf}",
+    ],
+    "diagui.respostaErro": ["erro {erro}", "error {erro}"],
+    "diagui.auto": ["auto {v}", "auto {v}"],
+    "diagui.frames": ["frames {frames} · diag.frames {estado}", "frames {frames} · diag.frames {estado}"],
+    "diagui.versoes": [
+        "versoes exe {exe} · pacote {pacote} · ipc {ipc}",
+        "versions exe {exe} · package {pacote} · ipc {ipc}",
+    ],
+    // abas
+    "tab.locator": ["Localizar", "Locate"],
+    "tab.mapa": ["Mapa", "Map"],
+    "tab.auto": ["Auto", "Auto"],
+    "tab.human": ["Humanizer", "Humanizer"],
+    "tab.play": ["Autoplay", "Autoplay"],
+    "tab.custom": ["Emojis", "Emojis"],
+    "tab.meta": ["Meta", "Meta"],
+    "tab.diag": ["Diagnóstico", "Diagnostics"],
+    "tab.cfg": ["Ajustes", "Settings"],
+    "aba.locator": ["LOCATOR", "LOCATOR"],
+    "aba.mapa": ["MAPA", "MAP"],
+    "aba.auto": ["AUTO", "AUTO"],
+    "aba.human": ["HUMAN", "HUMAN"],
+    "aba.play": ["PLAY", "PLAY"],
+    "aba.custom": ["CUSTOM", "CUSTOM"],
+    "aba.meta": ["META", "META"],
+    "aba.diag": ["DIAG", "DIAG"],
+    "aba.cfg": ["CFG", "CFG"],
+    "intro.locator.titulo": ["Localizar pano", "Locate pano"],
+    "intro.locator.descricao": [
+        "Resolve o pano pela rota keyless e mostra coordenada, país e fonte.",
+        "Resolves the pano through the keyless route and shows coordinate, country and source.",
+    ],
+    "intro.mapa.titulo": ["Mapa local", "Local map"],
+    "intro.mapa.descricao": [
+        "Compara o local real e o palpite em Web Mercator, sem tiles externos.",
+        "Compares the actual location and the guess in Web Mercator, with no external tiles.",
+    ],
+    "intro.auto.titulo": ["Auto-pin e GUESS", "Auto-pin and GUESS"],
+    "intro.auto.descricao": [
+        "Marca o palpite resolvido e, se ligado, clica GUESS para você. Desligado no Legit.",
+        "Marks the resolved guess and, if enabled, clicks GUESS for you. Off in Legit.",
+    ],
+    "intro.human.titulo": ["Humanizer", "Humanizer"],
+    "intro.human.descricao": [
+        "Humaniza timing, offset, mouse e gestos — só age com auto-pin/GUESS ligados. Desligado no Legit.",
+        "Humanizes timing, offset, mouse and gestures — only acts with auto-pin/GUESS on. Off in Legit.",
+    ],
+    "intro.play.titulo": ["Autoplay Quickplay", "Quickplay Autoplay"],
+    "intro.play.descricao": [
+        "Entra na fila solo ou team, confirma a partida e repete com guardrails. Desligado no Legit.",
+        "Joins the solo or team queue, confirms the match and repeats with guardrails. Off in Legit.",
+    ],
+    "intro.custom.titulo": ["Emojis no chat", "Chat emojis"],
+    "intro.custom.descricao": [
+        "Reage a emojis do oponente durante a partida. Desligado no Legit.",
+        "Reacts to opponent emojis during the match. Off in Legit.",
+    ],
+    "intro.meta.titulo": ["Meta: países e pistas", "Meta: countries and clues"],
+    "intro.meta.descricao": [
+        "Tier list S/A/B/C com placas, direção, paisagem, bollards e linhas de estrada; busca local em português e inglês.",
+        "S/A/B/C tier list with plates, driving side, landscape, bollards and road lines; local search in Portuguese and English.",
+    ],
+    "intro.diag.titulo": ["Diagnóstico", "Diagnostics"],
+    "intro.diag.descricao": [
+        "Versões, estado do Core, logs, inspeção de seletores e histórico.",
+        "Versions, Core state, logs, selector inspection and history.",
+    ],
+    "intro.cfg.titulo": ["Ajustes", "Settings"],
+    "intro.cfg.descricao": [
+        "Atalhos, kill switch, modo streamer e reset de preferências.",
+        "Shortcuts, kill switch, streamer mode and preference reset.",
+    ],
+    "nota.locator": [
+        "fonte unica keyless (GetMetadata, sem API key); cache e indicador de origem",
+        "single keyless source (GetMetadata, no API key); cache is a source indicator",
+    ],
+    "nota.mapa": [
+        "projecao Web Mercator local; distancia haversine; sem tiles/rede",
+        "local Web Mercator projection; haversine distance; no tiles/network",
+    ],
+    "nota.auto": [
+        "defaults desligados; only_move exige modo move; validacao no servidor",
+        "defaults off; only_move requires move mode; server-side validation",
+    ],
+    "nota.human": [
+        "perfis move/nomove/nmpz: offset 20-400 m + cauda rara, timing 1.5-6 s, mouse Bezier, pan/zoom/drag",
+        "move/nomove/nmpz profiles: 20-400 m offset + rare tail, 1.5-6 s timing, Bezier mouse, pan/zoom/drag",
+    ],
+    "nota.play": [
+        "Quickplay solo/team: fila, ready-check, requeue com cooldown, teto por hora e parada por derrotas; modo legit cede 1 partida por ciclo (N vitorias ou N partidas); F7 pausa",
+        "Solo/team Quickplay: queue, ready-check, requeue with cooldown, hourly cap and loss limit; legit mode cedes 1 match per cycle (N wins or N matches); F7 pauses",
+    ],
+    "nota.custom": [
+        "emojis no chat da partida: espelhar o oponente, mandar GG ou aleatorio; nunca durante pressa/emergencia",
+        "match chat emojis: mirror the opponent, send GG or random; never during rush/emergency",
+    ],
+    "nota.meta": [
+        "dados locais de estudo (sem rede); tiers S/A/B/C sao referencia rapida, nao regra absoluta",
+        "local study data (no network); S/A/B/C tiers are a quick reference, not an absolute rule",
+    ],
+    "nota.diag": [
+        "4 versoes medidas; asar sha256; export JSONL do historico",
+        "4 measured versions; asar sha256; history JSONL export",
+    ],
+    "nota.cfg": [
+        "preferencias em localStorage gg_core_cfg_v1; RShift painel, F9 kill; streamer limpa HUD/painel",
+        "preferences in localStorage gg_core_cfg_v1; RShift panel, F9 kill; streamer hides HUD/panel",
+    ],
+    // meta / tierlist
+    "meta.buscaPlaceholder": ["Buscar país, placa, pista…", "Search country, plate, clue…"],
+    "meta.buscaAria": ["Buscar na tier list", "Search the tier list"],
+    "meta.todos": ["Todos", "All"],
+    "meta.vazio": ["Nenhum país encontrado.", "No country found."],
+    "meta.contagem": ["{n} de {total} país(es)", "{n} of {total} country(ies)"],
+    "meta.continente": ["Continente", "Continent"],
+    "meta.placas": ["Placas", "Plates"],
+    "meta.direcao": ["Direção", "Driving side"],
+    "meta.paisagem": ["Paisagem", "Landscape"],
+    "meta.bollards": ["Bollards / postes", "Bollards / posts"],
+    "meta.linhas": ["Linhas de estrada", "Road lines"],
+    "meta.dica": ["Dica de ouro", "Key clue"],
+    "meta.direita": ["Direita", "Right"],
+    "meta.esquerda": ["Esquerda", "Left"],
+    "meta.filtroTier": ["Filtrar por tier", "Filter by tier"],
+    // presets
+    "preset.legit.subtitulo": ["Jogo normal", "Normal play"],
+    "preset.legit.descricao": [
+        "Perfil padrão: overlay, HUD e mini-mapa ligados; você marca e confirma o palpite. Sem auto-pin, humanizer, autoplay ou emojis.",
+        "Default profile: overlay, HUD and minimap on; you place and confirm the guess. No auto-pin, humanizer, autoplay or emojis.",
+    ],
+    "preset.auto-pin.subtitulo": ["Marca + GUESS", "Marks + GUESS"],
+    "preset.auto-pin.descricao": [
+        "Overlay + auto-pin: o HUD resolve o pano, marca o palpite e clica GUESS para você (humanizer auto, sem autoplay nem emojis).",
+        "Overlay + auto-pin: the HUD resolves the pano, places the guess and clicks GUESS for you (auto humanizer, no autoplay or emojis).",
+    ],
+    "preset.autoplay-solo.subtitulo": ["Fila Quickplay", "Quickplay queue"],
+    "preset.autoplay-solo.descricao": [
+        "Auto-pin + humanizer, fila Quickplay solo (6/h, cooldown 10 s, para após 3 derrotas) e emojis CUSTOM.",
+        "Auto-pin + humanizer, solo Quickplay queue (6/h, 10 s cooldown, stops after 3 losses) and CUSTOM emojis.",
+    ],
+};
+/** Traduz uma chave do dicionario com interpolacao `{nome}`. */
+export function t(lang, chave, vars) {
+    const par = TEXTOS[chave];
+    let s = lang === "en" ? par[1] : par[0];
+    if (vars) {
+        for (const [k, v] of Object.entries(vars)) {
+            s = s.split(`{${k}}`).join(String(v));
+        }
+    }
+    return s;
+}
+// ---------------------------------------------------------------------------
+// Catalogos traduzidos (controles, tooltips, opcoes, presets)
+// ---------------------------------------------------------------------------
+/** Rotulo EN de cada um dos 46 controles (PT canonico continua em CONTROLES). */
+export const ROTULOS_CONTROLES_EN = {
+    "loc.on": "Resolve pano",
+    "loc.source": "Source",
+    "loc.cache": "Cache by panoId",
+    "loc.ttl": "TTL",
+    "loc.confirm": "Confirm pano",
+    "loc.hud": "Pano HUD",
+    "loc.decimals": "Decimals",
+    "loc.country": "Country",
+    "map.marker": "Marker",
+    "map.line": "Guess line",
+    "map.dist": "Distance",
+    "map.zoom": "Zoom",
+    "map.style": "Style",
+    "auto.pin": "Mark guess",
+    "auto.submit": "Send guess",
+    "auto.only_move": "Move only",
+    "auto.delay": "Delay",
+    "auto.jitter": "Jitter",
+    "human.on": "Humanizer",
+    "human.perfil": "Profile",
+    "human.offset": "Spatial offset",
+    "human.mouse": "Bezier mouse",
+    "human.actions": "Pan/zoom/drag",
+    "human.max_daily": "Max matches/day",
+    "play.on": "Autoplay Quickplay",
+    "play.mode": "Mode",
+    "play.requeue": "Requeue after match",
+    "play.max_hour": "Max matches/hour",
+    "play.cooldown_s": "Cooldown",
+    "play.max_loss": "Stop after losses",
+    "play.legit": "Legit mode",
+    "play.legit_mode": "Legit by",
+    "play.legit_cada": "Cede every",
+    "custom.on": "React in chat",
+    "custom.mode": "Mode",
+    "custom.chance": "Chance",
+    "custom.cooldown_s": "Cooldown",
+    "diag.frames": "Network frames",
+    "diag.export": "Export log",
+    "diag.sel": "Inspect selectors",
+    "diag.version": "App version",
+    "cfg.hotkey": "Menu hotkey",
+    "cfg.kill": "Kill switch hotkey",
+    "cfg.stealth": "Suppress exceptions",
+    "cfg.streamer": "Streamer mode",
+    "cfg.reset": "Reset preferences",
+};
+/** Detalhe (linha de apoio) EN por controle. */
+export const DETALHES_CONTROLES_EN = {
+    "auto.submit": "clicks GUESS automatically",
+};
+/** Tooltip EN de cada um dos 46 controles. */
+export const TOOLTIPS_CONTROLES_EN = {
+    "loc.on": "Automatically resolves the round panoId through the keyless route (F3 toggles).",
+    "loc.source": "Resolution source: keyless-rpc is the only network source (GetMetadata without API key); manual and cache are local indicators.",
+    "loc.cache": "Stores the resolved coordinate per panoId in the local cache and reuses it within the TTL.",
+    "loc.ttl": "Cache time-to-live per panoId, in hours (1-168).",
+    "loc.confirm": "Confirms the pano in the HUD when a coordinate is resolved.",
+    "loc.hud": "Shows or hides the pano HUD in the top-left corner (F4).",
+    "loc.decimals": "Decimal places shown in coordinates (4, 5 or 6).",
+    "loc.country": "Shows the country and WHERE label (when available) in the HUD and summary.",
+    "map.marker": "Draws the actual and guess markers on the minimap.",
+    "map.line": "Connects actual and guess with a dashed line on the minimap.",
+    "map.dist": "Shows the haversine distance between guess and actual location on the minimap.",
+    "map.zoom": "Minimap zoom (1 = continent, 6 = city block).",
+    "map.style": "Marker style: pin, circle or crosshair.",
+    "auto.pin": "Places the guess on the map with the resolved coordinate as soon as the response arrives.",
+    "auto.submit": "Send guess: automatically clicks GUESS after placing the guess (off = mark only).",
+    "auto.only_move": "Only acts on Move rounds; off allows acting on No Move and NMPZ.",
+    "auto.delay": "Base delay before placing the guess, in milliseconds (50-3000).",
+    "auto.jitter": "Random variation added to the delay, in milliseconds (0-500).",
+    "human.on": "Enables the Humanizer: human timing, spatial offset, Bezier mouse and pan/zoom.",
+    "human.perfil": "Humanizer profile: auto picks from the round type; move/nomove/nmpz force the mode.",
+    "human.offset": "Shifts the guess in meters (never 0 m) per profile, with a rare tail.",
+    "human.mouse": "Moves the mouse on a Bezier curve with overshoot and micro-pauses.",
+    "human.actions": "Performs pan/zoom/drag in Street View according to the round type.",
+    "human.max_daily": "Maximum matches per day with the humanizer on (1-200).",
+    "play.on": "Turns on Autoplay Quickplay in the Core; the host must be started with --autoplay (-Auto) for the queue to run.",
+    "play.mode": "Queue mode: solo (solo Quickplay) or team (Team Duels 2v2).",
+    "play.requeue": "After the result screen, waits for the cooldown and clicks Play again.",
+    "play.max_hour": "Cap of matches finished in the last hour; when reached, stops with limite-hora.",
+    "play.cooldown_s": "Wait in seconds after a new result screen before requeueing.",
+    "play.max_loss": "Stops after N consecutive losses (0 disables).",
+    "play.legit": "Legit mode (solo Quickplay only): cedes 1 match per cycle with wrong guesses (1500-4500 km from the target), keeping humanizer, mouse and GUESS normal. No effect in team mode.",
+    "play.legit_mode": "How the legit cycle is counted: by wins (cede after N wins) or by matches (cede on the Nth match).",
+    "play.legit_cada": "Legit cycle size: N wins or N matches until ceding one (1-20).",
+    "custom.on": "Reacts in the match chat with emojis (CUSTOM tab); off by default, enabled by the Autoplay solo preset and -Auto.",
+    "custom.mode": "How to pick the emoji: mirror (same emoji as the opponent), gg (always :gg:) or random among available slots.",
+    "custom.chance": "Probability of reacting to each opponent message, in percent (0-100).",
+    "custom.cooldown_s": "Minimum wait between chat reactions, in seconds (5-120).",
+    "diag.frames": "Records network frames received in diagnostics (technical use).",
+    "diag.export": "Downloads the history as JSONL (or copies it to the clipboard).",
+    "diag.sel": "Lists buttons, canvas and data-testid from the page in diagnostics.",
+    "diag.version": "Shows the 4 measured app versions and the app.asar sha256.",
+    "cfg.hotkey": "Shortcut that opens and closes the panel (default RShift).",
+    "cfg.kill": "Kill switch shortcut: removes the overlay and stops the Core (default F9).",
+    "cfg.stealth": "Does not write Core logs to the console when on.",
+    "cfg.streamer": "Streamer mode: hides HUD and panel and clears the screen for streaming (host uses --streamer).",
+    "cfg.reset": "Restores all preferences to defaults and saves to localStorage.",
+};
+/** Rotulos EN das opcoes de dropdown. */
+export const ROTULOS_OPCOES_EN = {
+    "loc.source": { "keyless-rpc": "Keyless (automatic)", manual: "Manual", cache: "Cache only" },
+    "map.style": { pin: "Pin", circle: "Circle", crosshair: "Crosshair" },
+    "human.perfil": { auto: "Automatic", move: "Move", nomove: "No Move", nmpz: "NMPZ" },
+    "play.mode": { solo: "Solo", team: "Team (2v2)" },
+    "play.legit_mode": { vitorias: "Wins", partidas: "Matches" },
+    "custom.mode": { espelhar: "Mirror opponent", gg: "GG", aleatorio: "Random" },
+};
+export function rotuloControleLang(id, lang, padraoPt) {
+    return lang === "en" ? (ROTULOS_CONTROLES_EN[id] ?? padraoPt) : padraoPt;
+}
+export function detalheControleLang(id, lang, padraoPt) {
+    if (lang !== "en")
+        return padraoPt;
+    return DETALHES_CONTROLES_EN[id] ?? padraoPt;
+}
+export function dicaControleLang(id, lang, padraoPt) {
+    return lang === "en" ? (TOOLTIPS_CONTROLES_EN[id] ?? padraoPt) : padraoPt;
+}
+export function rotuloOpcaoLang(id, valor, lang, padraoPt) {
+    if (lang !== "en")
+        return padraoPt;
+    return ROTULOS_OPCOES_EN[id]?.[valor] ?? padraoPt;
+}
+/** Nome/subtitulo/descricao do preset no idioma pedido. */
+export function presetTextoLang(id, campo, lang, padraoPt) {
+    if (lang !== "en")
+        return padraoPt;
+    if (campo === "rotulo") {
+        // Rotulos dos presets sao nomes proprios e ficam iguais em EN.
+        return padraoPt;
+    }
+    if (id === "legit")
+        return t("en", campo === "subtitulo" ? "preset.legit.subtitulo" : "preset.legit.descricao");
+    if (id === "auto-pin")
+        return t("en", campo === "subtitulo" ? "preset.auto-pin.subtitulo" : "preset.auto-pin.descricao");
+    return t("en", campo === "subtitulo" ? "preset.autoplay-solo.subtitulo" : "preset.autoplay-solo.descricao");
+}
+/** Nota de uma aba no idioma pedido. */
+export function notaLang(aba, lang, padraoPt) {
+    if (lang !== "en")
+        return padraoPt;
+    const chave = `nota.${aba}`;
+    return chave in TEXTOS ? t("en", chave) : padraoPt;
+}
+/** Intro (titulo/descricao) de uma aba no idioma pedido. */
+export function introLang(aba, lang, padrao) {
+    if (lang !== "en")
+        return padrao;
+    const kt = `intro.${aba}.titulo`;
+    const kd = `intro.${aba}.descricao`;
+    if (!(kt in TEXTOS) || !(kd in TEXTOS))
+        return padrao;
+    return { titulo: t("en", kt), descricao: t("en", kd) };
+}
+/** Rotulo de aba (curto, barra de abas) no idioma pedido. */
+export function rotuloAbaLang(aba, lang, padraoPt) {
+    if (lang !== "en")
+        return padraoPt;
+    const chave = `tab.${aba}`;
+    return chave in TEXTOS ? t("en", chave) : padraoPt;
+}
+/** Rotulo da aba na lista `ABAS` (maiusculo). */
+export function rotuloAbaCoreLang(aba, lang, padraoPt) {
+    if (lang !== "en")
+        return padraoPt;
+    const chave = `aba.${aba}`;
+    return chave in TEXTOS ? t("en", chave) : padraoPt;
+}

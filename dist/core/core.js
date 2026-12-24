@@ -1,0 +1,5620 @@
+"use strict";
+(() => {
+  var __typeError = (msg) => {
+    throw TypeError(msg);
+  };
+  var __accessCheck = (obj, member, msg) => member.has(obj) || __typeError("Cannot " + msg);
+  var __privateGet = (obj, member, getter) => (__accessCheck(obj, member, "read from private field"), getter ? getter.call(obj) : member.get(obj));
+  var __privateAdd = (obj, member, value) => member.has(obj) ? __typeError("Cannot add the same private member more than once") : member instanceof WeakSet ? member.add(obj) : member.set(obj, value);
+  var __privateSet = (obj, member, value, setter) => (__accessCheck(obj, member, "write to private field"), setter ? setter.call(obj, value) : member.set(obj, value), value);
+
+  // src/core/i18n.ts
+  function normalizarIdioma(v) {
+    if (typeof v !== "string") return null;
+    const t2 = v.trim().toLowerCase();
+    return t2 === "pt" || t2 === "en" ? t2 : null;
+  }
+  var TEXTOS = {
+    // genericos
+    "ui.avancado": ["Avan\xE7ado", "Advanced"],
+    "ui.avancadoTitle": [
+      "Mostra todos os controles e as abas Diagn\xF3stico e Ajustes",
+      "Shows all controls and the Diagnostics and Settings tabs"
+    ],
+    "ui.modo": ["Modo", "Mode"],
+    "ui.presetsAria": ["Presets", "Presets"],
+    "ui.abasAria": ["Se\xE7\xF5es", "Sections"],
+    "ui.abaAvancada": ["Aba avan\xE7ada", "Advanced tab"],
+    "ui.dicaBadge": ["DICA", "TIP"],
+    "ui.copiar": ["Copiar", "Copy"],
+    "ui.copiado": ["Copiado", "Copied"],
+    "ui.falhou": ["Falhou", "Failed"],
+    "ui.copiarCoordTitle": ["Copiar coordenada resolvida", "Copy resolved coordinate"],
+    "ui.semCoordTitle": ["Sem coordenada resolvida", "No resolved coordinate"],
+    "ui.ultimaResolucao": ["\xDAltima resolu\xE7\xE3o", "Last resolution"],
+    "ui.aguardandoPano": ["Aguardando pano\u2026", "Waiting for pano\u2026"],
+    "ui.falhaResolver": ["Falha ao resolver", "Failed to resolve"],
+    "ui.oculto": ["oculto", "hidden"],
+    "ui.pais": ["Pa\xEDs", "Country"],
+    "ui.onde": ["ONDE", "WHERE"],
+    "ui.confianca": ["Confian\xE7a", "Confidence"],
+    "ui.palpite": ["Palpite", "Guess"],
+    "ui.distancia": ["Dist\xE2ncia", "Distance"],
+    "ui.latencia": ["Lat\xEAncia", "Latency"],
+    "ui.pano": ["Pano", "Pano"],
+    "ui.semCoordenada": ["sem coordenada", "no coordinate"],
+    "ui.real": ["real", "actual"],
+    "ui.palpiteLower": ["palpite", "guess"],
+    "ui.legenda": ["real {real} \xB7 palpite {palpite}", "actual {real} \xB7 guess {palpite}"],
+    "ui.distLine": ["palpite \u2192 real {dist}", "guess \u2192 actual {dist}"],
+    "ui.autoOffBanner": [
+      "Auto-pin desligado \xB7 GUESS autom\xE1tico desligado",
+      "Auto-pin off \xB7 automatic GUESS off"
+    ],
+    "ui.ultimaAcao": ["\xDAltima a\xE7\xE3o: {acao} \u2014 {motivo}", "Last action: {acao} \u2014 {motivo}"],
+    "ui.autoResumo": [
+      "Auto-pin {pin} \xB7 GUESS autom\xE1tico {guess} \xB7 s\xF3 em movimento: {move}",
+      "Auto-pin {pin} \xB7 automatic GUESS {guess} \xB7 move only: {move}"
+    ],
+    "ui.on": ["ligado", "on"],
+    "ui.off": ["desligado", "off"],
+    "ui.sim": ["sim", "yes"],
+    "ui.nao": ["n\xE3o", "no"],
+    "ui.autoplayOff": ["Autoplay desligado", "Autoplay off"],
+    "ui.autoplayOn": ["Autoplay ligado \xB7 modo {modo}", "Autoplay on \xB7 mode {modo}"],
+    "ui.modoSolo": ["solo", "solo"],
+    "ui.modoTeam": ["team (2v2)", "team (2v2)"],
+    "ui.requeue": ["requeue {v}", "requeue {v}"],
+    "ui.maxHora": ["m\xE1x {n}/h", "max {n}/h"],
+    "ui.cooldown": ["cooldown {n}s", "cooldown {n}s"],
+    "ui.paraDerrotas": ["para ap\xF3s {n} derrotas", "stops after {n} losses"],
+    "ui.semParadaDerrotas": ["sem parada por derrotas", "no loss limit"],
+    "ui.legitResumo": [
+      "legit: cede 1 a cada {n} {unidade}{sufixo}",
+      "legit: cedes 1 every {n} {unit}{suffix}"
+    ],
+    "ui.vitorias": ["vit\xF3rias", "wins"],
+    "ui.partidas": ["partidas", "matches"],
+    "ui.ignoradoTeam": [" (ignorado no team)", " (ignored in team)"],
+    "ui.ciclo": ["ciclo {atual}/{total} \xB7 cedidas {cedidas}", "cycle {atual}/{total} \xB7 ceded {cedidas}"],
+    "ui.proximaCedida": ["pr\xF3xima cedida", "next ceded"],
+    "ui.pausadoF7": ["PAUSADO (F7)", "PAUSED (F7)"],
+    "ui.hostNaoConectado": [
+      "host n\xE3o conectado (use -Auto ou --autoplay)",
+      "host not connected (use -Auto or --autoplay)"
+    ],
+    "ui.hostFase": ["host: {fase}{motivo}", "host: {fase}{motivo}"],
+    "ui.statPartidas": ["Partidas", "Matches"],
+    "ui.statVitorias": ["Vit\xF3rias", "Wins"],
+    "ui.statDerrotas": ["Derrotas", "Losses"],
+    "ui.statEmpates": ["Empates", "Ties"],
+    "ui.statWinrate": ["Winrate", "Winrate"],
+    "ui.statUltimaHora": ["\xDAltima hora", "Last hour"],
+    "ui.statSequencia": ["Derrotas seguidas", "Loss streak"],
+    "ui.statCliques": ["Cliques", "Clicks"],
+    "ui.partidaAtual": ["Partida atual", "Current match"],
+    "ui.partidaAguardando": ["Partida: aguardando dados\u2026", "Match: waiting for data\u2026"],
+    "ui.partidaLinha": [
+      "Modo: {modo} \xB7 {movimento} \xB7 rodada {rodada}/{total} \xB7 multiplicador {mult} \xB7 c\xF3digo {codigo}",
+      "Mode: {modo} \xB7 {movimento} \xB7 round {rodada}/{total} \xB7 multiplier {mult} \xB7 code {codigo}"
+    ],
+    "ui.customOff": ["Emojis no chat desligados", "Chat emojis off"],
+    "ui.customOn": [
+      "Emojis no chat ligados \xB7 modo {modo} \xB7 chance {chance}% \xB7 cooldown {cooldown}s",
+      "Chat emojis on \xB7 mode {modo} \xB7 chance {chance}% \xB7 cooldown {cooldown}s"
+    ],
+    "ui.humanNota": [
+      "O Humanizer s\xF3 age com o Humanizer ligado; o driver de teste (400\u2013520 ms) continua intacto.",
+      "The Humanizer only acts when enabled; the test driver (400\u2013520 ms) stays untouched."
+    ],
+    "ui.estadoCore": ["Estado do Core", "Core state"],
+    "ui.copiarDiag": ["Copiar diagn\xF3stico", "Copy diagnostics"],
+    "ui.copiarDiagTitle": [
+      "Copia vers\xE3o, config efetiva, estado do autoplay e \xFAltimos erros",
+      "Copies version, effective config, autoplay state and latest errors"
+    ],
+    "ui.inspecao": ["Inspe\xE7\xE3o de seletores", "Selector inspection"],
+    "ui.inspecaoVazia": ["inspe\xE7\xE3o: \u2014", "inspection: \u2014"],
+    "ui.historicoRecente": ["Hist\xF3rico recente", "Recent history"],
+    "ui.historicoVazio": ["hist\xF3rico vazio", "empty history"],
+    "ui.cfgNota": ["Atalhos em captura: clique e pressione a tecla.", "Capturing shortcuts: click and press the key."],
+    "ui.cfgNotaLonga": [
+      "{hotkey} abre/fecha o painel \xB7 {kill} kill switch \xB7 F3 alterna resolver pano \xB7 F4 alterna HUD \xB7 F7 pausa/retoma o autoplay. Keybinds em captura: clique e pressione a tecla.",
+      "{hotkey} opens/closes the panel \xB7 {kill} kill switch \xB7 F3 toggles pano resolver \xB7 F4 toggles HUD \xB7 F7 pauses/resumes autoplay. Capturing shortcuts: click and press the key."
+    ],
+    "ui.hint": ["{hotkey} menu \xB7 F7 pausa \xB7 {kill} desligar", "{hotkey} menu \xB7 F7 pause \xB7 {kill} kill"],
+    "ui.killBtn": ["Kill switch ({tecla})", "Kill switch ({tecla})"],
+    "ui.fecharBtn": ["Fechar painel ({tecla})", "Close panel ({tecla})"],
+    "ui.pausar": ["Pausar", "Pause"],
+    "ui.retomar": ["Retomar", "Resume"],
+    "ui.pausaTitle": ["F7: pausar o Autoplay", "F7: pause Autoplay"],
+    "ui.retomaTitle": ["F7: retomar o Autoplay", "F7: resume Autoplay"],
+    "ui.pressione": ["pressione\u2026", "press\u2026"],
+    "ui.subtitulo": ["keyless \xB7 sem API", "keyless \xB7 no API"],
+    "ui.tituloTitle": ["GeoGuessr Menu \xB7 keyless, sem API key", "GeoGuessr Menu \xB7 keyless, no API key"],
+    "ui.statusTitle": ["Estado real do Core e do Autoplay", "Real Core and Autoplay state"],
+    "ui.presetCustom": [
+      "Personalizado: automa\xE7\xE3o ou emojis diferentes dos presets \u2014 escolha um card acima ou ajuste os controles.",
+      "Custom: automation or emojis differ from presets \u2014 pick a card above or adjust the controls."
+    ],
+    "ui.rotuloPersonalizado": ["Personalizado", "Custom"],
+    "ui.idiomaTitle": ["Idioma do painel", "Panel language"],
+    "ui.idiomaAria": ["Idioma", "Language"],
+    // estado do cabecalho
+    "status.paradoKill": ["Parado: kill switch", "Stopped: kill switch"],
+    "status.parado": ["Parado: {motivo}", "Stopped: {motivo}"],
+    "status.pausado": ["Pausado (F7)", "Paused (F7)"],
+    "status.ok": ["Pano resolvido", "Pano resolved"],
+    "status.erro": ["Erro no pano", "Pano error"],
+    "status.resolvendo": ["Resolvendo pano", "Resolving pano"],
+    "status.aguardando": ["Aguardando pano", "Waiting for pano"],
+    // HUD
+    "hud.linha1": [
+      "PANO {pano} \xB7 RODADA {rodada}/{total} \xB7 PA\xCDS {pais}",
+      "PANO {pano} \xB7 ROUND {rodada}/{total} \xB7 COUNTRY {pais}"
+    ],
+    "hud.off": ["locator off \xB7 F3 liga \xB7 F4 HUD", "locator off \xB7 F3 toggles \xB7 F4 HUD"],
+    "hud.aguardando": ["aguardando pano", "waiting for pano"],
+    "hud.resolvendo": ["resolvendo {pano}\u2026", "resolving {pano}\u2026"],
+    "hud.erro": ["ERRO {erro} \xB7 {latencia}", "ERROR {erro} \xB7 {latencia}"],
+    "hud.conf": ["conf {v}", "conf {v}"],
+    "hud.onde": ["ONDE {onde}", "WHERE {onde}"],
+    "hud.cacheHit": ["cache hit", "cache hit"],
+    "hud.dica": ["{hotkey} painel \xB7 F7 pausa \xB7 {kill} desliga", "{hotkey} panel \xB7 F7 pause \xB7 {kill} kill"],
+    "hud.contadores": [
+      "eventos {eventos} \xB7 panos {panos} \xB7 ok {ok} \xB7 erro {erro} \xB7 auto-pins {autoPins} \xB7 erros internos {errosInternos}",
+      "events {eventos} \xB7 panos {panos} \xB7 ok {ok} \xB7 errors {erro} \xB7 auto-pins {autoPins} \xB7 internal errors {errosInternos}"
+    ],
+    "fmt.autoPin": ["auto-pin", "auto-pin"],
+    // diagnostico (texto copiavel)
+    "diag.titulo": ["GeoGuessr Menu - diagnostico", "GeoGuessr Menu - diagnostics"],
+    "diag.gerado": ["gerado: {ts}", "generated: {ts}"],
+    "diag.versao": ["versao: core {v} (API {v})", "version: core {v} (API {v})"],
+    "diag.versoesApp": ["versoes do app: {v}", "app versions: {v}"],
+    "diag.asar": ["asar: {v} \xB7 Steam AppID {id}", "asar: {v} \xB7 Steam AppID {id}"],
+    "diag.estado": [
+      "estado: status={status} ativo={ativo} morto={morto} pano={pano} rodada={rodada}/{total} modo={modo}",
+      "state: status={status} active={ativo} dead={morto} pano={pano} round={rodada}/{total} mode={modo}"
+    ],
+    "diag.contadores": ["contadores: {v}", "counters: {v}"],
+    "diag.ultimaAcao": [
+      "ultima acao auto: {acao} ({motivo}) em {ts}",
+      "last auto action: {acao} ({motivo}) at {ts}"
+    ],
+    "diag.configEfetiva": ["config efetiva:", "effective config:"],
+    "diag.autoplay": ["autoplay:", "autoplay:"],
+    "diag.playOn": ["  play.on={on} \xB7 pausado (F7)={pausado}", "  play.on={on} \xB7 paused (F7)={pausado}"],
+    "diag.hostSemResumo": [
+      "  host: sem resumo (host nao iniciado com --autoplay ou aguardando o 1o tick)",
+      "  host: no summary (host not started with --autoplay or waiting for the 1st tick)"
+    ],
+    "diag.hostResumo": [
+      "  host: fase={fase} pausado={pausado} motivoParada={motivo} partidas={partidas} vitorias={vitorias} derrotas={derrotas} empates={empates} sequenciaDerrotas={seq} ultimaHora={hora} cliques={cliques}",
+      "  host: phase={fase} paused={pausado} stopReason={motivo} matches={partidas} wins={vitorias} losses={derrotas} ties={empates} lossStreak={seq} lastHour={hora} clicks={cliques}"
+    ],
+    "diag.legit": [
+      "  legit: on={on} modo={modo} cada={cada} vitoriasCiclo={vc} partidasCiclo={pc} cedidas={ced} cedendo={cedendo}",
+      "  legit: on={on} mode={modo} every={cada} winsCycle={vc} matchesCycle={pc} ceded={ced} ceding={cedendo}"
+    ],
+    "diag.ultimosErros": ["ultimos erros ({n} no historico):", "latest errors ({n} in history):"],
+    "diag.nenhum": ["  (nenhum)", "  (none)"],
+    "diag.erroLinha": [
+      "  - {ts} \xB7 erro={erro} \xB7 auto={auto} \xB7 motivo={motivo} \xB7 pano={pano} \xB7 rodada={rodada}",
+      "  - {ts} \xB7 error={erro} \xB7 auto={auto} \xB7 reason={motivo} \xB7 pano={pano} \xB7 round={rodada}"
+    ],
+    "diagui.status": ["status {status} \xB7 ativo {ativo} \xB7 morto {morto}", "status {status} \xB7 active {ativo} \xB7 dead {morto}"],
+    "diagui.pano": [
+      "pano {pano} \xB7 rodada {rodada}/{total} \xB7 modo {modo}",
+      "pano {pano} \xB7 round {rodada}/{total} \xB7 mode {modo}"
+    ],
+    "diagui.resposta": ["resposta {v}", "response {v}"],
+    "diagui.respostaOk": [
+      "ok {coord} \xB7 {fonte} \xB7 {latencia} \xB7 conf {conf}",
+      "ok {coord} \xB7 {fonte} \xB7 {latencia} \xB7 conf {conf}"
+    ],
+    "diagui.respostaErro": ["erro {erro}", "error {erro}"],
+    "diagui.auto": ["auto {v}", "auto {v}"],
+    "diagui.frames": ["frames {frames} \xB7 diag.frames {estado}", "frames {frames} \xB7 diag.frames {estado}"],
+    "diagui.versoes": [
+      "versoes exe {exe} \xB7 pacote {pacote} \xB7 ipc {ipc}",
+      "versions exe {exe} \xB7 package {pacote} \xB7 ipc {ipc}"
+    ],
+    // abas
+    "tab.locator": ["Localizar", "Locate"],
+    "tab.mapa": ["Mapa", "Map"],
+    "tab.auto": ["Auto", "Auto"],
+    "tab.human": ["Humanizer", "Humanizer"],
+    "tab.play": ["Autoplay", "Autoplay"],
+    "tab.custom": ["Emojis", "Emojis"],
+    "tab.meta": ["Meta", "Meta"],
+    "tab.diag": ["Diagn\xF3stico", "Diagnostics"],
+    "tab.cfg": ["Ajustes", "Settings"],
+    "aba.locator": ["LOCATOR", "LOCATOR"],
+    "aba.mapa": ["MAPA", "MAP"],
+    "aba.auto": ["AUTO", "AUTO"],
+    "aba.human": ["HUMAN", "HUMAN"],
+    "aba.play": ["PLAY", "PLAY"],
+    "aba.custom": ["CUSTOM", "CUSTOM"],
+    "aba.meta": ["META", "META"],
+    "aba.diag": ["DIAG", "DIAG"],
+    "aba.cfg": ["CFG", "CFG"],
+    "intro.locator.titulo": ["Localizar pano", "Locate pano"],
+    "intro.locator.descricao": [
+      "Resolve o pano pela rota keyless e mostra coordenada, pa\xEDs e fonte.",
+      "Resolves the pano through the keyless route and shows coordinate, country and source."
+    ],
+    "intro.mapa.titulo": ["Mapa local", "Local map"],
+    "intro.mapa.descricao": [
+      "Compara o local real e o palpite em Web Mercator, sem tiles externos.",
+      "Compares the actual location and the guess in Web Mercator, with no external tiles."
+    ],
+    "intro.auto.titulo": ["Auto-pin e GUESS", "Auto-pin and GUESS"],
+    "intro.auto.descricao": [
+      "Marca o palpite resolvido e, se ligado, clica GUESS para voc\xEA. Desligado no Legit.",
+      "Marks the resolved guess and, if enabled, clicks GUESS for you. Off in Legit."
+    ],
+    "intro.human.titulo": ["Humanizer", "Humanizer"],
+    "intro.human.descricao": [
+      "Humaniza timing, offset, mouse e gestos \u2014 s\xF3 age com auto-pin/GUESS ligados. Desligado no Legit.",
+      "Humanizes timing, offset, mouse and gestures \u2014 only acts with auto-pin/GUESS on. Off in Legit."
+    ],
+    "intro.play.titulo": ["Autoplay Quickplay", "Quickplay Autoplay"],
+    "intro.play.descricao": [
+      "Entra na fila solo ou team, confirma a partida e repete com guardrails. Desligado no Legit.",
+      "Joins the solo or team queue, confirms the match and repeats with guardrails. Off in Legit."
+    ],
+    "intro.custom.titulo": ["Emojis no chat", "Chat emojis"],
+    "intro.custom.descricao": [
+      "Reage a emojis do oponente durante a partida. Desligado no Legit.",
+      "Reacts to opponent emojis during the match. Off in Legit."
+    ],
+    "intro.meta.titulo": ["Meta: pa\xEDses e pistas", "Meta: countries and clues"],
+    "intro.meta.descricao": [
+      "Tier list S/A/B/C com placas, dire\xE7\xE3o, paisagem, bollards e linhas de estrada; busca local em portugu\xEAs e ingl\xEAs.",
+      "S/A/B/C tier list with plates, driving side, landscape, bollards and road lines; local search in Portuguese and English."
+    ],
+    "intro.diag.titulo": ["Diagn\xF3stico", "Diagnostics"],
+    "intro.diag.descricao": [
+      "Vers\xF5es, estado do Core, logs, inspe\xE7\xE3o de seletores e hist\xF3rico.",
+      "Versions, Core state, logs, selector inspection and history."
+    ],
+    "intro.cfg.titulo": ["Ajustes", "Settings"],
+    "intro.cfg.descricao": [
+      "Atalhos, kill switch, modo streamer e reset de prefer\xEAncias.",
+      "Shortcuts, kill switch, streamer mode and preference reset."
+    ],
+    "nota.locator": [
+      "fonte unica keyless (GetMetadata, sem API key); cache e indicador de origem",
+      "single keyless source (GetMetadata, no API key); cache is a source indicator"
+    ],
+    "nota.mapa": [
+      "projecao Web Mercator local; distancia haversine; sem tiles/rede",
+      "local Web Mercator projection; haversine distance; no tiles/network"
+    ],
+    "nota.auto": [
+      "defaults desligados; only_move exige modo move; validacao no servidor",
+      "defaults off; only_move requires move mode; server-side validation"
+    ],
+    "nota.human": [
+      "perfis move/nomove/nmpz: offset 20-400 m + cauda rara, timing 1.5-6 s, mouse Bezier, pan/zoom/drag",
+      "move/nomove/nmpz profiles: 20-400 m offset + rare tail, 1.5-6 s timing, Bezier mouse, pan/zoom/drag"
+    ],
+    "nota.play": [
+      "Quickplay solo/team: fila, ready-check, requeue com cooldown, teto por hora e parada por derrotas; modo legit cede 1 partida por ciclo (N vitorias ou N partidas); F7 pausa",
+      "Solo/team Quickplay: queue, ready-check, requeue with cooldown, hourly cap and loss limit; legit mode cedes 1 match per cycle (N wins or N matches); F7 pauses"
+    ],
+    "nota.custom": [
+      "emojis no chat da partida: espelhar o oponente, mandar GG ou aleatorio; nunca durante pressa/emergencia",
+      "match chat emojis: mirror the opponent, send GG or random; never during rush/emergency"
+    ],
+    "nota.meta": [
+      "dados locais de estudo (sem rede); tiers S/A/B/C sao referencia rapida, nao regra absoluta",
+      "local study data (no network); S/A/B/C tiers are a quick reference, not an absolute rule"
+    ],
+    "nota.diag": [
+      "4 versoes medidas; asar sha256; export JSONL do historico",
+      "4 measured versions; asar sha256; history JSONL export"
+    ],
+    "nota.cfg": [
+      "preferencias em localStorage gg_core_cfg_v1; RShift painel, F9 kill; streamer limpa HUD/painel",
+      "preferences in localStorage gg_core_cfg_v1; RShift panel, F9 kill; streamer hides HUD/panel"
+    ],
+    // meta / tierlist
+    "meta.buscaPlaceholder": ["Buscar pa\xEDs, placa, pista\u2026", "Search country, plate, clue\u2026"],
+    "meta.buscaAria": ["Buscar na tier list", "Search the tier list"],
+    "meta.todos": ["Todos", "All"],
+    "meta.vazio": ["Nenhum pa\xEDs encontrado.", "No country found."],
+    "meta.contagem": ["{n} de {total} pa\xEDs(es)", "{n} of {total} country(ies)"],
+    "meta.continente": ["Continente", "Continent"],
+    "meta.placas": ["Placas", "Plates"],
+    "meta.direcao": ["Dire\xE7\xE3o", "Driving side"],
+    "meta.paisagem": ["Paisagem", "Landscape"],
+    "meta.bollards": ["Bollards / postes", "Bollards / posts"],
+    "meta.linhas": ["Linhas de estrada", "Road lines"],
+    "meta.dica": ["Dica de ouro", "Key clue"],
+    "meta.direita": ["Direita", "Right"],
+    "meta.esquerda": ["Esquerda", "Left"],
+    "meta.filtroTier": ["Filtrar por tier", "Filter by tier"],
+    // presets
+    "preset.legit.subtitulo": ["Jogo normal", "Normal play"],
+    "preset.legit.descricao": [
+      "Perfil padr\xE3o: overlay, HUD e mini-mapa ligados; voc\xEA marca e confirma o palpite. Sem auto-pin, humanizer, autoplay ou emojis.",
+      "Default profile: overlay, HUD and minimap on; you place and confirm the guess. No auto-pin, humanizer, autoplay or emojis."
+    ],
+    "preset.auto-pin.subtitulo": ["Marca + GUESS", "Marks + GUESS"],
+    "preset.auto-pin.descricao": [
+      "Overlay + auto-pin: o HUD resolve o pano, marca o palpite e clica GUESS para voc\xEA (humanizer auto, sem autoplay nem emojis).",
+      "Overlay + auto-pin: the HUD resolves the pano, places the guess and clicks GUESS for you (auto humanizer, no autoplay or emojis)."
+    ],
+    "preset.autoplay-solo.subtitulo": ["Fila Quickplay", "Quickplay queue"],
+    "preset.autoplay-solo.descricao": [
+      "Auto-pin + humanizer, fila Quickplay solo (6/h, cooldown 10 s, para ap\xF3s 3 derrotas) e emojis CUSTOM.",
+      "Auto-pin + humanizer, solo Quickplay queue (6/h, 10 s cooldown, stops after 3 losses) and CUSTOM emojis."
+    ]
+  };
+  function t(lang, chave, vars) {
+    const par = TEXTOS[chave];
+    let s = lang === "en" ? par[1] : par[0];
+    if (vars) {
+      for (const [k, v] of Object.entries(vars)) {
+        s = s.split(`{${k}}`).join(String(v));
+      }
+    }
+    return s;
+  }
+  var ROTULOS_CONTROLES_EN = {
+    "loc.on": "Resolve pano",
+    "loc.source": "Source",
+    "loc.cache": "Cache by panoId",
+    "loc.ttl": "TTL",
+    "loc.confirm": "Confirm pano",
+    "loc.hud": "Pano HUD",
+    "loc.decimals": "Decimals",
+    "loc.country": "Country",
+    "map.marker": "Marker",
+    "map.line": "Guess line",
+    "map.dist": "Distance",
+    "map.zoom": "Zoom",
+    "map.style": "Style",
+    "auto.pin": "Mark guess",
+    "auto.submit": "Send guess",
+    "auto.only_move": "Move only",
+    "auto.delay": "Delay",
+    "auto.jitter": "Jitter",
+    "human.on": "Humanizer",
+    "human.perfil": "Profile",
+    "human.offset": "Spatial offset",
+    "human.mouse": "Bezier mouse",
+    "human.actions": "Pan/zoom/drag",
+    "human.max_daily": "Max matches/day",
+    "play.on": "Autoplay Quickplay",
+    "play.mode": "Mode",
+    "play.requeue": "Requeue after match",
+    "play.max_hour": "Max matches/hour",
+    "play.cooldown_s": "Cooldown",
+    "play.max_loss": "Stop after losses",
+    "play.legit": "Legit mode",
+    "play.legit_mode": "Legit by",
+    "play.legit_cada": "Cede every",
+    "custom.on": "React in chat",
+    "custom.mode": "Mode",
+    "custom.chance": "Chance",
+    "custom.cooldown_s": "Cooldown",
+    "diag.frames": "Network frames",
+    "diag.export": "Export log",
+    "diag.sel": "Inspect selectors",
+    "diag.version": "App version",
+    "cfg.hotkey": "Menu hotkey",
+    "cfg.kill": "Kill switch hotkey",
+    "cfg.stealth": "Suppress exceptions",
+    "cfg.streamer": "Streamer mode",
+    "cfg.reset": "Reset preferences"
+  };
+  var DETALHES_CONTROLES_EN = {
+    "auto.submit": "clicks GUESS automatically"
+  };
+  var TOOLTIPS_CONTROLES_EN = {
+    "loc.on": "Automatically resolves the round panoId through the keyless route (F3 toggles).",
+    "loc.source": "Resolution source: keyless-rpc is the only network source (GetMetadata without API key); manual and cache are local indicators.",
+    "loc.cache": "Stores the resolved coordinate per panoId in the local cache and reuses it within the TTL.",
+    "loc.ttl": "Cache time-to-live per panoId, in hours (1-168).",
+    "loc.confirm": "Confirms the pano in the HUD when a coordinate is resolved.",
+    "loc.hud": "Shows or hides the pano HUD in the top-left corner (F4).",
+    "loc.decimals": "Decimal places shown in coordinates (4, 5 or 6).",
+    "loc.country": "Shows the country and WHERE label (when available) in the HUD and summary.",
+    "map.marker": "Draws the actual and guess markers on the minimap.",
+    "map.line": "Connects actual and guess with a dashed line on the minimap.",
+    "map.dist": "Shows the haversine distance between guess and actual location on the minimap.",
+    "map.zoom": "Minimap zoom (1 = continent, 6 = city block).",
+    "map.style": "Marker style: pin, circle or crosshair.",
+    "auto.pin": "Places the guess on the map with the resolved coordinate as soon as the response arrives.",
+    "auto.submit": "Send guess: automatically clicks GUESS after placing the guess (off = mark only).",
+    "auto.only_move": "Only acts on Move rounds; off allows acting on No Move and NMPZ.",
+    "auto.delay": "Base delay before placing the guess, in milliseconds (50-3000).",
+    "auto.jitter": "Random variation added to the delay, in milliseconds (0-500).",
+    "human.on": "Enables the Humanizer: human timing, spatial offset, Bezier mouse and pan/zoom.",
+    "human.perfil": "Humanizer profile: auto picks from the round type; move/nomove/nmpz force the mode.",
+    "human.offset": "Shifts the guess in meters (never 0 m) per profile, with a rare tail.",
+    "human.mouse": "Moves the mouse on a Bezier curve with overshoot and micro-pauses.",
+    "human.actions": "Performs pan/zoom/drag in Street View according to the round type.",
+    "human.max_daily": "Maximum matches per day with the humanizer on (1-200).",
+    "play.on": "Turns on Autoplay Quickplay in the Core; the host must be started with --autoplay (-Auto) for the queue to run.",
+    "play.mode": "Queue mode: solo (solo Quickplay) or team (Team Duels 2v2).",
+    "play.requeue": "After the result screen, waits for the cooldown and clicks Play again.",
+    "play.max_hour": "Cap of matches finished in the last hour; when reached, stops with limite-hora.",
+    "play.cooldown_s": "Wait in seconds after a new result screen before requeueing.",
+    "play.max_loss": "Stops after N consecutive losses (0 disables).",
+    "play.legit": "Legit mode (solo Quickplay only): cedes 1 match per cycle with wrong guesses (1500-4500 km from the target), keeping humanizer, mouse and GUESS normal. No effect in team mode.",
+    "play.legit_mode": "How the legit cycle is counted: by wins (cede after N wins) or by matches (cede on the Nth match).",
+    "play.legit_cada": "Legit cycle size: N wins or N matches until ceding one (1-20).",
+    "custom.on": "Reacts in the match chat with emojis (CUSTOM tab); off by default, enabled by the Autoplay solo preset and -Auto.",
+    "custom.mode": "How to pick the emoji: mirror (same emoji as the opponent), gg (always :gg:) or random among available slots.",
+    "custom.chance": "Probability of reacting to each opponent message, in percent (0-100).",
+    "custom.cooldown_s": "Minimum wait between chat reactions, in seconds (5-120).",
+    "diag.frames": "Records network frames received in diagnostics (technical use).",
+    "diag.export": "Downloads the history as JSONL (or copies it to the clipboard).",
+    "diag.sel": "Lists buttons, canvas and data-testid from the page in diagnostics.",
+    "diag.version": "Shows the 4 measured app versions and the app.asar sha256.",
+    "cfg.hotkey": "Shortcut that opens and closes the panel (default RShift).",
+    "cfg.kill": "Kill switch shortcut: removes the overlay and stops the Core (default F9).",
+    "cfg.stealth": "Does not write Core logs to the console when on.",
+    "cfg.streamer": "Streamer mode: hides HUD and panel and clears the screen for streaming (host uses --streamer).",
+    "cfg.reset": "Restores all preferences to defaults and saves to localStorage."
+  };
+  var ROTULOS_OPCOES_EN = {
+    "loc.source": { "keyless-rpc": "Keyless (automatic)", manual: "Manual", cache: "Cache only" },
+    "map.style": { pin: "Pin", circle: "Circle", crosshair: "Crosshair" },
+    "human.perfil": { auto: "Automatic", move: "Move", nomove: "No Move", nmpz: "NMPZ" },
+    "play.mode": { solo: "Solo", team: "Team (2v2)" },
+    "play.legit_mode": { vitorias: "Wins", partidas: "Matches" },
+    "custom.mode": { espelhar: "Mirror opponent", gg: "GG", aleatorio: "Random" }
+  };
+  function rotuloControleLang(id, lang, padraoPt) {
+    return lang === "en" ? ROTULOS_CONTROLES_EN[id] ?? padraoPt : padraoPt;
+  }
+  function detalheControleLang(id, lang, padraoPt) {
+    if (lang !== "en") return padraoPt;
+    return DETALHES_CONTROLES_EN[id] ?? padraoPt;
+  }
+  function dicaControleLang(id, lang, padraoPt) {
+    return lang === "en" ? TOOLTIPS_CONTROLES_EN[id] ?? padraoPt : padraoPt;
+  }
+  function rotuloOpcaoLang(id, valor, lang, padraoPt) {
+    if (lang !== "en") return padraoPt;
+    return ROTULOS_OPCOES_EN[id]?.[valor] ?? padraoPt;
+  }
+  function presetTextoLang(id, campo, lang, padraoPt) {
+    if (lang !== "en") return padraoPt;
+    if (campo === "rotulo") {
+      return padraoPt;
+    }
+    if (id === "legit") return t("en", campo === "subtitulo" ? "preset.legit.subtitulo" : "preset.legit.descricao");
+    if (id === "auto-pin") return t("en", campo === "subtitulo" ? "preset.auto-pin.subtitulo" : "preset.auto-pin.descricao");
+    return t("en", campo === "subtitulo" ? "preset.autoplay-solo.subtitulo" : "preset.autoplay-solo.descricao");
+  }
+  function notaLang(aba, lang, padraoPt) {
+    if (lang !== "en") return padraoPt;
+    const chave = `nota.${aba}`;
+    return chave in TEXTOS ? t("en", chave) : padraoPt;
+  }
+  function introLang(aba, lang, padrao) {
+    if (lang !== "en") return padrao;
+    const kt = `intro.${aba}.titulo`;
+    const kd = `intro.${aba}.descricao`;
+    if (!(kt in TEXTOS) || !(kd in TEXTOS)) return padrao;
+    return { titulo: t("en", kt), descricao: t("en", kd) };
+  }
+  function rotuloAbaLang(aba, lang, padraoPt) {
+    if (lang !== "en") return padraoPt;
+    const chave = `tab.${aba}`;
+    return chave in TEXTOS ? t("en", chave) : padraoPt;
+  }
+
+  // src/core/nucleo.ts
+  var VERSAO_CORE = "1.2.0";
+  var CHAVE_CONFIG = "gg_core_cfg_v1";
+  var CHAVE_DICA = "gg_core_dica_v1";
+  var DICA_MS = 1e4;
+  var FONTES_UI = ["keyless-rpc", "manual", "cache"];
+  var ESTILOS_MAPA = ["pin", "circle", "crosshair"];
+  var PERFIS_HUMANO = ["auto", "move", "nomove", "nmpz"];
+  var MODOS_AUTOPLAY_CORE = ["solo", "team"];
+  var MODOS_LEGIT_CORE = ["vitorias", "partidas"];
+  var MODOS_CUSTOM = ["espelhar", "gg", "aleatorio"];
+  var CONFIG_PADRAO = {
+    loc: {
+      on: true,
+      source: "keyless-rpc",
+      cache: true,
+      ttl: 24,
+      confirm: true,
+      hud: true,
+      decimals: 5,
+      country: true
+    },
+    map: {
+      marker: true,
+      line: true,
+      dist: true,
+      zoom: 3,
+      style: "crosshair"
+    },
+    auto: {
+      pin: false,
+      submit: false,
+      only_move: true,
+      delay: 400,
+      jitter: 120
+    },
+    human: {
+      on: false,
+      perfil: "auto",
+      offset: true,
+      mouse: true,
+      actions: true,
+      max_daily: 30
+    },
+    play: {
+      on: false,
+      mode: "solo",
+      requeue: true,
+      max_hour: 10,
+      cooldown_s: 60,
+      max_loss: 3,
+      legit: false,
+      legit_mode: "vitorias",
+      legit_cada: 3
+    },
+    custom: {
+      on: false,
+      mode: "espelhar",
+      chance: 50,
+      cooldown_s: 20
+    },
+    diag: {
+      frames: false
+    },
+    cfg: {
+      hotkey: "RSHIFT",
+      kill: "F9",
+      stealth: true,
+      streamer: false,
+      lang: "pt"
+    }
+  };
+  function clonarConfig(config) {
+    return {
+      loc: { ...config.loc },
+      map: { ...config.map },
+      auto: { ...config.auto },
+      human: { ...config.human },
+      play: { ...config.play },
+      custom: { ...config.custom },
+      diag: { ...config.diag },
+      cfg: { ...config.cfg }
+    };
+  }
+  var CONTROLES = [
+    { id: "loc.on", aba: "locator", tipo: "toggle", rotulo: "Resolver pano", padrao: true, hotkey: "F3", nota: "panoId da rodada" },
+    { id: "loc.source", aba: "locator", tipo: "dropdown", rotulo: "Fonte", opcoes: FONTES_UI, padrao: "keyless-rpc", nota: "keyless e a unica fonte de rede" },
+    { id: "loc.cache", aba: "locator", tipo: "toggle", rotulo: "Cache por panoId", padrao: true },
+    { id: "loc.ttl", aba: "locator", tipo: "slider", rotulo: "TTL", min: 1, max: 168, step: 1, unidade: "h", padrao: 24 },
+    { id: "loc.confirm", aba: "locator", tipo: "toggle", rotulo: "Confirmar pano", padrao: true },
+    { id: "loc.hud", aba: "locator", tipo: "toggle", rotulo: "HUD do pano", padrao: true, hotkey: "F4" },
+    { id: "loc.decimals", aba: "locator", tipo: "dropdown", rotulo: "Casas decimais", opcoes: ["4", "5", "6"], padrao: 5 },
+    { id: "loc.country", aba: "locator", tipo: "toggle", rotulo: "Pais", padrao: true },
+    { id: "map.marker", aba: "mapa", tipo: "toggle", rotulo: "Marcador", padrao: true },
+    { id: "map.line", aba: "mapa", tipo: "toggle", rotulo: "Linha do palpite", padrao: true },
+    { id: "map.dist", aba: "mapa", tipo: "toggle", rotulo: "Distancia", padrao: true },
+    { id: "map.zoom", aba: "mapa", tipo: "slider", rotulo: "Zoom", min: 1, max: 6, step: 1, padrao: 3 },
+    { id: "map.style", aba: "mapa", tipo: "dropdown", rotulo: "Estilo", opcoes: ESTILOS_MAPA, padrao: "crosshair" },
+    { id: "auto.pin", aba: "auto", tipo: "toggle", rotulo: "Marcar palpite", padrao: false },
+    { id: "auto.submit", aba: "auto", tipo: "toggle", rotulo: "Enviar palpite", detalhe: "clica GUESS automaticamente", padrao: false },
+    { id: "auto.only_move", aba: "auto", tipo: "toggle", rotulo: "So em movimento", padrao: true },
+    { id: "auto.delay", aba: "auto", tipo: "slider", rotulo: "Atraso", min: 50, max: 3e3, step: 50, unidade: "ms", padrao: 400 },
+    { id: "auto.jitter", aba: "auto", tipo: "slider", rotulo: "Jitter", min: 0, max: 500, step: 10, unidade: "ms", padrao: 120 },
+    { id: "human.on", aba: "human", tipo: "toggle", rotulo: "Humanizer", padrao: false, nota: "operacao: timing/offset/mouse humanos" },
+    { id: "human.perfil", aba: "human", tipo: "dropdown", rotulo: "Perfil", opcoes: PERFIS_HUMANO, padrao: "auto" },
+    { id: "human.offset", aba: "human", tipo: "toggle", rotulo: "Offset espacial", padrao: true },
+    { id: "human.mouse", aba: "human", tipo: "toggle", rotulo: "Mouse Bezier", padrao: true },
+    { id: "human.actions", aba: "human", tipo: "toggle", rotulo: "Pan/zoom/drag", padrao: true },
+    { id: "human.max_daily", aba: "human", tipo: "slider", rotulo: "Max partidas/dia", min: 1, max: 200, step: 1, padrao: 30 },
+    { id: "play.on", aba: "play", tipo: "toggle", rotulo: "Autoplay Quickplay", padrao: false, nota: "F7 pausa/retoma a fila" },
+    { id: "play.mode", aba: "play", tipo: "dropdown", rotulo: "Modo", opcoes: MODOS_AUTOPLAY_CORE, padrao: "solo" },
+    { id: "play.requeue", aba: "play", tipo: "toggle", rotulo: "Requeue pos-partida", padrao: true },
+    { id: "play.max_hour", aba: "play", tipo: "slider", rotulo: "Max partidas/hora", min: 1, max: 60, step: 1, padrao: 10 },
+    { id: "play.cooldown_s", aba: "play", tipo: "slider", rotulo: "Cooldown", min: 0, max: 900, step: 10, unidade: "s", padrao: 60 },
+    { id: "play.max_loss", aba: "play", tipo: "slider", rotulo: "Parar apos derrotas", min: 0, max: 10, step: 1, padrao: 3 },
+    { id: "play.legit", aba: "play", tipo: "toggle", rotulo: "Modo legit", padrao: false, nota: "so Quickplay solo: cede 1 partida por ciclo" },
+    { id: "play.legit_mode", aba: "play", tipo: "dropdown", rotulo: "Legit por", opcoes: MODOS_LEGIT_CORE, padrao: "vitorias" },
+    { id: "play.legit_cada", aba: "play", tipo: "slider", rotulo: "Ceder a cada", min: 1, max: 20, step: 1, padrao: 3 },
+    { id: "custom.on", aba: "custom", tipo: "toggle", rotulo: "Reagir no chat", padrao: false, nota: "emoji no chat da partida (CUSTOM)" },
+    { id: "custom.mode", aba: "custom", tipo: "dropdown", rotulo: "Modo", opcoes: MODOS_CUSTOM, padrao: "espelhar" },
+    { id: "custom.chance", aba: "custom", tipo: "slider", rotulo: "Chance", min: 0, max: 100, step: 5, unidade: "%", padrao: 50 },
+    { id: "custom.cooldown_s", aba: "custom", tipo: "slider", rotulo: "Cooldown", min: 5, max: 120, step: 5, unidade: "s", padrao: 20 },
+    { id: "diag.frames", aba: "diag", tipo: "toggle", rotulo: "Frames de rede", padrao: false },
+    { id: "diag.export", aba: "diag", tipo: "button", rotulo: "Exportar log" },
+    { id: "diag.sel", aba: "diag", tipo: "button", rotulo: "Inspecionar seletores" },
+    { id: "diag.version", aba: "diag", tipo: "button", rotulo: "Versao do app" },
+    { id: "cfg.hotkey", aba: "cfg", tipo: "keybind", rotulo: "Atalho do menu", padrao: "RSHIFT" },
+    { id: "cfg.kill", aba: "cfg", tipo: "keybind", rotulo: "Atalho de kill switch", padrao: "F9" },
+    { id: "cfg.stealth", aba: "cfg", tipo: "toggle", rotulo: "Suprimir excecao", padrao: true },
+    { id: "cfg.streamer", aba: "cfg", tipo: "toggle", rotulo: "Modo streamer", padrao: false, nota: "limpa HUD/painel da tela" },
+    { id: "cfg.reset", aba: "cfg", tipo: "button", rotulo: "Resetar preferencias" }
+  ];
+  var IDS_CONTROLES = CONTROLES.map((c) => c.id);
+  var CONTROLES_EDITAVEIS = CONTROLES.filter(
+    (c) => c.tipo !== "button"
+  );
+  var CONTROLES_BOTOES = CONTROLES.filter(
+    (c) => c.tipo === "button"
+  );
+  var ABAS = [
+    { id: "locator", label: "LOCATOR" },
+    { id: "mapa", label: "MAPA" },
+    { id: "auto", label: "AUTO" },
+    { id: "human", label: "HUMAN" },
+    { id: "play", label: "PLAY" },
+    { id: "custom", label: "CUSTOM" },
+    { id: "meta", label: "META" },
+    { id: "diag", label: "DIAG" },
+    { id: "cfg", label: "CFG" }
+  ];
+  var ABAS_ESTUDO = ["meta"];
+  var NOTAS_ABA = {
+    locator: "fonte unica keyless (GetMetadata, sem API key); cache e indicador de origem",
+    mapa: "projecao Web Mercator local; distancia haversine; sem tiles/rede",
+    auto: "defaults desligados; only_move exige modo move; validacao no servidor",
+    human: "perfis move/nomove/nmpz: offset 20-400 m + cauda rara, timing 1.5-6 s, mouse Bezier, pan/zoom/drag",
+    play: "Quickplay solo/team: fila, ready-check, requeue com cooldown, teto por hora e parada por derrotas; modo legit cede 1 partida por ciclo (N vitorias ou N partidas); F7 pausa",
+    custom: "emojis no chat da partida: espelhar o oponente, mandar GG ou aleatorio; nunca durante pressa/emergencia",
+    meta: "dados locais de estudo (sem rede); tiers S/A/B/C sao referencia rapida, nao regra absoluta",
+    diag: "4 versoes medidas; asar sha256; export JSONL do historico",
+    cfg: "preferencias em localStorage gg_core_cfg_v1; RShift painel, F9 kill; streamer limpa HUD/painel"
+  };
+  var FONTES_SET = new Set(FONTES_UI);
+  var ESTILOS_SET = new Set(ESTILOS_MAPA);
+  var TECLA_VALIDA = /^(F([1-9]|1[0-2])|[A-Z0-9]|ARROW(UP|DOWN|LEFT|RIGHT)|SPACE|ESCAPE|TAB|ENTER|BACKSPACE|DELETE|HOME|END|PAGEUP|PAGEDOWN|INSERT|RSHIFT|LSHIFT)$/;
+  var ALIASES_TECLA = {
+    ESC: "ESCAPE",
+    DEL: "DELETE",
+    INS: "INSERT",
+    PGUP: "PAGEUP",
+    PGDN: "PAGEDOWN",
+    // Shift esquerdo/direito: `event.key` é só "Shift"; o lado vem de `event.code`.
+    SHIFTRIGHT: "RSHIFT",
+    RIGHTSHIFT: "RSHIFT",
+    SHIFTLEFT: "LSHIFT",
+    LEFTSHIFT: "LSHIFT"
+  };
+  function texto(v) {
+    if (typeof v !== "string") return null;
+    const t2 = v.trim();
+    return t2 === "" ? null : t2;
+  }
+  function booleano(v) {
+    return typeof v === "boolean" ? v : null;
+  }
+  function normalizarSlider(v, min, max, step) {
+    let n = null;
+    if (typeof v === "number" && Number.isFinite(v)) n = v;
+    else if (typeof v === "string" && v.trim() !== "") {
+      const p = Number(v);
+      if (Number.isFinite(p)) n = p;
+    }
+    if (n === null) return null;
+    const limitado = Math.min(max, Math.max(min, n));
+    const passos = Math.round((limitado - min) / step);
+    const snapped = min + passos * step;
+    return Math.min(max, Math.max(min, Number(snapped.toFixed(6))));
+  }
+  function normalizarFonte(v) {
+    const t2 = texto(v);
+    return t2 !== null && FONTES_SET.has(t2) ? t2 : null;
+  }
+  function normalizarEstilo(v) {
+    const t2 = texto(v);
+    return t2 !== null && ESTILOS_SET.has(t2) ? t2 : null;
+  }
+  function normalizarPerfilHumano(v) {
+    const t2 = texto(v);
+    if (t2 === null) return null;
+    return PERFIS_HUMANO.includes(t2) ? t2 : null;
+  }
+  function normalizarModoAutoplay(v) {
+    const t2 = texto(v);
+    if (t2 === null) return null;
+    return MODOS_AUTOPLAY_CORE.includes(t2) ? t2 : null;
+  }
+  function normalizarModoCustom(v) {
+    const t2 = texto(v);
+    if (t2 === null) return null;
+    return MODOS_CUSTOM.includes(t2) ? t2 : null;
+  }
+  function normalizarModoLegit(v) {
+    const t2 = texto(v);
+    if (t2 === null) return null;
+    return MODOS_LEGIT_CORE.includes(t2) ? t2 : null;
+  }
+  function normalizarDecimais(v) {
+    const n = typeof v === "number" ? v : typeof v === "string" && v.trim() !== "" ? Number(v) : Number.NaN;
+    return n === 4 || n === 5 || n === 6 ? n : null;
+  }
+  function normalizarTecla(v) {
+    if (typeof v !== "string") return null;
+    if (v === " ") return "SPACE";
+    const t2 = v.trim();
+    if (t2 === "") return null;
+    const k = t2.toUpperCase();
+    const alias = ALIASES_TECLA[k] ?? k;
+    return alias.length <= 24 && TECLA_VALIDA.test(alias) ? alias : null;
+  }
+  function teclaDoEvento(evento) {
+    if (!evento) return null;
+    const key = typeof evento.key === "string" ? evento.key : "";
+    const code = typeof evento.code === "string" ? evento.code : "";
+    if (key === "Shift" || key === "ShiftRight" || key === "ShiftLeft") {
+      if (code === "ShiftRight") return "RSHIFT";
+      if (code === "ShiftLeft") return "LSHIFT";
+    }
+    return normalizarTecla(evento.key);
+  }
+  function rotuloTecla(tecla) {
+    const k = normalizarTecla(tecla);
+    if (k === "RSHIFT") return "RShift";
+    if (k === "LSHIFT") return "LShift";
+    return k ?? tecla;
+  }
+  function teclaConflita(tecla, alvo, cfg) {
+    const k = normalizarTecla(tecla);
+    if (k === null) return true;
+    if (k === "F3" || k === "F4") return true;
+    return k === (alvo === "cfg.hotkey" ? cfg.cfg.kill : cfg.cfg.hotkey);
+  }
+  function lerControle(config, id) {
+    switch (id) {
+      case "loc.on":
+        return config.loc.on;
+      case "loc.source":
+        return config.loc.source;
+      case "loc.cache":
+        return config.loc.cache;
+      case "loc.ttl":
+        return config.loc.ttl;
+      case "loc.confirm":
+        return config.loc.confirm;
+      case "loc.hud":
+        return config.loc.hud;
+      case "loc.decimals":
+        return config.loc.decimals;
+      case "loc.country":
+        return config.loc.country;
+      case "map.marker":
+        return config.map.marker;
+      case "map.line":
+        return config.map.line;
+      case "map.dist":
+        return config.map.dist;
+      case "map.zoom":
+        return config.map.zoom;
+      case "map.style":
+        return config.map.style;
+      case "auto.pin":
+        return config.auto.pin;
+      case "auto.submit":
+        return config.auto.submit;
+      case "auto.only_move":
+        return config.auto.only_move;
+      case "auto.delay":
+        return config.auto.delay;
+      case "auto.jitter":
+        return config.auto.jitter;
+      case "human.on":
+        return config.human.on;
+      case "human.perfil":
+        return config.human.perfil;
+      case "human.offset":
+        return config.human.offset;
+      case "human.mouse":
+        return config.human.mouse;
+      case "human.actions":
+        return config.human.actions;
+      case "human.max_daily":
+        return config.human.max_daily;
+      case "play.on":
+        return config.play.on;
+      case "play.mode":
+        return config.play.mode;
+      case "play.requeue":
+        return config.play.requeue;
+      case "play.max_hour":
+        return config.play.max_hour;
+      case "play.cooldown_s":
+        return config.play.cooldown_s;
+      case "play.max_loss":
+        return config.play.max_loss;
+      case "play.legit":
+        return config.play.legit;
+      case "play.legit_mode":
+        return config.play.legit_mode;
+      case "play.legit_cada":
+        return config.play.legit_cada;
+      case "custom.on":
+        return config.custom.on;
+      case "custom.mode":
+        return config.custom.mode;
+      case "custom.chance":
+        return config.custom.chance;
+      case "custom.cooldown_s":
+        return config.custom.cooldown_s;
+      case "diag.frames":
+        return config.diag.frames;
+      case "cfg.hotkey":
+        return config.cfg.hotkey;
+      case "cfg.kill":
+        return config.cfg.kill;
+      case "cfg.stealth":
+        return config.cfg.stealth;
+      case "cfg.streamer":
+        return config.cfg.streamer;
+      case "cfg.lang":
+        return config.cfg.lang ?? "pt";
+      default:
+        return void 0;
+    }
+  }
+  function aplicarValor(cfg, id, valor) {
+    switch (id) {
+      case "loc.on": {
+        const b2 = booleano(valor);
+        if (b2 === null) return false;
+        cfg.loc.on = b2;
+        return true;
+      }
+      case "loc.source": {
+        const f = normalizarFonte(valor);
+        if (f === null) return false;
+        cfg.loc.source = f;
+        return true;
+      }
+      case "loc.cache": {
+        const b2 = booleano(valor);
+        if (b2 === null) return false;
+        cfg.loc.cache = b2;
+        return true;
+      }
+      case "loc.ttl": {
+        const n = normalizarSlider(valor, 1, 168, 1);
+        if (n === null) return false;
+        cfg.loc.ttl = n;
+        return true;
+      }
+      case "loc.confirm": {
+        const b2 = booleano(valor);
+        if (b2 === null) return false;
+        cfg.loc.confirm = b2;
+        return true;
+      }
+      case "loc.hud": {
+        const b2 = booleano(valor);
+        if (b2 === null) return false;
+        cfg.loc.hud = b2;
+        return true;
+      }
+      case "loc.decimals": {
+        const d = normalizarDecimais(valor);
+        if (d === null) return false;
+        cfg.loc.decimals = d;
+        return true;
+      }
+      case "loc.country": {
+        const b2 = booleano(valor);
+        if (b2 === null) return false;
+        cfg.loc.country = b2;
+        return true;
+      }
+      case "map.marker": {
+        const b2 = booleano(valor);
+        if (b2 === null) return false;
+        cfg.map.marker = b2;
+        return true;
+      }
+      case "map.line": {
+        const b2 = booleano(valor);
+        if (b2 === null) return false;
+        cfg.map.line = b2;
+        return true;
+      }
+      case "map.dist": {
+        const b2 = booleano(valor);
+        if (b2 === null) return false;
+        cfg.map.dist = b2;
+        return true;
+      }
+      case "map.zoom": {
+        const n = normalizarSlider(valor, 1, 6, 1);
+        if (n === null) return false;
+        cfg.map.zoom = n;
+        return true;
+      }
+      case "map.style": {
+        const e = normalizarEstilo(valor);
+        if (e === null) return false;
+        cfg.map.style = e;
+        return true;
+      }
+      case "auto.pin": {
+        const b2 = booleano(valor);
+        if (b2 === null) return false;
+        cfg.auto.pin = b2;
+        return true;
+      }
+      case "auto.submit": {
+        const b2 = booleano(valor);
+        if (b2 === null) return false;
+        cfg.auto.submit = b2;
+        return true;
+      }
+      case "auto.only_move": {
+        const b2 = booleano(valor);
+        if (b2 === null) return false;
+        cfg.auto.only_move = b2;
+        return true;
+      }
+      case "auto.delay": {
+        const n = normalizarSlider(valor, 50, 3e3, 50);
+        if (n === null) return false;
+        cfg.auto.delay = n;
+        return true;
+      }
+      case "auto.jitter": {
+        const n = normalizarSlider(valor, 0, 500, 10);
+        if (n === null) return false;
+        cfg.auto.jitter = n;
+        return true;
+      }
+      case "human.on": {
+        const b2 = booleano(valor);
+        if (b2 === null) return false;
+        cfg.human.on = b2;
+        return true;
+      }
+      case "human.perfil": {
+        const p = normalizarPerfilHumano(valor);
+        if (p === null) return false;
+        cfg.human.perfil = p;
+        return true;
+      }
+      case "human.offset": {
+        const b2 = booleano(valor);
+        if (b2 === null) return false;
+        cfg.human.offset = b2;
+        return true;
+      }
+      case "human.mouse": {
+        const b2 = booleano(valor);
+        if (b2 === null) return false;
+        cfg.human.mouse = b2;
+        return true;
+      }
+      case "human.actions": {
+        const b2 = booleano(valor);
+        if (b2 === null) return false;
+        cfg.human.actions = b2;
+        return true;
+      }
+      case "human.max_daily": {
+        const n = normalizarSlider(valor, 1, 200, 1);
+        if (n === null) return false;
+        cfg.human.max_daily = n;
+        return true;
+      }
+      case "play.on": {
+        const b2 = booleano(valor);
+        if (b2 === null) return false;
+        cfg.play.on = b2;
+        return true;
+      }
+      case "play.mode": {
+        const m = normalizarModoAutoplay(valor);
+        if (m === null) return false;
+        cfg.play.mode = m;
+        return true;
+      }
+      case "play.requeue": {
+        const b2 = booleano(valor);
+        if (b2 === null) return false;
+        cfg.play.requeue = b2;
+        return true;
+      }
+      case "play.max_hour": {
+        const n = normalizarSlider(valor, 1, 60, 1);
+        if (n === null) return false;
+        cfg.play.max_hour = n;
+        return true;
+      }
+      case "play.cooldown_s": {
+        const n = normalizarSlider(valor, 0, 900, 10);
+        if (n === null) return false;
+        cfg.play.cooldown_s = n;
+        return true;
+      }
+      case "play.max_loss": {
+        const n = normalizarSlider(valor, 0, 10, 1);
+        if (n === null) return false;
+        cfg.play.max_loss = n;
+        return true;
+      }
+      case "play.legit": {
+        const b2 = booleano(valor);
+        if (b2 === null) return false;
+        cfg.play.legit = b2;
+        return true;
+      }
+      case "play.legit_mode": {
+        const m = normalizarModoLegit(valor);
+        if (m === null) return false;
+        cfg.play.legit_mode = m;
+        return true;
+      }
+      case "play.legit_cada": {
+        const n = normalizarSlider(valor, 1, 20, 1);
+        if (n === null) return false;
+        cfg.play.legit_cada = n;
+        return true;
+      }
+      case "custom.on": {
+        const b2 = booleano(valor);
+        if (b2 === null) return false;
+        cfg.custom.on = b2;
+        return true;
+      }
+      case "custom.mode": {
+        const m = normalizarModoCustom(valor);
+        if (m === null) return false;
+        cfg.custom.mode = m;
+        return true;
+      }
+      case "custom.chance": {
+        const n = normalizarSlider(valor, 0, 100, 5);
+        if (n === null) return false;
+        cfg.custom.chance = n;
+        return true;
+      }
+      case "custom.cooldown_s": {
+        const n = normalizarSlider(valor, 5, 120, 5);
+        if (n === null) return false;
+        cfg.custom.cooldown_s = n;
+        return true;
+      }
+      case "diag.frames": {
+        const b2 = booleano(valor);
+        if (b2 === null) return false;
+        cfg.diag.frames = b2;
+        return true;
+      }
+      case "cfg.hotkey": {
+        const k = normalizarTecla(valor);
+        if (k === null) return false;
+        cfg.cfg.hotkey = k;
+        return true;
+      }
+      case "cfg.kill": {
+        const k = normalizarTecla(valor);
+        if (k === null) return false;
+        cfg.cfg.kill = k;
+        return true;
+      }
+      case "cfg.stealth": {
+        const b2 = booleano(valor);
+        if (b2 === null) return false;
+        cfg.cfg.stealth = b2;
+        return true;
+      }
+      case "cfg.streamer": {
+        const b2 = booleano(valor);
+        if (b2 === null) return false;
+        cfg.cfg.streamer = b2;
+        return true;
+      }
+      case "cfg.lang": {
+        const l = normalizarIdioma(valor);
+        if (l === null) return false;
+        cfg.cfg.lang = l;
+        return true;
+      }
+      default:
+        return false;
+    }
+  }
+  function achatarPatch(patch, prefixo = "", saida = {}) {
+    if (patch === null || typeof patch !== "object" || Array.isArray(patch)) return saida;
+    for (const [chave, valor] of Object.entries(patch)) {
+      if (chave.includes(".")) {
+        saida[prefixo + chave] = valor;
+      } else if (valor !== null && typeof valor === "object" && !Array.isArray(valor)) {
+        achatarPatch(valor, `${prefixo}${chave}.`, saida);
+      } else if (prefixo !== "") {
+        saida[prefixo + chave] = valor;
+      }
+    }
+    return saida;
+  }
+  function aplicarPatch(base, patch) {
+    const novo = clonarConfig(base);
+    const plano = achatarPatch(patch);
+    for (const [id, valor] of Object.entries(plano)) aplicarValor(novo, id, valor);
+    if (teclaConflita(novo.cfg.hotkey, "cfg.hotkey", novo)) novo.cfg.hotkey = base.cfg.hotkey;
+    if (teclaConflita(novo.cfg.kill, "cfg.kill", novo)) novo.cfg.kill = base.cfg.kill;
+    return novo;
+  }
+  var _dados;
+  var MemoryStorageCore = class {
+    constructor() {
+      __privateAdd(this, _dados, /* @__PURE__ */ new Map());
+    }
+    getItem(chave) {
+      return __privateGet(this, _dados).get(chave) ?? null;
+    }
+    setItem(chave, valor) {
+      __privateGet(this, _dados).set(chave, valor);
+    }
+    removeItem(chave) {
+      __privateGet(this, _dados).delete(chave);
+    }
+    get tamanho() {
+      return __privateGet(this, _dados).size;
+    }
+  };
+  _dados = new WeakMap();
+  function carregarConfig(storage) {
+    if (!storage) return clonarConfig(CONFIG_PADRAO);
+    let bruto;
+    try {
+      bruto = storage.getItem(CHAVE_CONFIG);
+    } catch {
+      return clonarConfig(CONFIG_PADRAO);
+    }
+    if (bruto === null || bruto.trim() === "") return clonarConfig(CONFIG_PADRAO);
+    try {
+      const dados = JSON.parse(bruto);
+      if (dados === null || typeof dados !== "object" || Array.isArray(dados)) {
+        return clonarConfig(CONFIG_PADRAO);
+      }
+      return aplicarPatch(CONFIG_PADRAO, dados);
+    } catch {
+      return clonarConfig(CONFIG_PADRAO);
+    }
+  }
+  function salvarConfig(storage, config) {
+    if (!storage) return false;
+    try {
+      storage.setItem(CHAVE_CONFIG, JSON.stringify(config));
+      return true;
+    } catch {
+      return false;
+    }
+  }
+  function decidirAutoPano(estado, config) {
+    if (config.auto.pin !== true) return { acao: "skip", motivo: "auto.pin desligado" };
+    if (estado?.temCoordenada === false) return { acao: "skip", motivo: "sem coordenada" };
+    if (config.auto.only_move === true) {
+      const modo = typeof estado?.modo === "string" ? estado.modo.trim().toLowerCase() : "";
+      if (modo === "") return { acao: "skip", motivo: "only_move: modo ausente" };
+      if (modo !== "move") return { acao: "skip", motivo: `only_move: modo "${modo}"` };
+    }
+    return {
+      acao: "auto-pin",
+      motivo: config.auto.only_move === true ? "only_move: modo move" : "pin habilitado"
+    };
+  }
+  function podeDispararAuto(estado, config, panoId) {
+    if (config.auto.pin !== true) return { acao: "skip", motivo: "auto.pin desligado no disparo" };
+    if (panoId !== null && estado?.panoId !== panoId) {
+      return { acao: "skip", motivo: "pano mudou antes do disparo" };
+    }
+    return decidirAutoPano(estado, config);
+  }
+  function calcularAtrasoMs(config, aleatorio = Math.random) {
+    const base = normalizarSlider(config.auto.delay, 50, 3e3, 50) ?? 400;
+    const jitter = normalizarSlider(config.auto.jitter, 0, 500, 10) ?? 0;
+    let r = 0;
+    try {
+      r = aleatorio();
+    } catch {
+      r = 0;
+    }
+    const fator = Number.isFinite(r) ? Math.min(1, Math.max(0, r)) : 0;
+    return Math.max(0, Math.round(base + jitter * fator));
+  }
+  function montarPedidoAuto(lat, lng, panoId, config) {
+    return { lat, lng, submit: config.auto.submit === true, panoId };
+  }
+  var RAIO_TERRA_M = 63710088e-1;
+  var LAT_MAX_MERCATOR = 85.05112878;
+  var ESCALA_MUNDO_BASE_PX = 256 * 512;
+  function rad(graus) {
+    return graus * Math.PI / 180;
+  }
+  function normalizarLng(lng) {
+    if (!Number.isFinite(lng)) return 0;
+    return ((lng + 180) % 360 + 360) % 360 - 180;
+  }
+  function escalaMundoPx(zoom) {
+    const z = Number.isFinite(zoom) ? Math.min(6, Math.max(1, zoom)) : 1;
+    return ESCALA_MUNDO_BASE_PX * 2 ** z;
+  }
+  function haversineM(a, b2) {
+    const dLat = rad(b2.lat - a.lat);
+    const dLng = rad(normalizarLng(b2.lng - a.lng));
+    const h = Math.sin(dLat / 2) ** 2 + Math.cos(rad(a.lat)) * Math.cos(rad(b2.lat)) * Math.sin(dLng / 2) ** 2;
+    return 2 * RAIO_TERRA_M * Math.asin(Math.min(1, Math.sqrt(h)));
+  }
+  function xMundo(lng, escala) {
+    return (normalizarLng(lng) + 180) / 360 * escala;
+  }
+  function yMundo(lat, escala) {
+    const phi = rad(Math.min(LAT_MAX_MERCATOR, Math.max(-LAT_MAX_MERCATOR, lat)));
+    return (1 - Math.log(Math.tan(Math.PI / 4 + phi / 2)) / Math.PI) / 2 * escala;
+  }
+  function projetarMercator(lat, lng, opcoes) {
+    const escala = escalaMundoPx(opcoes.zoom);
+    const xc = xMundo(opcoes.centroLng, escala);
+    const yc = yMundo(opcoes.centroLat, escala);
+    let dx = xMundo(lng, escala) - xc;
+    if (dx > escala / 2) dx -= escala;
+    else if (dx < -escala / 2) dx += escala;
+    return {
+      x: opcoes.largura / 2 + dx,
+      y: opcoes.altura / 2 + (yMundo(lat, escala) - yc)
+    };
+  }
+  function formatarCoord(lat, lng, decimals = 5) {
+    const d = normalizarDecimais(decimals) ?? 5;
+    const fmt = (v) => {
+      if (!Number.isFinite(v)) return "\u2014";
+      const limite = 0.5 * 10 ** -d;
+      const limpo = Math.abs(v) < limite ? 0 : v;
+      return limpo.toFixed(d);
+    };
+    return `${fmt(lat)}, ${fmt(lng)}`;
+  }
+  function formatarDistancia(m) {
+    if (typeof m !== "number" || !Number.isFinite(m) || m < 0) return "\u2014";
+    if (m < 999.5) return `${Math.round(m)} m`;
+    const km = m / 1e3;
+    return km < 100 ? `${km.toFixed(2)} km` : `${km.toFixed(1)} km`;
+  }
+  function truncarPanoId(panoId, inicio = 8, fim = 4) {
+    if (typeof panoId !== "string" || panoId.trim() === "") return "\u2014";
+    const p = panoId.trim();
+    if (p.length <= inicio + fim + 1) return p;
+    return `${p.slice(0, inicio)}\u2026${p.slice(-fim)}`;
+  }
+  function formatarLatencia(ms) {
+    if (typeof ms !== "number" || !Number.isFinite(ms) || ms < 0) return "\u2014";
+    return `${Math.round(ms)} ms`;
+  }
+  function rotuloFonte(fonte) {
+    switch (fonte) {
+      case "keyless-rpc":
+        return "keyless";
+      case "manual":
+        return "manual";
+      case "cache":
+        return "cache";
+      default:
+        return "\u2014";
+    }
+  }
+  function confiancaDe(fonte) {
+    return fonte === "manual" ? 0.5 : 0.9;
+  }
+  var CAPACIDADE_HISTORICO = 50;
+  function entradaHistorico(parcial = {}, agora = /* @__PURE__ */ new Date()) {
+    return {
+      ts: parcial.ts ?? agora.toISOString(),
+      panoId: parcial.panoId ?? null,
+      rodada: parcial.rodada ?? null,
+      lat: parcial.lat ?? null,
+      lng: parcial.lng ?? null,
+      fonte: parcial.fonte ?? null,
+      confianca: parcial.confianca ?? null,
+      latencia_ms: parcial.latencia_ms ?? null,
+      erro: parcial.erro ?? null,
+      palpite: parcial.palpite ? { lat: parcial.palpite.lat, lng: parcial.palpite.lng } : null,
+      distancia_m: parcial.distancia_m ?? null,
+      auto: parcial.auto ?? null,
+      motivo: parcial.motivo ?? null
+    };
+  }
+  var _itens;
+  var Historico = class {
+    constructor() {
+      __privateAdd(this, _itens, []);
+    }
+    adicionar(entrada) {
+      __privateGet(this, _itens).push(entrada);
+      if (__privateGet(this, _itens).length > CAPACIDADE_HISTORICO) {
+        __privateGet(this, _itens).splice(0, __privateGet(this, _itens).length - CAPACIDADE_HISTORICO);
+      }
+    }
+    listar() {
+      return __privateGet(this, _itens).map((e) => ({
+        ...e,
+        palpite: e.palpite ? { lat: e.palpite.lat, lng: e.palpite.lng } : null
+      }));
+    }
+    get tamanho() {
+      return __privateGet(this, _itens).length;
+    }
+    limpar() {
+      __privateGet(this, _itens).length = 0;
+    }
+    exportarJsonl() {
+      if (__privateGet(this, _itens).length === 0) return "";
+      return `${__privateGet(this, _itens).map((e) => JSON.stringify(e)).join("\n")}
+`;
+    }
+  };
+  _itens = new WeakMap();
+  function criarEstado(agora = /* @__PURE__ */ new Date()) {
+    return {
+      ativo: true,
+      morto: false,
+      status: "aguardando",
+      pano: null,
+      resposta: null,
+      palpite: null,
+      contadores: {
+        eventos: 0,
+        panos: 0,
+        ok: 0,
+        erro: 0,
+        autoPins: 0,
+        errosInternos: 0
+      },
+      ultimaAuto: null,
+      iniciadoEm: agora.toISOString()
+    };
+  }
+  function clonarEstado(estado) {
+    return {
+      ...estado,
+      pano: estado.pano ? { ...estado.pano } : null,
+      resposta: estado.resposta ? { ...estado.resposta } : null,
+      palpite: estado.palpite ? { ...estado.palpite } : null,
+      contadores: { ...estado.contadores },
+      ultimaAuto: estado.ultimaAuto ? { ...estado.ultimaAuto } : null
+    };
+  }
+  function inteiroNaoNegativo(v) {
+    if (typeof v !== "number" || !Number.isFinite(v)) return null;
+    const n = Math.trunc(v);
+    return n >= 0 ? n : null;
+  }
+  function coordenadaValida(lat, lng) {
+    return typeof lat === "number" && typeof lng === "number" && Number.isFinite(lat) && Number.isFinite(lng) && lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180;
+  }
+  function sanitizarPano(entrada, agora = /* @__PURE__ */ new Date()) {
+    if (entrada === null || typeof entrada !== "object" || Array.isArray(entrada)) return null;
+    const e = entrada;
+    const panoId = typeof e.panoId === "string" ? e.panoId.trim() : "";
+    if (panoId === "" || panoId.length > 256) return null;
+    return {
+      panoId,
+      rodada: inteiroNaoNegativo(e.rodada),
+      total: inteiroNaoNegativo(e.total),
+      modo: texto(e.modo),
+      url: typeof e.url === "string" ? e.url.slice(0, 2048) : null,
+      ts: typeof e.ts === "string" && e.ts !== "" ? e.ts : agora.toISOString()
+    };
+  }
+  var ERROS_CONHECIDOS = /* @__PURE__ */ new Set([
+    "OVER_QUERY_LIMIT",
+    "NOT_FOUND",
+    "TIMEOUT",
+    "BAD_PANOID",
+    "UPSTREAM"
+  ]);
+  function erroConhecido(v) {
+    if (typeof v !== "string") return null;
+    const t2 = v.trim().toUpperCase();
+    return ERROS_CONHECIDOS.has(t2) ? t2 : null;
+  }
+  var ONDE_MAX_CHARS = 120;
+  function sanitizarOnde(v) {
+    if (typeof v !== "string") return null;
+    const limpo = v.replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2060\ufeff]/g, " ").replace(/[\uE000-\uF8FF]/g, " ").replace(/[\u{F0000}-\u{FFFFD}]/gu, " ").replace(/\s+/g, " ").trim();
+    if (limpo === "") return null;
+    return limpo.length > ONDE_MAX_CHARS ? limpo.slice(0, ONDE_MAX_CHARS).trimEnd() : limpo;
+  }
+  function sanitizarResposta(entrada, agora = /* @__PURE__ */ new Date()) {
+    const e = entrada !== null && typeof entrada === "object" && !Array.isArray(entrada) ? entrada : {};
+    const okBruto = e.ok === true;
+    const lat = typeof e.lat === "number" && Number.isFinite(e.lat) && e.lat >= -90 && e.lat <= 90 ? e.lat : null;
+    const lng = typeof e.lng === "number" && Number.isFinite(e.lng) && e.lng >= -180 && e.lng <= 180 ? e.lng : null;
+    const ok = okBruto && lat !== null && lng !== null;
+    const fonte = normalizarFonte(e.fonte) ?? (ok ? "keyless-rpc" : null);
+    const confBruta = typeof e.confianca === "number" && Number.isFinite(e.confianca) ? Math.min(1, Math.max(0, e.confianca)) : null;
+    const confianca = ok ? confBruta ?? confiancaDe(fonte) : null;
+    const latencia = typeof e.latencia_ms === "number" && Number.isFinite(e.latencia_ms) && e.latencia_ms >= 0 ? Math.round(e.latencia_ms) : null;
+    const paisBruto = typeof e.pais === "string" ? e.pais.trim().toUpperCase() : "";
+    const pais = /^[A-Z]{2}$/.test(paisBruto) ? paisBruto : null;
+    const onde = sanitizarOnde(e.onde);
+    const cache = e.cache === "hit" || e.cache === "miss" ? e.cache : null;
+    const erroReveal = typeof e.erro_vs_reveal_m === "number" && Number.isFinite(e.erro_vs_reveal_m) && e.erro_vs_reveal_m >= 0 ? e.erro_vs_reveal_m : null;
+    return {
+      ok,
+      lat: ok ? lat : null,
+      lng: ok ? lng : null,
+      fonte,
+      confianca,
+      latencia_ms: latencia,
+      erro: ok ? null : erroConhecido(e.erro) ?? "UPSTREAM",
+      pais,
+      onde,
+      cache,
+      erro_vs_reveal_m: erroReveal,
+      ts: typeof e.ts === "string" && e.ts !== "" ? e.ts : agora.toISOString()
+    };
+  }
+  function sanitizarPalpite(entrada, agora = /* @__PURE__ */ new Date()) {
+    const e = entrada !== null && typeof entrada === "object" && !Array.isArray(entrada) ? entrada : {};
+    if (!coordenadaValida(e.lat, e.lng)) return null;
+    return {
+      lat: e.lat,
+      lng: e.lng,
+      auto: e.auto === true,
+      ts: typeof e.ts === "string" && e.ts !== "" ? e.ts : agora.toISOString()
+    };
+  }
+  function reduzirPano(estado, pano, locOn) {
+    const c = estado.contadores;
+    return {
+      ...estado,
+      status: locOn ? "resolvendo" : "aguardando",
+      pano,
+      resposta: null,
+      palpite: null,
+      ultimaAuto: null,
+      contadores: { ...c, eventos: c.eventos + 1, panos: c.panos + 1 }
+    };
+  }
+  function reduzirResposta(estado, resposta) {
+    const c = estado.contadores;
+    const efetiva = resposta.ok && resposta.onde === null && estado.resposta?.ok === true && estado.resposta.onde !== null ? { ...resposta, onde: estado.resposta.onde } : resposta;
+    return {
+      ...estado,
+      status: efetiva.ok ? "ok" : "erro",
+      resposta: efetiva,
+      contadores: {
+        ...c,
+        eventos: c.eventos + 1,
+        ok: c.ok + (efetiva.ok ? 1 : 0),
+        erro: c.erro + (efetiva.ok ? 0 : 1)
+      }
+    };
+  }
+  function reduzirOnde(estado, panoId, textoBruto) {
+    if (!estado.ativo || estado.morto) return null;
+    const atual = estado.pano?.panoId ?? null;
+    if (atual === null || typeof panoId !== "string" || panoId.trim() !== atual) return null;
+    if (estado.resposta === null || !estado.resposta.ok) return null;
+    const texto3 = sanitizarOnde(textoBruto);
+    if (texto3 === null || estado.resposta.onde === texto3) return null;
+    return { ...estado, resposta: { ...estado.resposta, onde: texto3 } };
+  }
+  function respostaAceitavel(estado, resposta) {
+    const bruto = resposta?.panoId;
+    const informado = typeof bruto === "string" && bruto.trim() !== "" ? bruto.trim().slice(0, 256) : null;
+    const atual = estado.pano?.panoId ?? null;
+    if (informado !== null) {
+      if (atual === null || informado !== atual) return "stale";
+    } else if (atual === null) {
+      return "ignorada";
+    }
+    if (estado.resposta?.ok === true) return "duplicada";
+    return "aceitar";
+  }
+  function reduzirPalpite(estado, palpite) {
+    const c = estado.contadores;
+    return {
+      ...estado,
+      palpite,
+      contadores: { ...c, eventos: c.eventos + 1 }
+    };
+  }
+  function distanciaPalpiteM(estado) {
+    const r = estado.resposta;
+    const p = estado.palpite;
+    if (!r || !r.ok || r.lat === null || r.lng === null || !p) return null;
+    return haversineM({ lat: r.lat, lng: r.lng }, { lat: p.lat, lng: p.lng });
+  }
+  function registrarAuto(estado, acao, motivo, agora = /* @__PURE__ */ new Date()) {
+    return { ...estado, ultimaAuto: { acao, motivo, ts: agora.toISOString() } };
+  }
+  function registrarPin(estado) {
+    return {
+      ...estado,
+      contadores: { ...estado.contadores, autoPins: estado.contadores.autoPins + 1 }
+    };
+  }
+  function registrarFrame(estado) {
+    return {
+      ...estado,
+      contadores: { ...estado.contadores, eventos: estado.contadores.eventos + 1 }
+    };
+  }
+  function registrarErroInterno(estado) {
+    return {
+      ...estado,
+      contadores: { ...estado.contadores, errosInternos: estado.contadores.errosInternos + 1 }
+    };
+  }
+  function aplicarKill(estado) {
+    return { ...estado, ativo: false, morto: true };
+  }
+  function montarLinhasHud(estado, config) {
+    const lang = config.cfg.lang ?? "pt";
+    const pano = estado.pano;
+    const r = estado.resposta;
+    const pais = config.loc.country ? r?.pais ?? "\u2014" : "\u2014";
+    if (lang === "en") {
+      const linha12 = t("en", "hud.linha1", {
+        pano: truncarPanoId(pano?.panoId ?? null),
+        rodada: pano?.rodada ?? "\u2014",
+        total: pano?.total ?? "\u2014",
+        pais
+      });
+      let linha22;
+      if (config.loc.on !== true) linha22 = t("en", "hud.off");
+      else if (!pano) linha22 = t("en", "hud.aguardando");
+      else if (estado.status === "resolvendo") linha22 = t("en", "hud.resolvendo", { pano: truncarPanoId(pano.panoId) });
+      else if (estado.status === "erro" || r !== null && !r.ok) {
+        linha22 = t("en", "hud.erro", { erro: r?.erro ?? "UPSTREAM", latencia: formatarLatencia(r?.latencia_ms ?? null) });
+      } else if (estado.status === "ok" && r?.ok && r.lat !== null && r.lng !== null) {
+        const partes = [
+          formatarCoord(r.lat, r.lng, config.loc.decimals),
+          rotuloFonte(r.fonte),
+          formatarLatencia(r.latencia_ms),
+          t("en", "hud.conf", { v: (r.confianca ?? confiancaDe(r.fonte)).toFixed(2) })
+        ];
+        if (r.cache === "hit") partes.push(t("en", "hud.cacheHit"));
+        if (config.loc.country === true && typeof r.onde === "string" && r.onde !== "") {
+          partes.push(t("en", "hud.onde", { onde: r.onde }));
+        }
+        linha22 = partes.join(" \xB7 ");
+      } else linha22 = t("en", "hud.aguardando");
+      return { linha1: linha12, linha2: linha22 };
+    }
+    const linha1 = `PANO ${truncarPanoId(pano?.panoId ?? null)} \xB7 RODADA ${pano?.rodada ?? "\u2014"}/${pano?.total ?? "\u2014"} \xB7 PAIS ${pais}`;
+    let linha2;
+    if (config.loc.on !== true) {
+      linha2 = "locator off \xB7 F3 liga \xB7 F4 HUD";
+    } else if (!pano) {
+      linha2 = "aguardando pano";
+    } else if (estado.status === "resolvendo") {
+      linha2 = `resolvendo ${truncarPanoId(pano.panoId)}\u2026`;
+    } else if (estado.status === "erro" || r !== null && !r.ok) {
+      linha2 = `ERRO ${r?.erro ?? "UPSTREAM"} \xB7 ${formatarLatencia(r?.latencia_ms ?? null)}`;
+    } else if (estado.status === "ok" && r?.ok && r.lat !== null && r.lng !== null) {
+      const partes = [
+        formatarCoord(r.lat, r.lng, config.loc.decimals),
+        rotuloFonte(r.fonte),
+        formatarLatencia(r.latencia_ms),
+        `conf ${(r.confianca ?? confiancaDe(r.fonte)).toFixed(2)}`
+      ];
+      if (r.cache === "hit") partes.push("cache hit");
+      if (config.loc.country === true && typeof r.onde === "string" && r.onde !== "") {
+        partes.push(`ONDE ${r.onde}`);
+      }
+      linha2 = partes.join(" \xB7 ");
+    } else {
+      linha2 = "aguardando pano";
+    }
+    return { linha1, linha2 };
+  }
+  function resumoContadores(estado, lang = "pt") {
+    const c = estado.contadores;
+    if (lang === "en") {
+      return t("en", "hud.contadores", {
+        eventos: c.eventos,
+        panos: c.panos,
+        ok: c.ok,
+        erro: c.erro,
+        autoPins: c.autoPins,
+        errosInternos: c.errosInternos
+      });
+    }
+    return `eventos ${c.eventos} \xB7 panos ${c.panos} \xB7 ok ${c.ok} \xB7 erro ${c.erro} \xB7 auto-pins ${c.autoPins} \xB7 erros internos ${c.errosInternos}`;
+  }
+  var PRESETS = [
+    {
+      id: "legit",
+      rotulo: "Legit",
+      subtitulo: "Jogo normal",
+      descricao: "Perfil padr\xE3o: overlay, HUD e mini-mapa ligados; voc\xEA marca e confirma o palpite. Sem auto-pin, humanizer, autoplay ou emojis.",
+      patch: {
+        auto: { pin: false, submit: false, only_move: true, delay: 400, jitter: 120 },
+        human: { on: false, perfil: "auto", offset: true, mouse: true, actions: true, max_daily: 30 },
+        play: { on: false, mode: "solo", requeue: true, max_hour: 10, cooldown_s: 60, max_loss: 3, legit: false, legit_mode: "vitorias", legit_cada: 3 },
+        custom: { on: false, mode: "espelhar", chance: 50, cooldown_s: 20 },
+        diag: { frames: false }
+      }
+    },
+    {
+      id: "auto-pin",
+      rotulo: "Auto-pin",
+      subtitulo: "Marca + GUESS",
+      descricao: "Overlay + auto-pin: o HUD resolve o pano, marca o palpite e clica GUESS para voc\xEA (humanizer auto, sem autoplay nem emojis).",
+      patch: {
+        auto: { pin: true, submit: true, only_move: true, delay: 400, jitter: 120 },
+        human: { on: true, perfil: "auto", offset: true, mouse: true, actions: true, max_daily: 30 },
+        play: { on: false, mode: "solo", requeue: true, max_hour: 10, cooldown_s: 60, max_loss: 3, legit: false, legit_mode: "vitorias", legit_cada: 3 },
+        custom: { on: false, mode: "espelhar", chance: 50, cooldown_s: 20 },
+        diag: { frames: false }
+      }
+    },
+    {
+      id: "autoplay-solo",
+      rotulo: "Autoplay solo",
+      subtitulo: "Fila Quickplay",
+      descricao: "Auto-pin + humanizer, fila Quickplay solo (6/h, cooldown 10 s, para ap\xF3s 3 derrotas) e emojis CUSTOM.",
+      patch: {
+        auto: { pin: true, submit: true, only_move: true, delay: 400, jitter: 120 },
+        human: { on: true, perfil: "auto", offset: true, mouse: true, actions: true, max_daily: 30 },
+        play: { on: true, mode: "solo", requeue: true, max_hour: 6, cooldown_s: 10, max_loss: 3, legit: false, legit_mode: "vitorias", legit_cada: 3 },
+        custom: { on: true, mode: "espelhar", chance: 50, cooldown_s: 20 },
+        diag: { frames: false }
+      }
+    }
+  ];
+  var ALIASES_PRESET = {
+    manual: "legit",
+    recomendado: "auto-pin"
+  };
+  function resolverIdPreset(id) {
+    if (PRESETS.some((p) => p.id === id)) return id;
+    return ALIASES_PRESET[id] ?? null;
+  }
+  function aplicarPreset(config, id) {
+    const preset = PRESETS.find((p) => p.id === resolverIdPreset(id));
+    if (!preset) return clonarConfig(config);
+    return aplicarPatch(CONFIG_PADRAO, {
+      ...preset.patch,
+      cfg: {
+        hotkey: config.cfg.hotkey,
+        kill: config.cfg.kill,
+        stealth: config.cfg.stealth,
+        streamer: config.cfg.streamer,
+        lang: config.cfg.lang ?? "pt"
+      }
+    });
+  }
+  function presetCombina(config, preset) {
+    for (const [secao, valores] of Object.entries(preset.patch)) {
+      if (valores === null || typeof valores !== "object" || Array.isArray(valores)) continue;
+      const atual = config[secao];
+      if (atual === void 0 || atual === null) return false;
+      for (const [chave, esperado] of Object.entries(valores)) {
+        if (atual[chave] !== esperado) return false;
+      }
+    }
+    return true;
+  }
+  function detectarPreset(config) {
+    for (const preset of PRESETS) {
+      if (presetCombina(config, preset)) return preset.id;
+    }
+    return null;
+  }
+  var BLOCOS_PAINEL = [
+    {
+      id: "resolver",
+      rotulo: "Resolver",
+      abas: ["locator", "mapa"],
+      descricao: "Resolve o pano pela rota keyless e mostra HUD e mini-mapa.",
+      basicos: ["loc.on", "loc.hud", "map.marker", "map.line", "map.dist", "map.zoom", "map.style"]
+    },
+    {
+      id: "auto",
+      rotulo: "AUTO",
+      abas: ["auto"],
+      descricao: "Marca o palpite resolvido e, se ligado, clica GUESS.",
+      basicos: ["auto.pin", "auto.submit"]
+    },
+    {
+      id: "humanizer",
+      rotulo: "Humanizer",
+      abas: ["human"],
+      descricao: "Timing, offset espacial, mouse e pan/zoom humanos.",
+      basicos: ["human.on", "human.perfil"]
+    },
+    {
+      id: "autoplay",
+      rotulo: "Autoplay",
+      abas: ["play"],
+      descricao: "Fila Quickplay solo/team com requeue, cooldown e guardrails.",
+      basicos: ["play.on", "play.mode"]
+    },
+    {
+      id: "custom",
+      rotulo: "CUSTOM",
+      abas: ["custom"],
+      descricao: "Emojis no chat da partida: espelhar o oponente, mandar GG ou aleat\xF3rio.",
+      basicos: ["custom.on", "custom.mode"]
+    }
+  ];
+  var CONTROLES_BASICOS = BLOCOS_PAINEL.flatMap((b2) => [...b2.basicos]);
+  var ABAS_AVANCADAS = ["diag", "cfg"];
+  function controleEhBasico(id) {
+    return CONTROLES_BASICOS.includes(id);
+  }
+  var TOOLTIPS_CONTROLES = {
+    "loc.on": "Resolve automaticamente o panoId da rodada pela rota keyless (F3 liga/desliga).",
+    "loc.source": "Fonte da resolu\xE7\xE3o: keyless-rpc \xE9 a \xFAnica fonte de rede (GetMetadata sem API key); manual e cache s\xE3o indicadores locais.",
+    "loc.cache": "Guarda a coordenada resolvida por panoId no cache local e reutiliza dentro do TTL.",
+    "loc.ttl": "Tempo de validade do cache por panoId, em horas (1\u2013168).",
+    "loc.confirm": "Confirma o pano no HUD quando h\xE1 coordenada resolvida.",
+    "loc.hud": "Mostra ou esconde o HUD do pano no canto superior esquerdo (F4).",
+    "loc.decimals": "Casas decimais exibidas nas coordenadas (4, 5 ou 6).",
+    "loc.country": "Mostra o pa\xEDs e o r\xF3tulo ONDE (quando dispon\xEDvel) no HUD e no resumo.",
+    "map.marker": "Desenha os marcadores de real e palpite no mini-mapa.",
+    "map.line": "Liga real e palpite com uma linha tracejada no mini-mapa.",
+    "map.dist": "Mostra a dist\xE2ncia haversine entre palpite e local real no mini-mapa.",
+    "map.zoom": "Zoom do mini-mapa (1 = continente, 6 = quarteir\xE3o).",
+    "map.style": "Estilo do marcador: pin, circle ou crosshair.",
+    "auto.pin": "Marca o palpite no mapa com a coordenada resolvida assim que a resposta chega.",
+    "auto.submit": "Enviar palpite: clica GUESS automaticamente depois de marcar o palpite (desligado = s\xF3 marca).",
+    "auto.only_move": "S\xF3 age em rodadas do tipo Move; desligado permite agir em No Move e NMPZ.",
+    "auto.delay": "Atraso base antes de marcar o palpite, em milissegundos (50\u20133000).",
+    "auto.jitter": "Varia\xE7\xE3o aleat\xF3ria somada ao atraso, em milissegundos (0\u2013500).",
+    "human.on": "Ativa o Humanizer: timing, offset espacial, mouse B\xE9zier e pan/zoom humanos.",
+    "human.perfil": "Perfil do humanizer: auto escolhe pelo tipo de rodada; move/nomove/nmpz for\xE7am o modo.",
+    "human.offset": "Desloca o palpite em metros (nunca 0 m) conforme o perfil, com cauda rara.",
+    "human.mouse": "Move o mouse em curva B\xE9zier com overshoot e micro-pausas.",
+    "human.actions": "Faz pan/zoom/drag no street view conforme o tipo de rodada.",
+    "human.max_daily": "Limite de partidas por dia com o humanizer ligado (1\u2013200).",
+    "play.on": "Liga o Autoplay Quickplay no Core; o host precisa ser iniciado com --autoplay (-Auto) para a fila rodar.",
+    "play.mode": "Modo da fila: solo (Quickplay solo) ou team (Team Duels 2v2).",
+    "play.requeue": "Ap\xF3s a tela de resultado, espera o cooldown e clica em Play again.",
+    "play.max_hour": "Teto de partidas conclu\xEDdas na \xFAltima hora; ao atingir, para com limite-hora.",
+    "play.cooldown_s": "Espera em segundos ap\xF3s uma nova tela de resultado antes do requeue.",
+    "play.max_loss": "Para ap\xF3s N derrotas seguidas (0 desliga).",
+    "play.legit": "Modo legit (s\xF3 Quickplay solo): cede 1 partida por ciclo com palpites errados (1500\u20134500 km do alvo), mantendo humanizer, mouse e GUESS normais. Sem efeito no modo team.",
+    "play.legit_mode": "Como contar o ciclo do modo legit: por vit\xF3rias (cede ap\xF3s N vit\xF3rias) ou por partidas (cede a N-\xE9sima partida).",
+    "play.legit_cada": "Tamanho do ciclo do modo legit: N vit\xF3rias ou N partidas at\xE9 ceder uma (1\u201320).",
+    "custom.on": "Reage no chat da partida com emojis (aba CUSTOM); desligado por padr\xE3o, ligado pelo preset Autoplay solo e por -Auto.",
+    "custom.mode": "Como escolher o emoji: espelhar (mesmo emoji do oponente), gg (sempre :gg:) ou aleat\xF3rio entre os slots dispon\xEDveis.",
+    "custom.chance": "Probabilidade de reagir a cada mensagem do oponente, em porcentagem (0\u2013100).",
+    "custom.cooldown_s": "Espera m\xEDnima entre rea\xE7\xF5es no chat, em segundos (5\u2013120).",
+    "diag.frames": "Registra frames de rede recebidos no diagn\xF3stico (uso t\xE9cnico).",
+    "diag.export": "Baixa o hist\xF3rico em JSONL (ou copia para a \xE1rea de transfer\xEAncia).",
+    "diag.sel": "Lista bot\xF5es, canvas e data-testid da p\xE1gina no diagn\xF3stico.",
+    "diag.version": "Mostra as 4 vers\xF5es medidas do app e o sha256 do app.asar.",
+    "cfg.hotkey": "Atalho que abre e fecha o painel (padr\xE3o RShift).",
+    "cfg.kill": "Atalho do kill switch: remove o overlay e para o Core (padr\xE3o F9).",
+    "cfg.stealth": "N\xE3o escreve logs do Core no console quando ligado.",
+    "cfg.streamer": "Modo streamer: esconde HUD e painel e limpa a tela para transmiss\xE3o (host usa --streamer).",
+    "cfg.reset": "Volta todas as prefer\xEAncias aos padr\xF5es e salva no localStorage."
+  };
+  function dicaControle(id) {
+    return TOOLTIPS_CONTROLES[id] ?? "";
+  }
+  function textoDicaHud(config) {
+    const hotkey = rotuloTecla(config?.cfg.hotkey ?? "RSHIFT");
+    const kill = rotuloTecla(config?.cfg.kill ?? "F9");
+    if ((config?.cfg.lang ?? "pt") === "en") return t("en", "hud.dica", { hotkey, kill });
+    return `${hotkey} painel \xB7 F7 pausa \xB7 ${kill} desliga`;
+  }
+  function dicaPendente(storage) {
+    if (!storage) return true;
+    try {
+      return storage.getItem(CHAVE_DICA) !== "1";
+    } catch {
+      return true;
+    }
+  }
+  function marcarDicaVista(storage) {
+    if (!storage) return false;
+    try {
+      storage.setItem(CHAVE_DICA, "1");
+      return true;
+    } catch {
+      return false;
+    }
+  }
+  function inteiroOuZero(v) {
+    return typeof v === "number" && Number.isFinite(v) && v >= 0 ? Math.min(1e6, Math.trunc(v)) : 0;
+  }
+  function sanitizarResumoAutoplay(entrada) {
+    if (entrada === null || typeof entrada !== "object" || Array.isArray(entrada)) return null;
+    const e = entrada;
+    const faseBruta = typeof e.fase === "string" ? e.fase.trim() : "";
+    if (faseBruta === "" || faseBruta.length > 40) return null;
+    const motivoBruto = typeof e.motivoParada === "string" ? e.motivoParada.trim() : "";
+    return {
+      fase: faseBruta,
+      pausado: e.pausado === true,
+      motivoParada: motivoBruto === "" ? null : motivoBruto.slice(0, 80),
+      partidas: inteiroOuZero(e.partidas),
+      vitorias: inteiroOuZero(e.vitorias),
+      derrotas: inteiroOuZero(e.derrotas),
+      empates: inteiroOuZero(e.empates),
+      sequenciaDerrotas: inteiroOuZero(e.sequenciaDerrotas),
+      partidasUltimaHora: inteiroOuZero(e.partidasUltimaHora),
+      cliques: inteiroOuZero(e.cliques),
+      legitVitoriasCiclo: inteiroOuZero(e.legitVitoriasCiclo),
+      legitPartidasCiclo: inteiroOuZero(e.legitPartidasCiclo),
+      legitCedidas: inteiroOuZero(e.legitCedidas),
+      legitCedendo: e.legitCedendo === true
+    };
+  }
+  function estadoCabecalho(estado, config, extras = {}, lang) {
+    const idioma = lang ?? config.cfg.lang ?? "pt";
+    const resumo = extras.resumoAutoplay ?? null;
+    const pausado = extras.pausadoAutoplay === true || resumo?.pausado === true;
+    if (estado.morto) {
+      return {
+        texto: idioma === "en" ? t("en", "status.paradoKill") : "Parado: kill switch",
+        pausado,
+        parado: true,
+        variante: "parado"
+      };
+    }
+    if (resumo !== null && resumo.motivoParada !== null && (resumo.fase === "abortado" || resumo.fase === "parado")) {
+      return {
+        texto: idioma === "en" ? t("en", "status.parado", { motivo: resumo.motivoParada }) : `Parado: ${resumo.motivoParada}`,
+        pausado,
+        parado: true,
+        variante: "parado"
+      };
+    }
+    if (pausado) {
+      return {
+        texto: idioma === "en" ? t("en", "status.pausado") : "Pausado (F7)",
+        pausado: true,
+        parado: false,
+        variante: "pausa"
+      };
+    }
+    if (estado.status === "ok" && estado.resposta?.ok === true) {
+      return {
+        texto: idioma === "en" ? t("en", "status.ok") : "Pano resolvido",
+        pausado: false,
+        parado: false,
+        variante: "ok"
+      };
+    }
+    if (estado.status === "erro") {
+      return {
+        texto: idioma === "en" ? t("en", "status.erro") : "Erro no pano",
+        pausado: false,
+        parado: false,
+        variante: "erro"
+      };
+    }
+    if (estado.status === "resolvendo") {
+      return {
+        texto: idioma === "en" ? t("en", "status.resolvendo") : "Resolvendo pano",
+        pausado: false,
+        parado: false,
+        variante: "neutro"
+      };
+    }
+    return {
+      texto: idioma === "en" ? t("en", "status.aguardando") : "Aguardando pano",
+      pausado: false,
+      parado: false,
+      variante: "neutro"
+    };
+  }
+  function montarDiagnostico(dados) {
+    const agora = dados.agora ?? /* @__PURE__ */ new Date();
+    const { estado, config } = dados;
+    const resumo = dados.autoplay ?? null;
+    if ((config.cfg.lang ?? "pt") === "en") {
+      const en = [];
+      en.push(t("en", "diag.titulo"));
+      en.push(t("en", "diag.gerado", { ts: agora.toISOString() }));
+      en.push(t("en", "diag.versao", { v: VERSAO_CORE }));
+      en.push(t("en", "diag.versoesApp", { v: resumoVersoes() }));
+      en.push(t("en", "diag.asar", { v: resumoAsar(), id: STEAM_APPID }));
+      en.push(
+        t("en", "diag.estado", {
+          status: estado.status,
+          ativo: estado.ativo,
+          morto: estado.morto,
+          pano: estado.pano?.panoId ?? "\u2014",
+          rodada: estado.pano?.rodada ?? "\u2014",
+          total: estado.pano?.total ?? "\u2014",
+          modo: estado.pano?.modo ?? "\u2014"
+        })
+      );
+      en.push(t("en", "diag.contadores", { v: resumoContadores(estado, "en") }));
+      if (estado.ultimaAuto !== null) {
+        en.push(
+          t("en", "diag.ultimaAcao", {
+            acao: estado.ultimaAuto.acao,
+            motivo: estado.ultimaAuto.motivo,
+            ts: estado.ultimaAuto.ts
+          })
+        );
+      }
+      en.push(t("en", "diag.configEfetiva"));
+      en.push(JSON.stringify(config, null, 2));
+      en.push(t("en", "diag.autoplay"));
+      en.push(t("en", "diag.playOn", { on: config.play.on === true, pausado: dados.pausadoAutoplay === true }));
+      en.push(
+        resumo === null ? t("en", "diag.hostSemResumo") : t("en", "diag.hostResumo", {
+          fase: resumo.fase,
+          pausado: resumo.pausado,
+          motivo: resumo.motivoParada ?? "\u2014",
+          partidas: resumo.partidas,
+          vitorias: resumo.vitorias,
+          derrotas: resumo.derrotas,
+          empates: resumo.empates,
+          seq: resumo.sequenciaDerrotas,
+          hora: resumo.partidasUltimaHora,
+          cliques: resumo.cliques
+        })
+      );
+      en.push(
+        t("en", "diag.legit", {
+          on: config.play.legit === true,
+          modo: config.play.legit_mode,
+          cada: config.play.legit_cada,
+          vc: resumo?.legitVitoriasCiclo ?? 0,
+          pc: resumo?.legitPartidasCiclo ?? 0,
+          ced: resumo?.legitCedidas ?? 0,
+          cedendo: resumo?.legitCedendo === true
+        })
+      );
+      const errosEn = (dados.historico ?? []).filter((e) => typeof e.erro === "string" && e.erro !== "");
+      en.push(t("en", "diag.ultimosErros", { n: errosEn.length }));
+      if (errosEn.length === 0) en.push(t("en", "diag.nenhum"));
+      else {
+        for (const e of errosEn.slice(-5)) {
+          en.push(
+            t("en", "diag.erroLinha", {
+              ts: e.ts,
+              erro: e.erro ?? "\u2014",
+              auto: e.auto ?? "\u2014",
+              motivo: e.motivo ?? "\u2014",
+              pano: e.panoId ?? "\u2014",
+              rodada: e.rodada ?? "\u2014"
+            })
+          );
+        }
+      }
+      return en.join("\n");
+    }
+    const linhas = [];
+    linhas.push("GeoGuessr Menu - diagnostico");
+    linhas.push(`gerado: ${agora.toISOString()}`);
+    linhas.push(`versao: core ${VERSAO_CORE} (API ${VERSAO_CORE})`);
+    linhas.push(`versoes do app: ${resumoVersoes()}`);
+    linhas.push(`asar: ${resumoAsar()} \xB7 Steam AppID ${STEAM_APPID}`);
+    linhas.push(
+      `estado: status=${estado.status} ativo=${estado.ativo} morto=${estado.morto} pano=${estado.pano?.panoId ?? "\u2014"} rodada=${estado.pano?.rodada ?? "\u2014"}/${estado.pano?.total ?? "\u2014"} modo=${estado.pano?.modo ?? "\u2014"}`
+    );
+    linhas.push(`contadores: ${resumoContadores(estado)}`);
+    if (estado.ultimaAuto !== null) {
+      linhas.push(`ultima acao auto: ${estado.ultimaAuto.acao} (${estado.ultimaAuto.motivo}) em ${estado.ultimaAuto.ts}`);
+    }
+    linhas.push("config efetiva:");
+    linhas.push(JSON.stringify(config, null, 2));
+    linhas.push("autoplay:");
+    linhas.push(
+      `  play.on=${config.play.on === true} \xB7 pausado (F7)=${dados.pausadoAutoplay === true}`
+    );
+    linhas.push(
+      resumo === null ? "  host: sem resumo (host nao iniciado com --autoplay ou aguardando o 1o tick)" : `  host: fase=${resumo.fase} pausado=${resumo.pausado} motivoParada=${resumo.motivoParada ?? "\u2014"} partidas=${resumo.partidas} vitorias=${resumo.vitorias} derrotas=${resumo.derrotas} empates=${resumo.empates} sequenciaDerrotas=${resumo.sequenciaDerrotas} ultimaHora=${resumo.partidasUltimaHora} cliques=${resumo.cliques}`
+    );
+    linhas.push(
+      `  legit: on=${config.play.legit === true} modo=${config.play.legit_mode} cada=${config.play.legit_cada} vitoriasCiclo=${resumo?.legitVitoriasCiclo ?? 0} partidasCiclo=${resumo?.legitPartidasCiclo ?? 0} cedidas=${resumo?.legitCedidas ?? 0} cedendo=${resumo?.legitCedendo === true}`
+    );
+    const erros = (dados.historico ?? []).filter((e) => typeof e.erro === "string" && e.erro !== "");
+    linhas.push(`ultimos erros (${erros.length} no historico):`);
+    if (erros.length === 0) {
+      linhas.push("  (nenhum)");
+    } else {
+      for (const e of erros.slice(-5)) {
+        linhas.push(
+          `  - ${e.ts} \xB7 erro=${e.erro} \xB7 auto=${e.auto ?? "\u2014"} \xB7 motivo=${e.motivo ?? "\u2014"} \xB7 pano=${e.panoId ?? "\u2014"} \xB7 rodada=${e.rodada ?? "\u2014"}`
+        );
+      }
+    }
+    return linhas.join("\n");
+  }
+  var VERSOES_APP = {
+    exe: "1.2.0.0",
+    pacote: "1.2.0",
+    ipc: "1.1.143",
+    sentry: "steam-app@1.1.143+3810171"
+  };
+  var ASAR = {
+    sha256: "C6F689CD265F1E5C6AD9B7EB3A0426855D626776FD6363BAC579161FE1E19C4B",
+    bytes: 561915
+  };
+  var STEAM_APPID = 3478870;
+  function resumoVersoes() {
+    return `EXE ${VERSOES_APP.exe} \xB7 package.json ${VERSOES_APP.pacote} \xB7 IPC app:getVersion ${VERSOES_APP.ipc} \xB7 Sentry ${VERSOES_APP.sentry}`;
+  }
+  function resumoAsar() {
+    return `app.asar ${ASAR.sha256} \xB7 ${ASAR.bytes} bytes`;
+  }
+  var _estado, _assinantes;
+  var StoreCore = class {
+    constructor(inicial = criarEstado()) {
+      __privateAdd(this, _estado);
+      __privateAdd(this, _assinantes, /* @__PURE__ */ new Set());
+      __privateSet(this, _estado, inicial);
+    }
+    get estado() {
+      return __privateGet(this, _estado);
+    }
+    definir(novo) {
+      __privateSet(this, _estado, novo);
+      for (const fn of [...__privateGet(this, _assinantes)]) {
+        try {
+          fn(novo);
+        } catch {
+        }
+      }
+    }
+    atualizar(fn) {
+      this.definir(fn(__privateGet(this, _estado)));
+    }
+    assinar(fn) {
+      __privateGet(this, _assinantes).add(fn);
+      return () => {
+        __privateGet(this, _assinantes).delete(fn);
+      };
+    }
+    get assinantes() {
+      return __privateGet(this, _assinantes).size;
+    }
+  };
+  _estado = new WeakMap();
+  _assinantes = new WeakMap();
+
+  // src/core/tierlist.ts
+  var TIERS_META = ["S", "A", "B", "C"];
+  var b = (pt, en) => ({ pt, en });
+  var PAISES_META = [
+    {
+      id: "br",
+      nome: b("Brasil", "Brazil"),
+      tier: "S",
+      continente: b("Am\xE9rica do Sul", "South America"),
+      placas: b("Mercosul branca com faixa azul no topo e letras azuis; antigas cinza", "Mercosul white plate with blue top band and blue letters; older grey plates"),
+      direcao: "direita",
+      paisagem: b("Tr\xF3picos, terra vermelha, morros cobertos de mata, placas em portugu\xEAs", "Tropics, red dirt, green hills, Portuguese signs"),
+      bollards: b("Postes brancos com faixa refletiva; guias de concreto nas cidades", "White posts with reflective band; concrete guides in cities"),
+      linhas: b("Centro amarelo tracejado ou cont\xEDnuo, bordas brancas", "Yellow center line dashed or solid, white edges"),
+      dica: b("Placas em portugu\xEAs + Mercosul + telefone com DDD de dois d\xEDgitos", "Portuguese signs + Mercosul plates + 2-digit area codes")
+    },
+    {
+      id: "us",
+      nome: b("Estados Unidos", "United States"),
+      tier: "S",
+      continente: b("Am\xE9rica do Norte", "North America"),
+      placas: b("Modelos por estado, muitas com fundo claro e apelido do estado", "State-specific designs, many white with state nickname"),
+      direcao: "direita",
+      paisagem: b("Estradas largas, sinais amarelos em losango, ingl\xEAs com unidades imperiais", "Wide roads, yellow diamond signs, English with imperial units"),
+      bollards: b("Postes de madeira ou metal, hidrantes amarelos/vermelhos", "Wooden or metal posts, yellow/red fire hydrants"),
+      linhas: b("Centro amarelo, borda branca; faixas largas e acostamento", "Yellow center, white edge; wide lanes and shoulders"),
+      dica: b("Sinais amarelos em losango e placas de velocidade em mph", "Yellow diamond signs and mph speed limits")
+    },
+    {
+      id: "jp",
+      nome: b("Jap\xE3o", "Japan"),
+      tier: "S",
+      continente: b("\xC1sia", "Asia"),
+      placas: b("Brancas com caracteres verdes; kei cars com placa amarela", "White with green characters; kei cars have yellow plates"),
+      direcao: "esquerda",
+      paisagem: b("Arquitetura densa, cabos a\xE9reos, kanji/katakana, montanhas vulc\xE2nicas", "Dense buildings, overhead wires, kanji/katakana, volcanic hills"),
+      bollards: b("Postes finos listrados e guardrails brancos; cones laranja", "Slim striped poles and white guardrails; orange cones"),
+      linhas: b("Linhas brancas e amarelas, setas pintadas no asfalto", "White and yellow lines, arrows painted on asphalt"),
+      dica: b("Placas em japon\xEAs + dire\xE7\xE3o \xE0 esquerda + cabos a\xE9reos", "Japanese signs + left-hand traffic + overhead wires")
+    },
+    {
+      id: "fr",
+      nome: b("Fran\xE7a", "France"),
+      tier: "S",
+      continente: b("Europa", "Europe"),
+      placas: b("Brancas com faixa azul UE e 'F' nas extremidades", "White with blue EU band and 'F' on both ends"),
+      direcao: "direita",
+      paisagem: b("Campos de lavanda/girassol, vilas de pedra, sinais em franc\xEAs", "Lavender/sunflower fields, stone villages, French signs"),
+      bollards: b("Postes brancos com topo preto ou cinza; balizas de metal", "White posts with black or grey top; metal bollards"),
+      linhas: b("Brancas no centro e na borda; centroides amarelos raros", "White center and edge lines; yellow center lines rare"),
+      dica: b("Faixa UE com 'F', 'Sortie' e 'C\xE9dez le passage'", "EU band with 'F', 'Sortie' and 'C\xE9dez le passage'")
+    },
+    {
+      id: "de",
+      nome: b("Alemanha", "Germany"),
+      tier: "S",
+      continente: b("Europa", "Europe"),
+      placas: b("Branca com faixa azul UE e 'D'; letras em relevo", "White with blue EU band and 'D'; embossed letters"),
+      direcao: "direita",
+      paisagem: b("Estradas impec\xE1veis, floresta negra, cidades com telhados vermelhos", "Flawless roads, Black Forest, red-roofed towns"),
+      bollards: b("Postes brancos com faixa preta e refletor; 'Leitpfosten'", "White posts with black band and reflector; 'Leitpfosten'"),
+      linhas: b("Centro branco tracejado, borda branca; faixas claras", "White dashed center, white edge; bright markings"),
+      dica: b("Faixa UE 'D' + placas de sa\xEDda em alem\xE3o + 'Autobahn'", "EU band 'D' + German exit signs + 'Autobahn'")
+    },
+    {
+      id: "it",
+      nome: b("It\xE1lia", "Italy"),
+      tier: "S",
+      continente: b("Europa", "Europe"),
+      placas: b("Branca com faixa azul UE e 'I'", "White with blue EU band and 'I'"),
+      direcao: "direita",
+      paisagem: b("Ciprestes, vilas em morro, ru\xEDnas, sinais em italiano", "Cypress trees, hill towns, ruins, Italian signs"),
+      bollards: b("Postes brancos com faixa preta; guardrails de metal em curvas", "White posts with black band; metal guardrails on bends"),
+      linhas: b("Brancas; amarelas em zonas de obra", "White; yellow in roadworks"),
+      dica: b("Placas 'Uscita', 'Ristorante' e faixa UE 'I'", "'Uscita' signs, 'Ristorante' and EU band 'I'")
+    },
+    {
+      id: "es",
+      nome: b("Espanha", "Spain"),
+      tier: "S",
+      continente: b("Europa", "Europe"),
+      placas: b("Branca com faixa azul UE e 'E', 4 d\xEDgitos + 3 letras", "White with blue EU band and 'E', 4 digits + 3 letters"),
+      direcao: "direita",
+      paisagem: b("Plan\xEDcies \xE1ridas, olivais, Sierra Nevada, sinais em espanhol", "Dry plains, olive groves, Sierra Nevada, Spanish signs"),
+      bollards: b("Postes brancos com faixa preta; balizas de concreto", "White posts with black band; concrete bollards"),
+      linhas: b("Brancas; centroide branco e bordas brancas", "White; white center and white edges"),
+      dica: b("Placas brancas com 'E', 'Gasolinera' e rotat\xF3rias", "White 'E' plates, 'Gasolinera' and roundabouts")
+    },
+    {
+      id: "gb",
+      nome: b("Reino Unido", "United Kingdom"),
+      tier: "S",
+      continente: b("Europa", "Europe"),
+      placas: b("Traseira amarela, dianteira branca, formato longo", "Yellow rear, white front, long format"),
+      direcao: "esquerda",
+      paisagem: b("Muros de pedra seca, ovelhas, casas de tijolo, placas em milhas", "Dry stone walls, sheep, brick houses, mph signs"),
+      bollards: b("Postes brancos com faixa vermelha refletiva; 'Give Way'", "White posts with red reflective band; 'Give Way'"),
+      linhas: b("Brancas e amarelas no centro; 'double yellow' nas bordas", "White and yellow center; double yellow edge lines"),
+      dica: b("Dire\xE7\xE3o \xE0 esquerda + placa amarela atr\xE1s + mph", "Left-hand traffic + yellow rear plate + mph")
+    },
+    {
+      id: "au",
+      nome: b("Austr\xE1lia", "Australia"),
+      tier: "S",
+      continente: b("Oceania", "Oceania"),
+      placas: b("Modelos por estado, fundo claro; algumas com 'AUSTRALIA' no topo", "State designs, light background; some say 'AUSTRALIA'"),
+      direcao: "esquerda",
+      paisagem: b("Outback vermelho, eucaliptos, canguurus, placas em ingl\xEAs/km", "Red outback, eucalyptus, kangaroo signs, English/km"),
+      bollards: b("Guias brancos altos com refletor vermelho/branco", "Tall white guide posts with red/white reflectors"),
+      linhas: b("Centro branco, borda amarela em rodovias; faixas largas", "White center, yellow edge on highways; wide lanes"),
+      dica: b("Dire\xE7\xE3o \xE0 esquerda + placas de canguru e km", "Left-hand traffic + kangaroo signs and km")
+    },
+    {
+      id: "ca",
+      nome: b("Canad\xE1", "Canada"),
+      tier: "S",
+      continente: b("Am\xE9rica do Norte", "North America"),
+      placas: b("Brancas com letras azuis/vermelhas por prov\xEDncia; Quebec com lema", "White with blue/red letters per province; Quebec with motto"),
+      direcao: "direita",
+      paisagem: b("Florestas de con\xEDferas, lagos, sinais bil\xEDngues (franc\xEAs/ingl\xEAs)", "Conifer forest, lakes, bilingual French/English signs"),
+      bollards: b("Postes altos com faixas pretas/laranja; hidrantes", "Tall posts with black/orange bands; hydrants"),
+      linhas: b("Centro amarelo, borda branca; em Quebec centro branco", "Yellow center, white edge; Quebec uses white center"),
+      dica: b("Sinais em franc\xEAs e ingl\xEAs + placa branca com flor/folha", "French and English signs + white plate with province symbol")
+    },
+    {
+      id: "nl",
+      nome: b("Pa\xEDses Baixos", "Netherlands"),
+      tier: "S",
+      continente: b("Europa", "Europe"),
+      placas: b("Amarela com letras pretas e faixa azul UE 'NL'", "Yellow with black letters and EU blue band 'NL'"),
+      direcao: "direita",
+      paisagem: b("Ciclovias vermelhas, canais, casas estreitas, relevo plano", "Red bike lanes, canals, narrow houses, flat terrain"),
+      bollards: b("Postes brancos/vermelhos e balizas de separa\xE7\xE3o de ciclovia", "White/red posts and bike-lane divider bollards"),
+      linhas: b("Ciclovias vermelhas; centro branco e bordas verdes \xE0s vezes", "Red cycle lanes; white center, sometimes green edge"),
+      dica: b("Ciclovia vermelha + placa amarela + casas estreitas", "Red bike lane + yellow plate + narrow houses")
+    },
+    {
+      id: "se",
+      nome: b("Su\xE9cia", "Sweden"),
+      tier: "A",
+      continente: b("Europa", "Europe"),
+      placas: b("Branca com faixa azul UE e 'S'", "White with blue EU band and 'S'"),
+      direcao: "direita",
+      paisagem: b("Floresta de b\xE9tulas, lagos, casas vermelhas, placas em sueco", "Birch forest, lakes, red wooden houses, Swedish signs"),
+      bollards: b("Postes brancos com faixa preta e refletor amarelo/laranja", "White posts with black band and yellow/orange reflector"),
+      linhas: b("Brancas; centroide branco com borda branca", "White; white center and white edges"),
+      dica: b("Faixa UE 'S' + casas vermelhas + floresta e lagos", "EU band 'S' + red houses + forest and lakes")
+    },
+    {
+      id: "no",
+      nome: b("Noruega", "Norway"),
+      tier: "A",
+      continente: b("Europa", "Europe"),
+      placas: b("Branca com faixa azul UE 'N'", "White with blue EU band 'N'"),
+      direcao: "direita",
+      paisagem: b("Fjordes, montanhas rochosas, t\xFAneis, vilas de madeira", "Fjords, rocky mountains, tunnels, wooden villages"),
+      bollards: b("Postes brancos/pretos; guardrails em praticamente tudo", "White/black posts; guardrails almost everywhere"),
+      linhas: b("Centro branco ou amarelo; bordas brancas", "White or yellow center; white edges"),
+      dica: b("Paisagem de fjorde + t\xFAneis + faixa 'N'", "Fjord landscape + tunnels + 'N' band")
+    },
+    {
+      id: "fi",
+      nome: b("Finl\xE2ndia", "Finland"),
+      tier: "A",
+      continente: b("Europa", "Europe"),
+      placas: b("Branca com faixa azul UE e 'FIN'", "White with blue EU band and 'FIN'"),
+      direcao: "direita",
+      paisagem: b("Floresta boreal, milhares de lagos, placas em finland\xEAs", "Boreal forest, countless lakes, Finnish signs"),
+      bollards: b("Postes brancos com faixa preta e refletor", "White posts with black band and reflector"),
+      linhas: b("Centro branco e bordas brancas; centroide pontilhado", "White center and white edges; dotted center"),
+      dica: b("Faixa 'FIN' + lagos + cidade limpa e baixa", "'FIN' band + lakes + low, tidy towns")
+    },
+    {
+      id: "ch",
+      nome: b("Su\xED\xE7a", "Switzerland"),
+      tier: "A",
+      continente: b("Europa", "Europe"),
+      placas: b("Branca com cruz su\xED\xE7a e 'CH'", "White with Swiss cross and 'CH'"),
+      direcao: "direita",
+      paisagem: b("Alpes, lagos, t\xFAneis, sinais em alem\xE3o/franc\xEAs/italiano", "Alps, lakes, tunnels, German/French/Italian signs"),
+      bollards: b("Postes brancos com faixa preta/vermelha; bem cuidados", "White posts with black/red band; well kept"),
+      linhas: b("Brancas; listras de estacionamento azuis", "White; blue parking bays"),
+      dica: b("Cruz su\xED\xE7a + Alpes + idiomas trocando em poucos km", "Swiss cross + Alps + languages changing within km")
+    },
+    {
+      id: "at",
+      nome: b("\xC1ustria", "Austria"),
+      tier: "A",
+      continente: b("Europa", "Europe"),
+      placas: b("Branca com faixa azul UE 'A'", "White with blue EU band 'A'"),
+      direcao: "direita",
+      paisagem: b("Alpes, vales verdes, casas com flores, sinais em alem\xE3o", "Alps, green valleys, flowered houses, German signs"),
+      bollards: b("Postes brancos com faixa preta e refletor laranja", "White posts with black band and orange reflector"),
+      linhas: b("Brancas; bordas brancas", "White; white edges"),
+      dica: b("Faixa 'A' + Alpes + sinais alem\xE3es com 'Ausfahrt'", "'A' band + Alps + German 'Ausfahrt' signs")
+    },
+    {
+      id: "pl",
+      nome: b("Pol\xF4nia", "Poland"),
+      tier: "A",
+      continente: b("Europa", "Europe"),
+      placas: b("Branca com faixa azul UE 'PL'", "White with blue EU band 'PL'"),
+      direcao: "direita",
+      paisagem: b("Plan\xEDcies, igrejas de madeira, florestas de pinheiro, sinais em polon\xEAs", "Plains, wooden churches, pine forest, Polish signs"),
+      bollards: b("Postes brancos com faixa preta/vermelha", "White posts with black/red band"),
+      linhas: b("Brancas; centroide branco", "White; white center"),
+      dica: b("Faixa 'PL' + letras polonesas (\u0142, \u0105, \u0119) + plan\xEDcie", "'PL' band + Polish letters (\u0142, \u0105, \u0119) + flat land")
+    },
+    {
+      id: "pt",
+      nome: b("Portugal", "Portugal"),
+      tier: "A",
+      continente: b("Europa", "Europe"),
+      placas: b("Branca com faixa azul UE 'P' (ou azul/branca antiga)", "White with blue EU band 'P' (or older blue/white)"),
+      direcao: "direita",
+      paisagem: b("Azulejos, cal\xE7ada portuguesa, sobreiros, litoral atl\xE2ntico", "Azulejo tiles, Portuguese pavement, cork oaks, Atlantic coast"),
+      bollards: b("Postes brancos com faixa preta e refletor", "White posts with black band and reflector"),
+      linhas: b("Brancas; centroide branco e bordas brancas", "White; white center and white edges"),
+      dica: b("Cal\xE7ada com padr\xE3o + azulejos + faixa 'P'", "Patterned pavement + tiles + 'P' band")
+    },
+    {
+      id: "ar",
+      nome: b("Argentina", "Argentina"),
+      tier: "A",
+      continente: b("Am\xE9rica do Sul", "South America"),
+      placas: b("Mercosul branca com faixa azul e 'RA'", "Mercosul white with blue band and 'RA'"),
+      direcao: "direita",
+      paisagem: b("Pampas, estradas retas, Andes ao oeste, sinais em espanhol", "Pampas, straight roads, Andes to the west, Spanish signs"),
+      bollards: b("Postes brancos/pretos; balizas rurais", "White/black posts; rural markers"),
+      linhas: b("Brancas; centroide branco tracejado", "White; dashed white center"),
+      dica: b("Placa 'RA' + pampas + espanhol argentino ('colectivo')", "'RA' plate + pampas + Argentine Spanish ('colectivo')")
+    },
+    {
+      id: "cl",
+      nome: b("Chile", "Chile"),
+      tier: "A",
+      continente: b("Am\xE9rica do Sul", "South America"),
+      placas: b("Brancas com letras pretas, formato curto", "White with black letters, short format"),
+      direcao: "direita",
+      paisagem: b("Deserto de Atacama ao norte, Andes, vinhedos no centro", "Atacama desert north, Andes, vineyards in the center"),
+      bollards: b("Postes brancos com refletor e faixa preta", "White posts with reflector and black band"),
+      linhas: b("Brancas; centroide branco", "White; white center"),
+      dica: b("Andes e deserto juntos + placas brancas curtas", "Andes and desert together + short white plates")
+    },
+    {
+      id: "mx",
+      nome: b("M\xE9xico", "Mexico"),
+      tier: "A",
+      continente: b("Am\xE9rica do Norte", "North America"),
+      placas: b("Modelos estaduais variados, brancas/coloridas", "Varied state designs, white/colourful"),
+      direcao: "direita",
+      paisagem: b("Cactos, topes (quebra-molas), sinais em espanhol, relevo seco", "Cacti, speed bumps (topes), Spanish signs, dry terrain"),
+      bollards: b("Postes de concreto e tambores laranja/brancos", "Concrete posts and orange/white barrels"),
+      linhas: b("Centro amarelo ou branco; borda branca/amarela", "Yellow or white center; white/yellow edge"),
+      dica: b("'Tope' e 'No hay paso' + placas amarelas de topo", "'Tope' and 'No hay paso' + yellow speed-bump signs")
+    },
+    {
+      id: "za",
+      nome: b("\xC1frica do Sul", "South Africa"),
+      tier: "A",
+      continente: b("\xC1frica", "Africa"),
+      placas: b("Brancas com letras pretas; formatos provinciais", "White with black letters; provincial layouts"),
+      direcao: "esquerda",
+      paisagem: b("Savana, montanhas da Cidade do Cabo, sinais em ingl\xEAs/afric\xE2ner", "Savanna, Cape mountains, English/Afrikaans signs"),
+      bollards: b("Postes brancos com faixa preta e refletor; guardrails", "White posts with black band and reflector; guardrails"),
+      linhas: b("Centro amarelo, borda branca; linhas amarelas em rodovias", "Yellow center, white edge; yellow lines on highways"),
+      dica: b("Dire\xE7\xE3o \xE0 esquerda + 'Robot' para sem\xE1foro + savana", "Left-hand traffic + 'Robot' for traffic light + savanna")
+    },
+    {
+      id: "nz",
+      nome: b("Nova Zel\xE2ndia", "New Zealand"),
+      tier: "A",
+      continente: b("Oceania", "Oceania"),
+      placas: b("Brancas com letras pretas; alguns modelos com faixa azul", "White with black letters; some with blue band"),
+      direcao: "esquerda",
+      paisagem: b("Montanhas verdes, ovelhas, fiordes, sinais em ingl\xEAs/maori", "Green mountains, sheep, fjords, English/Maori signs"),
+      bollards: b("Guias brancos com refletor vermelho", "White guide posts with red reflector"),
+      linhas: b("Centro branco, borda branca; uso de amarelo raro", "White center, white edge; yellow rare"),
+      dica: b("Dire\xE7\xE3o \xE0 esquerda + ingl\xEAs com 'Kia ora' e placas maori", "Left-hand traffic + 'Kia ora' and Maori place names")
+    },
+    {
+      id: "ie",
+      nome: b("Irlanda", "Ireland"),
+      tier: "A",
+      continente: b("Europa", "Europe"),
+      placas: b("Brancas com faixa azul UE 'IRL' e letras verdes/pretas", "White with blue EU band 'IRL' and green/black letters"),
+      direcao: "esquerda",
+      paisagem: b("Muros de pedra, campos verdes, placas em ingl\xEAs e irland\xEAs", "Stone walls, green fields, English and Irish signs"),
+      bollards: b("Postes brancos com faixa preta e refletor amarelo", "White posts with black band and yellow reflector"),
+      linhas: b("Centro branco, borda amarela; 'N' nas estradas nacionais", "White center, yellow edge; 'N' on national roads"),
+      dica: b("Dire\xE7\xE3o \xE0 esquerda + placas em irland\xEAs + muros de pedra", "Left-hand traffic + Irish signs + stone walls")
+    },
+    {
+      id: "ru",
+      nome: b("R\xFAssia", "Russia"),
+      tier: "A",
+      continente: b("Europa/\xC1sia", "Europe/Asia"),
+      placas: b("Branca com letras pretas e 'RUS'", "White with black letters and 'RUS'"),
+      direcao: "direita",
+      paisagem: b("Floresta de b\xE9tulas, pr\xE9dios sovi\xE9ticos, cir\xEDlico", "Birch forest, Soviet blocks, Cyrillic script"),
+      bollards: b("Postes pretos/brancos listrados e guardrails", "Black/white striped posts and guardrails"),
+      linhas: b("Brancas; centroide branco", "White; white center"),
+      dica: b("Cir\xEDlico + 'RUS' + arquitetura sovi\xE9tica", "Cyrillic + 'RUS' + Soviet architecture")
+    },
+    {
+      id: "tr",
+      nome: b("Turquia", "Turkey"),
+      tier: "A",
+      continente: b("Europa/\xC1sia", "Europe/Asia"),
+      placas: b("Branca com faixa azul 'TR'", "White with blue 'TR' band"),
+      direcao: "direita",
+      paisagem: b("Mesquitas, relevo \xE1rido, sinais em turco, placas azuis de rodovia", "Mosques, dry terrain, Turkish signs, blue highway signs"),
+      bollards: b("Postes brancos/vermelhos; guardrails", "White/red posts; guardrails"),
+      linhas: b("Brancas; centroide branco", "White; white center"),
+      dica: b("T\xFCrk\xE7e (\xE7, \u015F, \u011F) + mesquitas + faixa 'TR'", "T\xFCrk\xE7e letters (\xE7, \u015F, \u011F) + mosques + 'TR' band")
+    },
+    {
+      id: "gr",
+      nome: b("Gr\xE9cia", "Greece"),
+      tier: "A",
+      continente: b("Europa", "Europe"),
+      placas: b("Brancas com faixa azul UE e 'GR', letras gregas", "White with blue EU band and 'GR', Greek letters"),
+      direcao: "direita",
+      paisagem: b("Costa rochosa, oliveiras, telhados brancos/azuis, alfabeto grego", "Rocky coast, olive trees, white/blue roofs, Greek alphabet"),
+      bollards: b("Postes brancos com faixa preta; balizas de cimento", "White posts with black band; concrete bollards"),
+      linhas: b("Brancas; centroide branco", "White; white center"),
+      dica: b("Alfabeto grego + mar Egeu + faixa 'GR'", "Greek alphabet + Aegean sea + 'GR' band")
+    },
+    {
+      id: "cz",
+      nome: b("Ch\xE9quia", "Czechia"),
+      tier: "B",
+      continente: b("Europa", "Europe"),
+      placas: b("Branca com faixa azul UE 'CZ'", "White with blue EU band 'CZ'"),
+      direcao: "direita",
+      paisagem: b("Colinas, castelos, vilas com telhados vermelhos, sinais em tcheco", "Hills, castles, red-roof villages, Czech signs"),
+      bollards: b("Postes brancos com faixa preta e refletor laranja", "White posts with black band and orange reflector"),
+      linhas: b("Brancas; centroide branco", "White; white center"),
+      dica: b("Faixa 'CZ' + letras \u010D/\u0159/\u011B + castelos", "'CZ' band + \u010D/\u0159/\u011B letters + castles")
+    },
+    {
+      id: "dk",
+      nome: b("Dinamarca", "Denmark"),
+      tier: "B",
+      continente: b("Europa", "Europe"),
+      placas: b("Amarelas com letras pretas e faixa azul UE 'DK'", "Yellow with black letters and EU blue band 'DK'"),
+      direcao: "direita",
+      paisagem: b("Relevo plano, ciclovias, casas coloridas, litoral b\xE1ltico", "Flat terrain, bike lanes, colourful houses, Baltic coast"),
+      bollards: b("Postes brancos com faixa preta/vermelha", "White posts with black/red band"),
+      linhas: b("Brancas; ciclovias destacadas", "White; marked cycle lanes"),
+      dica: b("Placa amarela 'DK' + plano + ciclovias", "Yellow 'DK' plate + flat + cycle lanes")
+    },
+    {
+      id: "be",
+      nome: b("B\xE9lgica", "Belgium"),
+      tier: "B",
+      continente: b("Europa", "Europe"),
+      placas: b("Branca com faixa azul UE 'B'", "White with blue EU band 'B'"),
+      direcao: "direita",
+      paisagem: b("Sinais em franc\xEAs/neerland\xEAs, pedras nas cal\xE7adas, pr\xE9dios de tijolo", "French/Dutch signs, cobbled streets, brick buildings"),
+      bollards: b("Postes de metal e blocos de concreto; faixas de ciclovia", "Metal posts and concrete blocks; bike lanes"),
+      linhas: b("Brancas; centros brancos; ciclovias", "White; white centers; cycle lanes"),
+      dica: b("Placa 'B' + sinais em duas l\xEDnguas + tijolos", "'B' plate + two-language signs + bricks")
+    },
+    {
+      id: "id",
+      nome: b("Indon\xE9sia", "Indonesia"),
+      tier: "B",
+      continente: b("\xC1sia", "Asia"),
+      placas: b("Pretas com letras brancas (tamb\xE9m verdes)", "Black with white letters (also green)"),
+      direcao: "esquerda",
+      paisagem: b("Palmeiras, arrozais, tr\xE2nsito denso de motos, sinais em indon\xE9sio", "Palms, rice fields, dense motorbike traffic, Indonesian signs"),
+      bollards: b("Postes baixos e tambores; guardrails verdes", "Low posts and barrels; green guardrails"),
+      linhas: b("Brancas ou amarelas; centro tracejado", "White or yellow; dashed center"),
+      dica: b("Dire\xE7\xE3o \xE0 esquerda + placa preta + 'Jl.' em endere\xE7os", "Left-hand traffic + black plate + 'Jl.' on addresses")
+    },
+    {
+      id: "th",
+      nome: b("Tail\xE2ndia", "Thailand"),
+      tier: "B",
+      continente: b("\xC1sia", "Asia"),
+      placas: b("Brancas com letras tailandesas (algumas amarelas)", "White with Thai script (some yellow)"),
+      direcao: "esquerda",
+      paisagem: b("Templos dourados, palmeiras, placas em tailand\xEAs", "Golden temples, palms, Thai signs"),
+      bollards: b("Postes listrados preto/branco com refletor", "Black/white striped posts with reflector"),
+      linhas: b("Brancas; centro branco", "White; white center"),
+      dica: b("Escrita tailandesa + templos + dire\xE7\xE3o \xE0 esquerda", "Thai script + temples + left-hand traffic")
+    },
+    {
+      id: "in",
+      nome: b("\xCDndia", "India"),
+      tier: "B",
+      continente: b("\xC1sia", "Asia"),
+      placas: b("Brancas com letras pretas (ve\xEDculos comerciais amarelas)", "White with black letters (commercial vehicles yellow)"),
+      direcao: "esquerda",
+      paisagem: b("Tr\xE2nsito denso, vacas na rua, letras devan\xE1gari/t\xE2meis", "Dense traffic, cows on the road, Devanagari/Tamil script"),
+      bollards: b("Postes pretos/brancos listrados e blocos de concreto", "Black/white striped posts and concrete blocks"),
+      linhas: b("Brancas; centroide branco; r\xE1dio nas placas", "White; white center; radio on plates"),
+      dica: b("Letreiro em v\xE1rias l\xEDnguas + buzinas + dire\xE7\xE3o \xE0 esquerda", "Multi-script signs + honking + left-hand traffic")
+    },
+    {
+      id: "is",
+      nome: b("Isl\xE2ndia", "Iceland"),
+      tier: "B",
+      continente: b("Europa", "Europe"),
+      placas: b("Brancas com faixa azul 'IS' e letras pretas", "White with blue 'IS' band and black letters"),
+      direcao: "direita",
+      paisagem: b("Vulc\xF5es, geleiras, campos de lava, casas isoladas", "Volcanoes, glaciers, lava fields, isolated houses"),
+      bollards: b("Postes brancos com faixa preta/amarela", "White posts with black/yellow band"),
+      linhas: b("Brancas e amarelas; bordas amarelas em estradas rurais", "White and yellow; yellow edges on rural roads"),
+      dica: b("Paisagem vulc\xE2nica sem \xE1rvores + faixa 'IS'", "Treeless volcanic landscape + 'IS' band")
+    },
+    {
+      id: "co",
+      nome: b("Col\xF4mbia", "Colombia"),
+      tier: "B",
+      continente: b("Am\xE9rica do Sul", "South America"),
+      placas: b("Amarelas com letras pretas e 'COL'", "Yellow with black letters and 'COL'"),
+      direcao: "direita",
+      paisagem: b("Caf\xE9, montanhas verdes, palmeiras, sinais em espanhol", "Coffee farms, green mountains, palms, Spanish signs"),
+      bollards: b("Postes brancos/pretos; balizas rurais", "White/black posts; rural markers"),
+      linhas: b("Brancas e amarelas; centroide amarelo", "White and yellow; yellow center"),
+      dica: b("Placa amarela 'COL' + relevo de caf\xE9 + espanhol", "Yellow 'COL' plate + coffee hills + Spanish")
+    },
+    {
+      id: "pe",
+      nome: b("Peru", "Peru"),
+      tier: "B",
+      continente: b("Am\xE9rica do Sul", "South America"),
+      placas: b("Brancas com letras pretas; modelos variados", "White with black letters; varied layouts"),
+      direcao: "direita",
+      paisagem: b("Costa des\xE9rtica, Andes, ru\xEDnas incas, sinais em espanhol", "Desert coast, Andes, Inca ruins, Spanish signs"),
+      bollards: b("Postes brancos/pretos e muros de concreto", "White/black posts and concrete walls"),
+      linhas: b("Brancas e amarelas", "White and yellow"),
+      dica: b("Costa seca ao lado dos Andes + sotaque peruano nas placas", "Dry coast beside the Andes + Peruvian sign names")
+    },
+    {
+      id: "ph",
+      nome: b("Filipinas", "Philippines"),
+      tier: "B",
+      continente: b("\xC1sia", "Asia"),
+      placas: b("Brancas/verdes com letras pretas", "White/green with black letters"),
+      direcao: "direita",
+      paisagem: b("Palmeiras, jeepneys, arquitetura tropical, ingl\xEAs/filipino", "Palms, jeepneys, tropical buildings, English/Filipino"),
+      bollards: b("Postes de concreto e tambores laranja", "Concrete posts and orange barrels"),
+      linhas: b("Brancas/amarelas; faixas largas", "White/yellow; wide lanes"),
+      dica: b("Jeepneys + ingl\xEAs com 'Barangay' + placas brancas", "Jeepneys + 'Barangay' signs + white plates")
+    },
+    {
+      id: "hr",
+      nome: b("Cro\xE1cia", "Croatia"),
+      tier: "B",
+      continente: b("Europa", "Europe"),
+      placas: b("Branca com faixa azul UE 'HR'", "White with blue EU band 'HR'"),
+      direcao: "direita",
+      paisagem: b("Costa adri\xE1tica, ilhas, telhados alaranjados", "Adriatic coast, islands, orange roofs"),
+      bollards: b("Postes brancos com faixa preta", "White posts with black band"),
+      linhas: b("Brancas; centroide branco", "White; white center"),
+      dica: b("Litoral adri\xE1tico + letras \u010D/\u0107/\u017E + faixa 'HR'", "Adriatic coast + \u010D/\u0107/\u017E letters + 'HR' band")
+    },
+    {
+      id: "ee",
+      nome: b("Est\xF4nia", "Estonia"),
+      tier: "B",
+      continente: b("Europa", "Europe"),
+      placas: b("Branca com faixa azul UE 'EST'", "White with blue EU band 'EST'"),
+      direcao: "direita",
+      paisagem: b("Floresta, castelos medievais, Mar B\xE1ltico, sinais em est\xF3nio", "Forest, medieval castles, Baltic Sea, Estonian signs"),
+      bollards: b("Postes brancos com faixa preta e refletor", "White posts with black band and reflector"),
+      linhas: b("Brancas; centroide branco", "White; white center"),
+      dica: b("Paisagem b\xE1ltica plana + letras \xF5/\xE4/\xF6 + faixa 'EST'", "Flat Baltic landscape + \xF5/\xE4/\xF6 letters + 'EST' band")
+    },
+    {
+      id: "ae",
+      nome: b("Emirados \xC1rabes Unidos", "United Arab Emirates"),
+      tier: "C",
+      continente: b("\xC1sia", "Asia"),
+      placas: b("Brancas com letras pretas; formatos por emirado", "White with black letters; per-emirate layouts"),
+      direcao: "direita",
+      paisagem: b("Deserto, arranha-c\xE9us, estradas largas, sinais em \xE1rabe/ingl\xEAs", "Desert, skyscrapers, wide roads, Arabic/English signs"),
+      bollards: b("Postes de metal e barreiras de concreto", "Metal posts and concrete barriers"),
+      linhas: b("Brancas e amarelas; faixas largas", "White and yellow; wide lanes"),
+      dica: b("Areia + torres + \xE1rabe/ingl\xEAs lado a lado", "Sand + towers + Arabic/English side by side")
+    },
+    {
+      id: "ke",
+      nome: b("Qu\xE9nia", "Kenya"),
+      tier: "C",
+      continente: b("\xC1frica", "Africa"),
+      placas: b("Brancas com letras pretas (novas) e antigas amarelas", "White with black letters (new) and older yellow"),
+      direcao: "esquerda",
+      paisagem: b("Savana, ac\xE1cias, poeira vermelha, ingl\xEAs e sua\xEDli", "Savanna, acacia trees, red dust, English and Swahili"),
+      bollards: b("Postes brancos/pretos e pedras nas margens", "White/black posts and roadside stones"),
+      linhas: b("Brancas; centroide branco/amarelo", "White; white/yellow center"),
+      dica: b("Dire\xE7\xE3o \xE0 esquerda + ac\xE1cias + 'Matatu' nas vans", "Left-hand traffic + acacias + 'Matatu' minibuses")
+    },
+    {
+      id: "mn",
+      nome: b("Mong\xF3lia", "Mongolia"),
+      tier: "C",
+      continente: b("\xC1sia", "Asia"),
+      placas: b("Brancas com letras pretas e cir\xEDlico", "White with black letters and Cyrillic"),
+      direcao: "direita",
+      paisagem: b("Estepe aberta, ger (yurts), montanhas secas, cir\xEDlico", "Open steppe, gers (yurts), dry mountains, Cyrillic"),
+      bollards: b("Postes raros; cercas de madeira", "Rare posts; wooden fences"),
+      linhas: b("Brancas; estradas rurais sem pintura", "White; rural roads unpainted"),
+      dica: b("Estepe sem \xE1rvores + ger + cir\xEDlico", "Treeless steppe + gers + Cyrillic")
+    }
+  ];
+  function normalizarBusca(texto3) {
+    return texto3.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  }
+  function textoMeta(campo, lang) {
+    return lang === "en" ? campo.en : campo.pt;
+  }
+  function nomePaisMeta(pais, lang) {
+    return textoMeta(pais.nome, lang);
+  }
+  function buscarPaisesMeta(consulta, tier) {
+    const filtroTier = tier === void 0 || tier === "todos" ? null : tier;
+    const termos = normalizarBusca(consulta).split(" ").filter((p) => p !== "");
+    return PAISES_META.filter((p) => {
+      if (filtroTier !== null && p.tier !== filtroTier) return false;
+      if (termos.length === 0) return true;
+      const campos = [
+        p.nome.pt,
+        p.nome.en,
+        p.tier,
+        p.continente.pt,
+        p.continente.en,
+        p.placas.pt,
+        p.placas.en,
+        p.direcao,
+        p.direcao === "esquerda" ? "left-hand left" : "right-hand right",
+        p.paisagem.pt,
+        p.paisagem.en,
+        p.bollards.pt,
+        p.bollards.en,
+        p.linhas.pt,
+        p.linhas.en,
+        p.dica.pt,
+        p.dica.en
+      ];
+      const base = normalizarBusca(campos.join(" "));
+      return termos.every((termo) => base.includes(termo));
+    });
+  }
+
+  // src/core/ui.ts
+  var ID_HOST = "gg-core-root";
+  var ROTULOS_ABAS = {
+    locator: "Localizar",
+    mapa: "Mapa",
+    auto: "Auto",
+    human: "Humanizer",
+    play: "Autoplay",
+    custom: "Emojis",
+    meta: "Meta",
+    diag: "Diagn\xF3stico",
+    cfg: "Ajustes"
+  };
+  var INTRO_ABAS = {
+    locator: {
+      titulo: "Localizar pano",
+      descricao: "Resolve o pano pela rota keyless e mostra coordenada, pa\xEDs e fonte."
+    },
+    mapa: {
+      titulo: "Mapa local",
+      descricao: "Compara o local real e o palpite em Web Mercator, sem tiles externos."
+    },
+    auto: {
+      titulo: "Auto-pin e GUESS",
+      descricao: "Marca o palpite resolvido e, se ligado, clica GUESS para voc\xEA. Desligado no Legit."
+    },
+    human: {
+      titulo: "Humanizer",
+      descricao: "Humaniza timing, offset, mouse e gestos \u2014 s\xF3 age com auto-pin/GUESS ligados. Desligado no Legit."
+    },
+    play: {
+      titulo: "Autoplay Quickplay",
+      descricao: "Entra na fila solo ou team, confirma a partida e repete com guardrails. Desligado no Legit."
+    },
+    custom: {
+      titulo: "Emojis no chat",
+      descricao: "Reage a emojis do oponente durante a partida. Desligado no Legit."
+    },
+    meta: {
+      titulo: "Meta: pa\xEDses e pistas",
+      descricao: "Tier list S/A/B/C com placas, dire\xE7\xE3o, paisagem, bollards e linhas de estrada; busca local em portugu\xEAs e ingl\xEAs."
+    },
+    diag: {
+      titulo: "Diagn\xF3stico",
+      descricao: "Vers\xF5es, estado do Core, logs, inspe\xE7\xE3o de seletores e hist\xF3rico."
+    },
+    cfg: {
+      titulo: "Ajustes",
+      descricao: "Atalhos, kill switch, modo streamer e reset de prefer\xEAncias."
+    }
+  };
+  var ROTULOS_OPCOES = {
+    "loc.source": { "keyless-rpc": "Keyless (autom\xE1tico)", manual: "Manual", cache: "Somente cache" },
+    "map.style": { pin: "Pin", circle: "C\xEDrculo", crosshair: "Mira" },
+    "human.perfil": { auto: "Autom\xE1tico", move: "Move", nomove: "No Move", nmpz: "NMPZ" },
+    "play.mode": { solo: "Solo", team: "Team (2v2)" },
+    "play.legit_mode": { vitorias: "Vit\xF3rias", partidas: "Partidas" },
+    "custom.mode": { espelhar: "Espelhar oponente", gg: "GG", aleatorio: "Aleat\xF3rio" }
+  };
+  function langDe(config) {
+    return config?.cfg?.lang === "en" ? "en" : "pt";
+  }
+  function tt(lang, chave, vars) {
+    return t(lang, chave, vars);
+  }
+  var SVG_LOGO = `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"></path></svg>`;
+  var SVG_CHECK = `<svg class="gg-check" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.2 4.2L19 7"></path></svg>`;
+  var SVG_POWER = `<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v9"></path><path d="M6.3 6.3a8 8 0 1 0 11.4 0"></path></svg>`;
+  var CSS = `
+:host { all: initial; }
+.gg-wrap {
+  --gg-bg: #0a1017;
+  --gg-bg2: #0e1620;
+  --gg-surface: rgba(16, 25, 36, .86);
+  --gg-surface2: #16222f;
+  --gg-line: rgba(148, 163, 184, .14);
+  --gg-line-forte: rgba(148, 163, 184, .26);
+  --gg-text: #e7eef6;
+  --gg-text2: #a9b8ca;
+  --gg-muted: #7b8da2;
+  --gg-accent: #34d399;
+  --gg-accent-forte: #10b981;
+  --gg-accent-soft: rgba(52, 211, 153, .13);
+  --gg-blue: #7cc4ff;
+  --gg-amber: #fbbf24;
+  --gg-red: #f87171;
+  position: fixed; inset: 0; pointer-events: none; z-index: 2147483647;
+  font: 12px/1.4 ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  color: var(--gg-text);
+  -webkit-font-smoothing: antialiased;
+  color-scheme: dark;
+}
+.gg-wrap *, .gg-wrap *::before, .gg-wrap *::after { box-sizing: border-box; }
+.gg-wrap button, .gg-wrap select, .gg-wrap input { font: inherit; }
+.gg-wrap svg { display: block; }
+
+/* ---------- HUD ---------- */
+.gg-hud {
+  position: absolute; top: 10px; left: 10px; pointer-events: none;
+  max-width: min(560px, 92vw); min-width: 0;
+  padding: 8px 12px 9px;
+  background: linear-gradient(180deg, rgba(13, 21, 30, .93), rgba(8, 13, 19, .93));
+  border: 1px solid var(--gg-line-forte);
+  border-left: 3px solid var(--gg-accent);
+  border-radius: 10px;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, .45), inset 0 1px 0 rgba(255, 255, 255, .04);
+  animation: gg-hud-in .18s ease-out;
+}
+.gg-hud.off { border-left-color: var(--gg-muted); }
+.gg-hud-main { display: flex; align-items: flex-start; gap: 9px; }
+.gg-hud-dot {
+  flex: 0 0 auto; width: 7px; height: 7px; margin-top: 5px; border-radius: 50%;
+  background: var(--gg-accent); box-shadow: 0 0 9px rgba(52, 211, 153, .8);
+}
+.gg-hud.off .gg-hud-dot { background: var(--gg-muted); box-shadow: none; }
+.gg-hud-text { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.gg-hud-l1 {
+  color: #9cc8f5; font-weight: 700; font-size: 10px; letter-spacing: .07em;
+  text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  max-width: min(520px, 82vw);
+}
+.gg-hud-l2 {
+  color: var(--gg-text); font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 11.5px; line-height: 1.4; word-break: break-word;
+}
+.gg-dica {
+  margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--gg-line);
+  color: var(--gg-amber); font-size: 11px; font-weight: 600; line-height: 1.4;
+  display: flex; align-items: center; gap: 7px; flex-wrap: wrap;
+}
+.gg-dica::before {
+  content: "DICA"; display: inline-block; padding: 1px 6px; border-radius: 999px;
+  border: 1px solid rgba(251, 191, 36, .4); background: rgba(251, 191, 36, .12);
+  color: #fcd34d; font-size: 9px; font-weight: 700; letter-spacing: .08em;
+}
+
+/* ---------- Painel ---------- */
+.gg-panel {
+  position: absolute; top: 106px; left: 10px; width: 540px; max-width: calc(100vw - 20px);
+  max-height: calc(100vh - 118px); overflow-y: auto; overflow-x: hidden; pointer-events: auto;
+  background: linear-gradient(180deg, rgba(14, 22, 32, .985), rgba(8, 13, 19, .985));
+  border: 1px solid var(--gg-line-forte); border-radius: 16px;
+  box-shadow: 0 28px 70px rgba(0, 0, 0, .62), 0 0 0 1px rgba(255, 255, 255, .025) inset;
+  animation: gg-pop .16s ease-out;
+  scrollbar-width: thin; scrollbar-color: rgba(148, 163, 184, .28) transparent;
+}
+.gg-topo {
+  position: sticky; top: 0; z-index: 5;
+  background: linear-gradient(180deg, #0e1822 0%, #0c151e 100%);
+  border-bottom: 1px solid var(--gg-line);
+  border-radius: 16px 16px 0 0;
+}
+.gg-cab { display: flex; align-items: center; gap: 9px; padding: 12px 14px 9px; }
+.gg-marca {
+  flex: 0 0 auto; width: 30px; height: 30px; display: grid; place-items: center;
+  border-radius: 9px; color: #06251c;
+  background: linear-gradient(135deg, #6ee7b7, #34d399 55%, #22d3ee);
+  box-shadow: 0 4px 14px rgba(52, 211, 153, .28), inset 0 1px 0 rgba(255, 255, 255, .35);
+}
+.gg-marca-txt { display: flex; flex-direction: column; gap: 0; min-width: 0; }
+.gg-titulo { font-size: 13.5px; font-weight: 700; letter-spacing: -.01em; color: #f2f7fc; white-space: nowrap; }
+.gg-subtitulo { font-size: 9.5px; color: var(--gg-muted); letter-spacing: .03em; white-space: nowrap; }
+.gg-status {
+  margin-left: auto; display: inline-block; max-width: 190px; overflow: hidden;
+  text-overflow: ellipsis; white-space: nowrap; vertical-align: middle;
+  padding: 4px 9px; border-radius: 999px; border: 1px solid var(--gg-line);
+  background: rgba(148, 163, 184, .07); color: var(--gg-text2);
+  font-size: 10.5px; font-weight: 600; letter-spacing: .01em;
+}
+.gg-status::before {
+  content: ""; display: inline-block; width: 6px; height: 6px; border-radius: 50%;
+  margin-right: 6px; vertical-align: 1px; background: var(--gg-muted);
+}
+.gg-status[data-variante="ok"] { color: #8de8bd; border-color: rgba(52, 211, 153, .35); background: rgba(52, 211, 153, .1); }
+.gg-status[data-variante="ok"]::before { background: var(--gg-accent); box-shadow: 0 0 8px rgba(52, 211, 153, .9); }
+.gg-status[data-variante="pausa"] { color: #fcd34d; border-color: rgba(251, 191, 36, .38); background: rgba(251, 191, 36, .1); }
+.gg-status[data-variante="pausa"]::before { background: var(--gg-amber); }
+.gg-status[data-variante="erro"] { color: #fca5a5; border-color: rgba(248, 113, 113, .4); background: rgba(248, 113, 113, .1); }
+.gg-status[data-variante="erro"]::before { background: var(--gg-red); }
+.gg-status[data-variante="parado"] { color: #cbd5e1; border-color: rgba(148, 163, 184, .32); background: rgba(148, 163, 184, .1); }
+.gg-status[data-variante="parado"]::before { background: #94a3b8; }
+.gg-status[data-variante="neutro"] { color: #a5c7ee; border-color: rgba(124, 196, 255, .28); background: rgba(124, 196, 255, .08); }
+.gg-status[data-variante="neutro"]::before { background: var(--gg-blue); }
+
+.gg-btn {
+  flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+  padding: 5px 10px; border-radius: 8px; border: 1px solid var(--gg-line-forte);
+  background: rgba(148, 163, 184, .08); color: var(--gg-text); font-size: 11px; font-weight: 600;
+  cursor: pointer; transition: background .15s, border-color .15s, color .15s, transform .08s;
+  white-space: nowrap;
+}
+.gg-btn:hover { background: rgba(148, 163, 184, .16); border-color: rgba(148, 163, 184, .45); color: #fff; }
+.gg-btn:active { transform: translateY(1px); }
+.gg-btn.gg-pausa.ativo { color: #fcd34d; border-color: rgba(251, 191, 36, .45); background: rgba(251, 191, 36, .12); }
+.gg-icone {
+  flex: 0 0 auto; width: 28px; height: 28px; display: inline-grid; place-items: center;
+  border-radius: 8px; border: 1px solid var(--gg-line); background: rgba(148, 163, 184, .06);
+  color: var(--gg-text2); font-size: 17px; line-height: 1; cursor: pointer;
+  transition: background .15s, border-color .15s, color .15s;
+}
+.gg-icone:hover { background: rgba(148, 163, 184, .14); border-color: var(--gg-line-forte); color: #fff; }
+.gg-kill { color: #f0a3a3; border-color: rgba(248, 113, 113, .25); }
+.gg-kill:hover { color: #fff; background: rgba(248, 113, 113, .2); border-color: rgba(248, 113, 113, .55); }
+
+/* presets */
+.gg-modos { padding: 2px 14px 0; }
+.gg-micro {
+  color: var(--gg-muted); font-size: 9.5px; font-weight: 700; letter-spacing: .09em;
+  text-transform: uppercase; margin-bottom: 5px;
+}
+.gg-presets { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; }
+.gg-preset {
+  display: flex; flex-direction: column; align-items: stretch; gap: 2px; min-width: 0;
+  padding: 7px 9px 8px; border-radius: 10px; border: 1px solid var(--gg-line);
+  background: rgba(16, 25, 36, .72); color: var(--gg-text2); cursor: pointer; text-align: left;
+  transition: border-color .15s, background .15s, color .15s;
+}
+.gg-preset:hover { border-color: var(--gg-line-forte); background: rgba(22, 34, 47, .9); color: var(--gg-text); }
+.gg-preset.ativo { border-color: rgba(52, 211, 153, .55); background: var(--gg-accent-soft); color: #ecfdf5; }
+.gg-preset-topo { display: flex; align-items: center; justify-content: space-between; gap: 5px; min-width: 0; }
+.gg-preset-nome { font-size: 11.5px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gg-preset-sub { font-size: 9.5px; color: var(--gg-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gg-preset.ativo .gg-preset-sub { color: #9fe8c8; }
+.gg-check { flex: 0 0 auto; color: var(--gg-accent); opacity: 0; transform: scale(.8); transition: opacity .15s, transform .15s; }
+.gg-preset.ativo .gg-check { opacity: 1; transform: none; }
+.gg-preset-desc {
+  margin: 8px 0 0; padding: 7px 9px; border-radius: 8px; border: 1px solid rgba(52, 211, 153, .16);
+  background: rgba(52, 211, 153, .055); color: var(--gg-text2); font-size: 10.5px; line-height: 1.45;
+}
+
+/* abas */
+.gg-abas { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 10px 14px 10px; }
+.gg-grupo-abas { display: flex; flex-wrap: wrap; gap: 4px; }
+.gg-aba {
+  padding: 5px 9px; border-radius: 8px; border: 1px solid transparent; background: transparent;
+  color: var(--gg-muted); font-size: 11px; font-weight: 600; cursor: pointer;
+  transition: background .15s, color .15s, border-color .15s; white-space: nowrap;
+}
+.gg-aba:hover { color: var(--gg-text); background: rgba(148, 163, 184, .08); }
+.gg-aba.ativa { color: #c9f7e4; background: var(--gg-accent-soft); border-color: rgba(52, 211, 153, .32); }
+.gg-avancado {
+  margin-left: auto; display: inline-flex; align-items: center; gap: 6px; padding: 4px 6px 4px 4px;
+  color: var(--gg-muted); font-size: 10.5px; font-weight: 600; cursor: pointer; white-space: nowrap;
+  border-radius: 8px; user-select: none;
+}
+.gg-avancado:hover { color: var(--gg-text2); }
+
+/* switches */
+.gg-switch { position: relative; flex: 0 0 auto; width: 36px; height: 20px; display: inline-block; }
+.gg-switch input {
+  position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; z-index: 1;
+}
+.gg-knob {
+  position: absolute; inset: 0; border-radius: 999px; pointer-events: none;
+  background: rgba(148, 163, 184, .2); border: 1px solid rgba(148, 163, 184, .28);
+  transition: background .15s, border-color .15s;
+}
+.gg-knob::after {
+  content: ""; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%;
+  background: #cbd5e1; box-shadow: 0 1px 3px rgba(0, 0, 0, .45);
+  transition: transform .15s, background .15s;
+}
+.gg-switch input:checked + .gg-knob { background: var(--gg-accent); border-color: var(--gg-accent); }
+.gg-switch input:checked + .gg-knob::after { transform: translateX(16px); background: #052e22; }
+.gg-switch input:focus-visible + .gg-knob { box-shadow: 0 0 0 3px rgba(52, 211, 153, .28); }
+.gg-switch-mini { width: 28px; height: 16px; }
+.gg-switch-mini .gg-knob::after { width: 10px; height: 10px; }
+.gg-switch-mini input:checked + .gg-knob::after { transform: translateX(12px); }
+
+/* corpo / se\xE7\xF5es */
+.gg-corpo { padding: 13px 14px 14px; }
+.gg-secao { display: flex; flex-direction: column; gap: 11px; }
+.gg-intro { display: flex; flex-direction: column; gap: 2px; }
+.gg-bloco-nome { margin: 0; font-size: 15px; font-weight: 700; letter-spacing: -.01em; color: #f1f6fb; }
+.gg-bloco-desc { margin: 0; font-size: 11.5px; color: var(--gg-text2); line-height: 1.45; }
+.gg-nota-aba { margin: 5px 0 0; font-size: 10px; color: var(--gg-muted); line-height: 1.45; }
+.gg-nota-rodape {
+  margin: 0; padding: 8px 10px; border-radius: 9px; border: 1px solid var(--gg-line);
+  background: rgba(16, 25, 36, .6); color: var(--gg-muted); font-size: 10.5px; line-height: 1.45;
+}
+.gg-divisor {
+  display: flex; align-items: center; gap: 8px; margin: 3px 0 6px;
+  color: var(--gg-muted); font-size: 9.5px; font-weight: 700; letter-spacing: .09em; text-transform: uppercase;
+}
+.gg-divisor::after { content: ""; flex: 1 1 auto; height: 1px; background: var(--gg-line); }
+.gg-bloco-avancado { display: flex; flex-direction: column; }
+
+/* controles */
+.gg-controles {
+  display: flex; flex-direction: column; overflow: hidden;
+  background: var(--gg-surface); border: 1px solid var(--gg-line); border-radius: 12px;
+}
+.gg-linha {
+  display: flex; align-items: center; justify-content: space-between; gap: 14px;
+  padding: 9px 11px; border-bottom: 1px solid var(--gg-line); min-height: 40px;
+}
+.gg-linha:last-child { border-bottom: none; }
+.gg-linha-toggle { cursor: pointer; }
+.gg-linha-toggle:hover, .gg-linha:not(.gg-linha-acao):hover { background: rgba(255, 255, 255, .022); }
+.gg-rotulo { display: flex; flex-direction: column; gap: 2px; min-width: 0; color: var(--gg-text); font-size: 12px; font-weight: 500; line-height: 1.35; }
+.gg-rotulo kbd {
+  display: inline-block; margin-left: 4px; padding: 0 5px; border-radius: 4px;
+  border: 1px solid rgba(124, 196, 255, .28); background: rgba(124, 196, 255, .1);
+  color: #a5d4ff; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 9.5px;
+  font-weight: 600; vertical-align: 1px;
+}
+.gg-detalhe { display: block; color: var(--gg-muted); font-size: 10px; font-weight: 400; line-height: 1.35; }
+.gg-wrap select {
+  appearance: none; -webkit-appearance: none; min-width: 136px; max-width: 200px;
+  padding: 5px 27px 5px 9px; border-radius: 8px; border: 1px solid var(--gg-line-forte);
+  background-color: #0c151f; color: var(--gg-text); font-size: 11.5px; font-weight: 500; cursor: pointer;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238da0b5' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: right 8px center; background-size: 11px;
+  transition: border-color .15s, box-shadow .15s;
+}
+.gg-wrap select:hover { border-color: rgba(148, 163, 184, .45); }
+.gg-wrap select:focus-visible { outline: none; border-color: var(--gg-accent); box-shadow: 0 0 0 3px rgba(52, 211, 153, .18); }
+.gg-wrap select option { background: #0c151f; color: var(--gg-text); }
+.gg-slider-wrap { display: inline-flex; align-items: center; gap: 8px; flex: 0 0 auto; }
+.gg-wrap input[type=range] {
+  -webkit-appearance: none; appearance: none; width: 148px; height: 4px; margin: 0;
+  border-radius: 999px; background: rgba(148, 163, 184, .26); cursor: pointer; outline: none;
+}
+.gg-wrap input[type=range]::-webkit-slider-thumb {
+  -webkit-appearance: none; width: 14px; height: 14px; border-radius: 50%;
+  background: var(--gg-accent); border: 2px solid #0a1017;
+  box-shadow: 0 0 0 1px rgba(52, 211, 153, .55); cursor: pointer;
+}
+.gg-wrap input[type=range]::-moz-range-thumb {
+  width: 12px; height: 12px; border-radius: 50%; background: var(--gg-accent);
+  border: 2px solid #0a1017; cursor: pointer;
+}
+.gg-wrap input[type=range]:focus-visible { box-shadow: 0 0 0 3px rgba(52, 211, 153, .22); }
+.gg-wrap output {
+  min-width: 52px; padding: 2px 7px; border-radius: 6px; text-align: center;
+  background: rgba(52, 211, 153, .1); border: 1px solid rgba(52, 211, 153, .24);
+  color: #8de8bd; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 10px; font-weight: 600; white-space: nowrap;
+}
+.gg-tecla {
+  min-width: 92px; padding: 5px 11px; border-radius: 8px; border: 1px solid var(--gg-line-forte);
+  background: #0c151f; color: var(--gg-text); cursor: pointer; text-align: center;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11px;
+  transition: border-color .15s, color .15s, background .15s;
+}
+.gg-tecla:hover { border-color: rgba(52, 211, 153, .5); color: #fff; }
+.gg-tecla.capturando { border-color: rgba(251, 191, 36, .65); color: #fcd34d; background: rgba(251, 191, 36, .1); }
+.gg-linha-acao { padding: 6px 8px; }
+.gg-botao {
+  width: 100%; padding: 7px 10px; border-radius: 8px; border: 1px solid var(--gg-line-forte);
+  background: rgba(22, 34, 47, .82); color: var(--gg-text); font-size: 11.5px; font-weight: 600;
+  cursor: pointer; text-align: center; transition: border-color .15s, background .15s, color .15s;
+}
+.gg-botao:hover { border-color: rgba(52, 211, 153, .5); background: rgba(52, 211, 153, .08); color: #fff; }
+.gg-botao[data-controle="cfg.reset"]:hover { border-color: rgba(248, 113, 113, .5); background: rgba(248, 113, 113, .08); color: #fecaca; }
+.gg-botao-destaque { border-color: rgba(52, 211, 153, .4); background: rgba(52, 211, 153, .12); color: #c9f7e4; }
+.gg-botao-destaque:hover { background: rgba(52, 211, 153, .2); border-color: rgba(52, 211, 153, .65); color: #fff; }
+.gg-botao-mini { width: auto; padding: 4px 9px; font-size: 10.5px; white-space: nowrap; }
+.gg-wrap button:focus-visible { outline: 2px solid var(--gg-accent); outline-offset: 2px; }
+.gg-wrap .gg-switch input:focus-visible { outline: none; }
+
+/* cart\xF5es / banners */
+.gg-cartao {
+  background: var(--gg-surface); border: 1px solid var(--gg-line); border-radius: 12px; padding: 11px 12px;
+}
+.gg-cartao-cab { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 7px; }
+.gg-cartao-titulo { color: var(--gg-muted); font-size: 9.5px; font-weight: 700; letter-spacing: .09em; text-transform: uppercase; }
+.gg-selo {
+  display: inline-block; padding: 2px 8px; border-radius: 999px; border: 1px solid rgba(124, 196, 255, .28);
+  background: rgba(124, 196, 255, .1); color: #a5d4ff; font-size: 9.5px; font-weight: 600; white-space: nowrap;
+}
+.gg-resumo-cab { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 4px; }
+.gg-resumo-cab-dir { display: flex; align-items: center; gap: 6px; }
+.gg-mini {
+  padding: 2px 8px; border-radius: 6px; border: 1px solid var(--gg-line-forte);
+  background: rgba(148, 163, 184, .08); color: var(--gg-text2); font-size: 10px; font-weight: 600;
+  cursor: pointer; transition: border-color .15s, color .15s, background .15s;
+}
+.gg-mini:hover:not(:disabled) { border-color: rgba(52, 211, 153, .5); color: #fff; background: rgba(52, 211, 153, .1); }
+.gg-mini:disabled { opacity: .4; cursor: default; }
+.gg-mini[data-estado="ok"] { color: #8de8bd; border-color: rgba(52, 211, 153, .5); }
+.gg-mini[data-estado="erro"] { color: #fca5a5; border-color: rgba(248, 113, 113, .5); }
+.gg-coord {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 16px;
+  font-weight: 700; color: #f1f6fb; letter-spacing: .01em; padding: 1px 0 10px; word-break: break-all;
+}
+.gg-coord[data-estado="neutro"] { color: var(--gg-muted); font-size: 12px; font-family: inherit; padding-bottom: 4px; }
+.gg-coord[data-estado="erro"] { color: #fca5a5; font-size: 12px; font-family: inherit; padding-bottom: 4px; }
+.gg-grade { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px 10px; }
+.gg-dado { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.gg-dado span { color: var(--gg-muted); font-size: 9px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+.gg-dado b {
+  color: var(--gg-text); font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 11px; font-weight: 600; word-break: break-word;
+}
+.gg-dado-largo { grid-column: span 2; }
+.gg-rodape-cartao {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--gg-line);
+  color: var(--gg-muted); font-size: 9.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase;
+}
+.gg-rodape-cartao code {
+  color: var(--gg-text2); font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 10px; font-weight: 500; letter-spacing: 0; text-transform: none; word-break: break-all; text-align: right;
+}
+
+.gg-banner {
+  display: flex; align-items: flex-start; gap: 8px; margin: 0; padding: 8px 10px;
+  border-radius: 9px; border: 1px solid var(--gg-line); background: rgba(16, 25, 36, .7);
+  color: var(--gg-text2); font-size: 11px; font-weight: 500; line-height: 1.45;
+}
+.gg-banner::before {
+  content: ""; flex: 0 0 auto; width: 6px; height: 6px; margin-top: 5px; border-radius: 50%;
+  background: var(--gg-muted);
+}
+.gg-banner[data-estado="ok"] { border-color: rgba(52, 211, 153, .26); background: rgba(52, 211, 153, .07); color: #b6f0d8; }
+.gg-banner[data-estado="ok"]::before { background: var(--gg-accent); box-shadow: 0 0 7px rgba(52, 211, 153, .8); }
+.gg-banner[data-estado="info"] { border-color: rgba(124, 196, 255, .26); background: rgba(124, 196, 255, .07); color: #bfdcf8; }
+.gg-banner[data-estado="info"]::before { background: var(--gg-blue); }
+.gg-banner[data-estado="pausa"] { border-color: rgba(251, 191, 36, .32); background: rgba(251, 191, 36, .08); color: #fde68a; }
+.gg-banner[data-estado="pausa"]::before { background: var(--gg-amber); }
+.gg-banner[data-estado="off"] { color: var(--gg-muted); }
+
+.gg-estatisticas { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.gg-stat {
+  display: flex; flex-direction: column; gap: 1px; min-width: 0; padding: 6px 8px;
+  border-radius: 8px; border: 1px solid var(--gg-line); background: rgba(16, 25, 36, .62);
+}
+.gg-stat span { color: var(--gg-muted); font-size: 8.5px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gg-stat b { color: var(--gg-text); font-size: 13px; font-weight: 700; line-height: 1.25; }
+.gg-stat b.gg-ok { color: #8de8bd; }
+.gg-stat b.gg-bad { color: #fca5a5; }
+
+/* mapa */
+.gg-mapa { padding: 9px; display: flex; flex-direction: column; gap: 8px; }
+.gg-mapa canvas {
+  display: block; width: 100%; height: auto; aspect-ratio: 480 / 220; border-radius: 9px;
+  border: 1px solid var(--gg-line); background: #0a121a;
+}
+.gg-mapa-rodape { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 0 2px; flex-wrap: wrap; }
+.gg-legenda { color: var(--gg-muted); font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 9.5px; word-break: break-word; }
+.gg-dist { color: #c9f7e4; font-size: 11px; font-weight: 700; white-space: nowrap; }
+
+/* blocos de texto / diagn\xF3stico */
+.gg-pre {
+  margin: 0; padding: 8px 9px; border-radius: 8px; border: 1px solid var(--gg-line);
+  background: #0a121a; color: #a7bdd3; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 10px; line-height: 1.5; white-space: pre-wrap; word-break: break-word;
+  max-height: 170px; overflow: auto;
+}
+.gg-pre-livre { max-height: none; }
+.gg-hist {
+  display: flex; flex-direction: column; gap: 4px; max-height: 150px; overflow: auto;
+  color: var(--gg-text2); font-size: 10px;
+}
+.gg-hist > div {
+  padding: 5px 8px; border-radius: 6px; border: 1px solid var(--gg-line);
+  background: rgba(10, 18, 26, .65); font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+
+.gg-rodape {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 8px 14px 10px; border-top: 1px solid var(--gg-line);
+  color: var(--gg-muted); font-size: 9.5px; letter-spacing: .02em;
+}
+
+.gg-panel::-webkit-scrollbar, .gg-pre::-webkit-scrollbar, .gg-hist::-webkit-scrollbar { width: 8px; height: 8px; }
+.gg-panel::-webkit-scrollbar-track, .gg-pre::-webkit-scrollbar-track, .gg-hist::-webkit-scrollbar-track { background: transparent; }
+.gg-panel::-webkit-scrollbar-thumb, .gg-pre::-webkit-scrollbar-thumb, .gg-hist::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, .24); border-radius: 999px;
+}
+.gg-panel::-webkit-scrollbar-thumb:hover, .gg-pre::-webkit-scrollbar-thumb:hover, .gg-hist::-webkit-scrollbar-thumb:hover {
+  background: rgba(148, 163, 184, .4);
+}
+
+@keyframes gg-pop { from { opacity: 0; transform: translateY(-5px) scale(.995); } to { opacity: 1; transform: none; } }
+@keyframes gg-hud-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+.gg-idioma { display: inline-flex; align-items: center; }
+.gg-idioma select { background: #0d1722; color: #e6edf5; border: 1px solid #223243; border-radius: 6px; padding: 2px 4px; font: inherit; font-size: 11px; cursor: pointer; }
+.gg-meta-busca { display: flex; gap: 8px; align-items: center; margin-bottom: 10px; flex-wrap: wrap; }
+.gg-meta-busca input[type=search], .gg-meta-busca select { background: #0d1722; color: #e6edf5; border: 1px solid #223243; border-radius: 8px; padding: 6px 8px; font: inherit; }
+.gg-meta-busca input[type=search] { flex: 1; min-width: 180px; }
+.gg-meta-contagem { font-size: 11px; color: #7b8da2; margin-left: auto; }
+.gg-meta-lista { display: grid; gap: 8px; max-height: 360px; overflow: auto; padding-right: 2px; }
+.gg-meta-card { background: #0d1722; border: 1px solid #1b2a3a; border-radius: 10px; padding: 10px 12px; }
+.gg-meta-top { display: flex; align-items: center; gap: 8px; justify-content: space-between; }
+.gg-meta-nome { font-weight: 700; color: #e6edf5; }
+.gg-meta-tier { font-weight: 800; font-size: 11px; padding: 2px 8px; border-radius: 999px; border: 1px solid #2c4258; color: #cfe0f2; }
+.gg-meta-tier[data-tier="S"] { color: #fcd34d; border-color: #7a5b14; }
+.gg-meta-tier[data-tier="A"] { color: #6ee7b7; border-color: #1d6b52; }
+.gg-meta-linhas { margin-top: 6px; display: grid; gap: 3px; font-size: 12px; color: #a9b8ca; line-height: 1.35; }
+.gg-meta-linhas b { color: #cfe0f2; font-weight: 600; }
+.gg-meta-dica { color: #fcd34d; }
+@media (prefers-reduced-motion: reduce) {
+  .gg-panel, .gg-hud { animation: none; }
+  .gg-wrap * { transition: none !important; }
+}
+@media (max-width: 600px) {
+  .gg-grade { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .gg-dado-largo { grid-column: span 1; }
+  .gg-estatisticas { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .gg-presets { grid-template-columns: 1fr; }
+  .gg-wrap input[type=range] { width: 110px; }
+}
+`;
+  function escaparAtributo(texto3) {
+    return texto3.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  }
+  function htmlRotulo(c, lang) {
+    const rotulo = rotuloControleLang(c.id, lang, c.rotulo);
+    const detalheTxt = detalheControleLang(c.id, lang, c.detalhe);
+    const detalhe = detalheTxt ? `<small class="gg-detalhe">${escaparAtributo(detalheTxt)}</small>` : "";
+    return `<span class="gg-rotulo"><span>${escaparAtributo(rotulo)}${c.hotkey ? ` <kbd>${escaparAtributo(c.hotkey)}</kbd>` : ""}</span>${detalhe}</span>`;
+  }
+  function htmlOpcoes(c, lang) {
+    const mapa = ROTULOS_OPCOES[c.id];
+    return (c.opcoes ?? []).map((o) => {
+      const pt = mapa?.[o] ?? o;
+      return `<option value="${escaparAtributo(o)}">${escaparAtributo(rotuloOpcaoLang(c.id, o, lang, pt))}</option>`;
+    }).join("");
+  }
+  function htmlControle(c, lang) {
+    const rotulo = htmlRotulo(c, lang);
+    const tip = dicaControleLang(c.id, lang, dicaControle(c.id));
+    const title = tip !== "" ? ` title="${escaparAtributo(tip)}"` : "";
+    const rotuloBtn = rotuloControleLang(c.id, lang, c.rotulo);
+    switch (c.tipo) {
+      case "toggle":
+        return `<label class="gg-linha gg-linha-toggle" data-linha="${c.id}"${title}>${rotulo}<span class="gg-switch"><input type="checkbox" role="switch" data-controle="${c.id}"><span class="gg-knob" aria-hidden="true"></span></span></label>`;
+      case "dropdown":
+        return `<label class="gg-linha" data-linha="${c.id}"${title}>${rotulo}<select data-controle="${c.id}">${htmlOpcoes(c, lang)}</select></label>`;
+      case "slider":
+        return `<label class="gg-linha" data-linha="${c.id}"${title}>${rotulo}<span class="gg-slider-wrap"><input type="range" data-controle="${c.id}" min="${c.min}" max="${c.max}" step="${c.step}"><output data-saida="${c.id}"></output></span></label>`;
+      case "keybind":
+        return `<div class="gg-linha" data-linha="${c.id}"${title}>${rotulo}<button type="button" class="gg-tecla" data-controle="${c.id}">${rotuloTecla(String(c.padrao ?? ""))}</button></div>`;
+      case "button":
+        return `<div class="gg-linha gg-linha-acao" data-linha="${c.id}"><button type="button" class="gg-botao" data-controle="${c.id}"${title}>${escaparAtributo(rotuloBtn)}</button></div>`;
+    }
+  }
+  function htmlControles(itens, lang) {
+    if (itens.length === 0) return "";
+    return `<div class="gg-controles">${itens.map((c) => htmlControle(c, lang)).join("")}</div>`;
+  }
+  function htmlAbas(lang) {
+    const grupos = BLOCOS_PAINEL.map((b2) => {
+      const rotuloBloco = lang === "en" && b2.id === "resolver" ? "Resolver" : b2.rotulo;
+      const botoes = b2.abas.map((id) => {
+        const a = ABAS.find((x) => x.id === id);
+        if (!a) return "";
+        const rotulo = rotuloAbaLang(a.id, lang, ROTULOS_ABAS[a.id]);
+        return `<button type="button" class="gg-aba" role="tab" aria-selected="false" data-aba="${a.id}" title="${escaparAtributo(`${rotuloBloco}: ${b2.descricao}`)}">${escaparAtributo(rotulo)}</button>`;
+      }).join("");
+      return `<span class="gg-grupo-abas" data-grupo-abas="${b2.id}">${botoes}</span>`;
+    }).join("");
+    const estudo = ABAS.filter((a) => ABAS_ESTUDO.includes(a.id) && !ABAS_AVANCADAS.includes(a.id)).map((a) => {
+      const titulo = introLang(a.id, lang, INTRO_ABAS[a.id]).titulo;
+      return `<button type="button" class="gg-aba" role="tab" aria-selected="false" data-aba="${a.id}" title="${escaparAtributo(titulo)}">${escaparAtributo(rotuloAbaLang(a.id, lang, ROTULOS_ABAS[a.id]))}</button>`;
+    }).join("");
+    const avancadas = ABAS.filter((a) => ABAS_AVANCADAS.includes(a.id)).map((a) => `<button type="button" class="gg-aba" role="tab" aria-selected="false" data-aba="${a.id}" title="${escaparAtributo(tt(lang, "ui.abaAvancada"))}">${escaparAtributo(rotuloAbaLang(a.id, lang, ROTULOS_ABAS[a.id]))}</button>`).join("");
+    return `${grupos}${estudo !== "" ? `<span class="gg-grupo-abas" data-grupo-estudo>${estudo}</span>` : ""}<span class="gg-grupo-abas gg-grupo-avancado" data-grupo-avancado>${avancadas}</span>`;
+  }
+  function htmlIntro(aba, lang) {
+    const intro = introLang(aba, lang, INTRO_ABAS[aba]);
+    const nota = notaLang(aba, lang, NOTAS_ABA[aba]);
+    return `<header class="gg-intro"><h2 class="gg-bloco-nome">${escaparAtributo(intro.titulo)}</h2><p class="gg-bloco-desc">${escaparAtributo(intro.descricao)}</p><p class="gg-nota-aba">${escaparAtributo(nota)}</p></header>`;
+  }
+  function htmlMeta(lang) {
+    const opcoesTier = TIERS_META.map((tier) => `<option value="${tier}">${tier}</option>`).join("");
+    return `<div class="gg-meta-busca">
+  <input type="search" data-meta-busca placeholder="${escaparAtributo(tt(lang, "meta.buscaPlaceholder"))}" aria-label="${escaparAtributo(tt(lang, "meta.buscaAria"))}">
+  <select data-meta-tier aria-label="${escaparAtributo(tt(lang, "meta.filtroTier"))}"><option value="todos">${escaparAtributo(tt(lang, "meta.todos"))}</option>${opcoesTier}</select>
+  <span class="gg-meta-contagem" data-meta-contagem></span>
+</div>
+<div class="gg-meta-lista" data-meta-lista></div>`;
+  }
+  function htmlExtrasAntes(aba, lang) {
+    switch (aba) {
+      case "locator":
+        return `<div class="gg-cartao gg-resumo" data-resumo>
+  <div class="gg-resumo-cab">
+    <span class="gg-cartao-titulo">${escaparAtributo(tt(lang, "ui.ultimaResolucao"))}</span>
+    <span class="gg-resumo-cab-dir"><span class="gg-selo" data-resumo-fonte>\u2014</span><button type="button" class="gg-mini" data-copiar-coord title="${escaparAtributo(tt(lang, "ui.copiarCoordTitle"))}" disabled>${escaparAtributo(tt(lang, "ui.copiar"))}</button></span>
+  </div>
+  <div class="gg-coord" data-resumo-coord data-estado="neutro">${escaparAtributo(tt(lang, "ui.aguardandoPano"))}</div>
+  <div class="gg-grade">
+    <div class="gg-dado"><span>${escaparAtributo(tt(lang, "ui.pais"))}</span><b data-resumo-pais>\u2014</b></div>
+    <div class="gg-dado"><span>${escaparAtributo(tt(lang, "ui.onde"))}</span><b data-resumo-onde>\u2014</b></div>
+    <div class="gg-dado"><span>${escaparAtributo(tt(lang, "ui.confianca"))}</span><b data-resumo-conf>\u2014</b></div>
+    <div class="gg-dado"><span>${escaparAtributo(tt(lang, "ui.palpite"))}</span><b data-resumo-palpite>\u2014</b></div>
+    <div class="gg-dado"><span>${escaparAtributo(tt(lang, "ui.distancia"))}</span><b data-resumo-dist>\u2014</b></div>
+    <div class="gg-dado"><span>${escaparAtributo(tt(lang, "ui.latencia"))}</span><b data-resumo-latencia>\u2014</b></div>
+  </div>
+  <div class="gg-rodape-cartao"><span>${escaparAtributo(tt(lang, "ui.pano"))}</span><code data-resumo-pano>\u2014</code></div>
+</div>`;
+      case "mapa":
+        return `<div class="gg-cartao gg-mapa"><canvas width="480" height="220" data-canvas></canvas><div class="gg-mapa-rodape"><span class="gg-legenda" data-legenda>${escaparAtributo(tt(lang, "ui.legenda", { real: "\u2014", palpite: "\u2014" }))}</span><strong class="gg-dist" data-dist>${escaparAtributo(tt(lang, "ui.distLine", { dist: "\u2014" }))}</strong></div></div>`;
+      case "auto":
+        return `<p class="gg-banner" data-auto data-estado="off">${escaparAtributo(tt(lang, "ui.autoOffBanner"))}</p>`;
+      case "play":
+        return `<p class="gg-banner" data-play data-estado="off">${escaparAtributo(tt(lang, "ui.autoplayOff"))}</p>
+<div class="gg-estatisticas" data-play-stats style="display:none">
+  <div class="gg-stat"><span>${escaparAtributo(tt(lang, "ui.statPartidas"))}</span><b data-play-partidas>0</b></div>
+  <div class="gg-stat"><span>${escaparAtributo(tt(lang, "ui.statVitorias"))}</span><b class="gg-ok" data-play-vitorias>0</b></div>
+  <div class="gg-stat"><span>${escaparAtributo(tt(lang, "ui.statDerrotas"))}</span><b class="gg-bad" data-play-derrotas>0</b></div>
+  <div class="gg-stat"><span>${escaparAtributo(tt(lang, "ui.statEmpates"))}</span><b data-play-empates>0</b></div>
+  <div class="gg-stat"><span>${escaparAtributo(tt(lang, "ui.statWinrate"))}</span><b data-play-winrate>\u2014</b></div>
+  <div class="gg-stat"><span>${escaparAtributo(tt(lang, "ui.statUltimaHora"))}</span><b data-play-hora>0</b></div>
+  <div class="gg-stat"><span>${escaparAtributo(tt(lang, "ui.statSequencia"))}</span><b data-play-sequencia>0</b></div>
+  <div class="gg-stat"><span>${escaparAtributo(tt(lang, "ui.statCliques"))}</span><b data-play-cliques>0</b></div>
+</div>`;
+      case "custom":
+        return `<p class="gg-banner" data-custom data-estado="off">${escaparAtributo(tt(lang, "ui.customOff"))}</p>`;
+      case "meta":
+        return htmlMeta(lang);
+      default:
+        return "";
+    }
+  }
+  function htmlExtrasDepois(aba, lang) {
+    switch (aba) {
+      case "human":
+        return `<p class="gg-nota-rodape">${escaparAtributo(tt(lang, "ui.humanNota"))}</p>`;
+      case "play":
+        return `<div class="gg-cartao"><div class="gg-cartao-cab"><span class="gg-cartao-titulo">${escaparAtributo(tt(lang, "ui.partidaAtual"))}</span></div><pre class="gg-pre gg-pre-livre" data-jogo>${escaparAtributo(tt(lang, "ui.partidaAguardando"))}</pre></div>`;
+      case "diag":
+        return `<div class="gg-cartao"><div class="gg-cartao-cab"><span class="gg-cartao-titulo">${escaparAtributo(tt(lang, "ui.estadoCore"))}</span><button type="button" class="gg-botao gg-botao-destaque gg-botao-mini" data-copiar-diag title="${escaparAtributo(tt(lang, "ui.copiarDiagTitle"))}">${escaparAtributo(tt(lang, "ui.copiarDiag"))}</button></div><pre class="gg-pre" data-diag>diag: \u2014</pre></div>
+<div class="gg-cartao"><div class="gg-cartao-cab"><span class="gg-cartao-titulo">${escaparAtributo(tt(lang, "ui.inspecao"))}</span></div><pre class="gg-pre" data-inspecao>${escaparAtributo(tt(lang, "ui.inspecaoVazia"))}</pre></div>
+<div class="gg-cartao"><div class="gg-cartao-cab"><span class="gg-cartao-titulo">${escaparAtributo(tt(lang, "ui.historicoRecente"))}</span></div><div class="gg-hist" data-hist>${escaparAtributo(tt(lang, "ui.historicoVazio"))}</div></div>`;
+      case "cfg":
+        return `<p class="gg-nota-rodape" data-nota-cfg>${escaparAtributo(tt(lang, "ui.cfgNota"))}</p>`;
+      default:
+        return "";
+    }
+  }
+  function htmlSecao(aba, lang) {
+    const todos = CONTROLES.filter((c) => c.aba === aba);
+    const basicos = todos.filter((c) => controleEhBasico(c.id));
+    const avancados = todos.filter((c) => !controleEhBasico(c.id));
+    const grupos = [];
+    if (basicos.length > 0) grupos.push(htmlControles(basicos, lang));
+    if (avancados.length > 0) {
+      const divisor = basicos.length > 0 ? `<div class="gg-divisor">${escaparAtributo(tt(lang, "ui.avancado"))}</div>` : "";
+      grupos.push(`<div class="gg-bloco-avancado" data-grupo-controles-avancado style="display:none">${divisor}${htmlControles(avancados, lang)}</div>`);
+    }
+    return `<section class="gg-secao" role="tabpanel" data-painel="${aba}" aria-hidden="true" style="display:none">${htmlIntro(aba, lang)}${htmlExtrasAntes(aba, lang)}${grupos.join("")}${htmlExtrasDepois(aba, lang)}</section>`;
+  }
+  function htmlHud(lang) {
+    const linha1 = tt(lang, "hud.linha1", { pano: "\u2014", rodada: "\u2014", total: "\u2014", pais: "\u2014" });
+    const linha2 = tt(lang, "hud.aguardando");
+    return `<div class="gg-hud" data-hud style="display:none">
+      <div class="gg-hud-main">
+        <span class="gg-hud-dot" aria-hidden="true"></span>
+        <div class="gg-hud-text">
+          <div class="gg-hud-l1" data-hud-l1>${escaparAtributo(linha1)}</div>
+          <div class="gg-hud-l2" data-hud-l2>${escaparAtributo(linha2)}</div>
+        </div>
+      </div>
+      <div class="gg-dica" data-dica style="display:none"></div>
+    </div>`;
+  }
+  function htmlPresets(lang) {
+    return PRESETS.map((p) => {
+      const sub = presetTextoLang(p.id, "subtitulo", lang, p.subtitulo);
+      const desc = presetTextoLang(p.id, "descricao", lang, p.descricao);
+      return `<button type="button" class="gg-preset" data-preset="${p.id}" aria-pressed="false" title="${escaparAtributo(`${p.rotulo}: ${desc}`)}"><span class="gg-preset-topo"><span class="gg-preset-nome">${escaparAtributo(p.rotulo)}</span>${SVG_CHECK}</span>${sub ? `<span class="gg-preset-sub">${escaparAtributo(sub)}</span>` : ""}</button>`;
+    }).join("");
+  }
+  function htmlPainel(lang) {
+    const abasHtml = htmlAbas(lang);
+    const corpoHtml = ABAS.map((a) => htmlSecao(a.id, lang)).join("");
+    const presetsHtml = htmlPresets(lang);
+    const [hudHtml] = [htmlHud(lang)];
+    return `${hudHtml}
+    <div class="gg-panel" data-painel style="display:none" role="dialog" aria-label="GeoGuessr Menu">
+      <div class="gg-topo">
+        <div class="gg-cab">
+          <span class="gg-marca" aria-hidden="true">${SVG_LOGO}</span>
+          <span class="gg-marca-txt">
+            <span class="gg-titulo" title="${escaparAtributo(tt(lang, "ui.tituloTitle"))}">GeoGuessr Menu</span>
+            <span class="gg-subtitulo">${escaparAtributo(tt(lang, "ui.subtitulo"))}</span>
+          </span>
+          <span class="gg-status" data-status data-variante="neutro" role="status" title="${escaparAtributo(tt(lang, "ui.statusTitle"))}">${escaparAtributo(tt(lang, "status.aguardando"))}</span>
+          <span class="gg-idioma"><select data-idioma title="${escaparAtributo(tt(lang, "ui.idiomaTitle"))}" aria-label="${escaparAtributo(tt(lang, "ui.idiomaAria"))}"><option value="pt"${lang === "pt" ? " selected" : ""}>PT</option><option value="en"${lang === "en" ? " selected" : ""}>EN</option></select></span>
+          <button type="button" class="gg-btn gg-pausa" data-acao="pausa" title="${escaparAtributo(tt(lang, "ui.pausaTitle"))}" style="display:none">${escaparAtributo(tt(lang, "ui.pausar"))}</button>
+          <button type="button" class="gg-icone gg-kill" data-acao="kill" title="${escaparAtributo(tt(lang, "ui.killBtn", { tecla: "F9" }))}" aria-label="${escaparAtributo(tt(lang, "ui.killBtn", { tecla: "F9" }))}">${SVG_POWER}</button>
+          <button type="button" class="gg-icone" data-acao="fechar" title="${escaparAtributo(tt(lang, "ui.fecharBtn", { tecla: "RShift" }))}" aria-label="${escaparAtributo(tt(lang, "ui.fecharBtn", { tecla: "RShift" }))}">\xD7</button>
+        </div>
+        <div class="gg-modos">
+          <div class="gg-micro">${escaparAtributo(tt(lang, "ui.modo"))}</div>
+          <div class="gg-presets" role="group" aria-label="${escaparAtributo(tt(lang, "ui.presetsAria"))}">${presetsHtml}</div>
+          <p class="gg-preset-desc" data-preset-desc>\u2014</p>
+        </div>
+        <div class="gg-abas" data-abas role="tablist" aria-label="${escaparAtributo(tt(lang, "ui.abasAria"))}">${abasHtml}<label class="gg-avancado" title="${escaparAtributo(tt(lang, "ui.avancadoTitle"))}"><span class="gg-switch gg-switch-mini"><input type="checkbox" data-toggle-avancado><span class="gg-knob" aria-hidden="true"></span></span>${escaparAtributo(tt(lang, "ui.avancado"))}</label></div>
+      </div>
+      <div class="gg-corpo">${corpoHtml}</div>
+      <div class="gg-rodape" data-hint-atalhos>${escaparAtributo(tt(lang, "ui.hint", { hotkey: "RShift", kill: "F9" }))}</div>
+    </div>`;
+  }
+  function criarUi(doc, acoes, configInicial) {
+    const host = doc.createElement("div");
+    host.id = ID_HOST;
+    host.style.cssText = "all: initial; position: fixed; top: 0; left: 0; width: 0; height: 0; z-index: 2147483647;";
+    const shadow = host.attachShadow({ mode: "closed" });
+    const style = doc.createElement("style");
+    style.textContent = CSS;
+    shadow.appendChild(style);
+    const wrap = doc.createElement("div");
+    wrap.className = "gg-wrap";
+    let idiomaRenderizado = langDe(configInicial);
+    wrap.innerHTML = htmlPainel(idiomaRenderizado);
+    shadow.appendChild(wrap);
+    const destino = doc.body ?? doc.documentElement;
+    destino.appendChild(host);
+    let abaAtiva = "locator";
+    let painelAberto = false;
+    let removido = false;
+    let capturando = null;
+    let inspecaoTexto = "inspe\xE7\xE3o: \u2014";
+    let ultimoEstado = null;
+    let ultimaConfig = configInicial;
+    let ultimosExtras = {};
+    let modoAvancado = false;
+    let dicaMostrada = false;
+    let dicaTimer = null;
+    let copiarTimer = null;
+    function q(seletor) {
+      return shadow.querySelector(seletor);
+    }
+    function setTexto(seletor, valor) {
+      const el = q(seletor);
+      if (el) el.textContent = valor;
+    }
+    function setDisplay(seletor, visivel) {
+      const el = q(seletor);
+      if (el) el.style.display = visivel ? "block" : "none";
+    }
+    function sincronizarControles(config) {
+      for (const c of CONTROLES) {
+        if (c.tipo === "button") continue;
+        const el = q(`[data-controle="${c.id}"]`);
+        if (!el) continue;
+        const focado = shadow.activeElement === el;
+        const valor = lerControle(config, c.id);
+        switch (c.tipo) {
+          case "toggle": {
+            const input = el;
+            if (!focado) input.checked = valor === true;
+            break;
+          }
+          case "dropdown": {
+            const select = el;
+            if (!focado) select.value = String(valor ?? "");
+            break;
+          }
+          case "slider": {
+            const input = el;
+            if (!focado) input.value = String(valor ?? "");
+            const out = q(`[data-saida="${c.id}"]`);
+            if (out) out.textContent = `${String(valor ?? "")}${c.unidade ? ` ${c.unidade}` : ""}`;
+            break;
+          }
+          case "keybind": {
+            if (!capturando || capturando.id !== c.id) el.textContent = rotuloTecla(String(valor ?? ""));
+            break;
+          }
+        }
+      }
+      const lang = langDe(config);
+      const notaCfg = q("[data-nota-cfg]");
+      if (notaCfg) {
+        notaCfg.textContent = tt(lang, "ui.cfgNotaLonga", {
+          hotkey: rotuloTecla(config.cfg.hotkey),
+          kill: rotuloTecla(config.cfg.kill)
+        });
+      }
+      const hint = q("[data-hint-atalhos]");
+      if (hint) {
+        hint.textContent = tt(lang, "ui.hint", {
+          hotkey: rotuloTecla(config.cfg.hotkey),
+          kill: rotuloTecla(config.cfg.kill)
+        });
+      }
+      const killBtn = q('[data-acao="kill"]');
+      if (killBtn) {
+        const rotuloKill = tt(lang, "ui.killBtn", { tecla: rotuloTecla(config.cfg.kill) });
+        killBtn.title = rotuloKill;
+        killBtn.setAttribute("aria-label", rotuloKill);
+      }
+      const fecharBtn = q('[data-acao="fechar"]');
+      if (fecharBtn) {
+        const rotuloFechar = tt(lang, "ui.fecharBtn", { tecla: rotuloTecla(config.cfg.hotkey) });
+        fecharBtn.title = rotuloFechar;
+        fecharBtn.setAttribute("aria-label", rotuloFechar);
+      }
+    }
+    function renderizarMeta(config) {
+      const lista = q("[data-meta-lista]");
+      if (!lista) return;
+      const lang = langDe(config);
+      const buscaEl = q("[data-meta-busca]");
+      const tierEl = q("[data-meta-tier]");
+      const busca = buscaEl?.value ?? "";
+      const tierBruto = tierEl?.value ?? "todos";
+      const tier = TIERS_META.includes(tierBruto) ? tierBruto : "todos";
+      const itens = buscarPaisesMeta(busca, tier);
+      setTexto("[data-meta-contagem]", tt(lang, "meta.contagem", { n: itens.length, total: PAISES_META.length }));
+      if (itens.length === 0) {
+        lista.innerHTML = `<p class="gg-nota-rodape">${escaparAtributo(tt(lang, "meta.vazio"))}</p>`;
+        return;
+      }
+      const linha = (rotulo, valor) => `<div><b>${escaparAtributo(rotulo)}:</b> ${escaparAtributo(valor)}</div>`;
+      lista.innerHTML = itens.map((p) => {
+        const direcao = tt(lang, p.direcao === "esquerda" ? "meta.esquerda" : "meta.direita");
+        return `<article class="gg-meta-card" data-pais="${escaparAtributo(p.id)}">
+  <div class="gg-meta-top"><span class="gg-meta-nome">${escaparAtributo(nomePaisMeta(p, lang))}</span><span class="gg-meta-tier" data-tier="${p.tier}">${p.tier}</span></div>
+  <div class="gg-meta-linhas">
+    ${linha(tt(lang, "meta.continente"), textoMeta(p.continente, lang))}
+    ${linha(tt(lang, "meta.direcao"), direcao)}
+    ${linha(tt(lang, "meta.placas"), textoMeta(p.placas, lang))}
+    ${linha(tt(lang, "meta.paisagem"), textoMeta(p.paisagem, lang))}
+    ${linha(tt(lang, "meta.bollards"), textoMeta(p.bollards, lang))}
+    ${linha(tt(lang, "meta.linhas"), textoMeta(p.linhas, lang))}
+    <div class="gg-meta-dica"><b>${escaparAtributo(tt(lang, "meta.dica"))}:</b> ${escaparAtributo(textoMeta(p.dica, lang))}</div>
+  </div>
+</article>`;
+      }).join("");
+    }
+    function trocarIdiomaRender(lang) {
+      if (capturando) cancelarCaptura();
+      const estadoAnterior = ultimoEstado;
+      const configAnterior = ultimaConfig;
+      const extrasAnteriores = ultimosExtras;
+      const painelEstavaAberto = painelAberto;
+      wrap.innerHTML = htmlPainel(lang);
+      idiomaRenderizado = lang;
+      setDisplay("[data-painel]", painelEstavaAberto);
+      aplicarModoAvancado();
+      abrirAba(abaAtiva);
+      sincronizarControles(configAnterior);
+      const sel = q("[data-idioma]");
+      if (sel) sel.value = lang;
+      renderizarMeta(configAnterior);
+      if (estadoAnterior) atualizarResumo(estadoAnterior, configAnterior, extrasAnteriores);
+    }
+    function desenharMapa(canvas, estado, config) {
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return;
+      const w = canvas.width;
+      const h = canvas.height;
+      ctx.clearRect(0, 0, w, h);
+      ctx.fillStyle = "#0a121a";
+      ctx.fillRect(0, 0, w, h);
+      ctx.strokeStyle = "#15212d";
+      ctx.lineWidth = 1;
+      for (let x = 0; x < w; x += 40) {
+        ctx.beginPath();
+        ctx.moveTo(x + 0.5, 0);
+        ctx.lineTo(x + 0.5, h);
+        ctx.stroke();
+      }
+      for (let y = 0; y < h; y += 40) {
+        ctx.beginPath();
+        ctx.moveTo(0, y + 0.5);
+        ctx.lineTo(w, y + 0.5);
+        ctx.stroke();
+      }
+      ctx.font = "600 11px ui-sans-serif, system-ui, sans-serif";
+      const r = estado.resposta;
+      const real = r && r.ok && r.lat !== null && r.lng !== null ? { lat: r.lat, lng: r.lng } : null;
+      const palpite = estado.palpite ? { lat: estado.palpite.lat, lng: estado.palpite.lng } : null;
+      let centro = null;
+      if (real && palpite) {
+        const dLng = normalizarLng(palpite.lng - real.lng);
+        centro = { lat: (real.lat + palpite.lat) / 2, lng: normalizarLng(real.lng + dLng / 2) };
+      } else {
+        centro = real ?? palpite;
+      }
+      if (!centro) {
+        ctx.fillStyle = "#7b8da2";
+        ctx.textAlign = "center";
+        ctx.fillText(tt(langDe(config), "ui.semCoordenada"), w / 2, h / 2);
+        return;
+      }
+      const opcoes = {
+        centroLat: centro.lat,
+        centroLng: centro.lng,
+        zoom: config.map.zoom,
+        largura: w,
+        altura: h
+      };
+      const limitar2 = (p) => ({
+        x: Math.min(w - 12, Math.max(12, p.x)),
+        y: Math.min(h - 12, Math.max(12, p.y))
+      });
+      const pr = real ? limitar2(projetarMercator(real.lat, real.lng, opcoes)) : null;
+      const pp = palpite ? limitar2(projetarMercator(palpite.lat, palpite.lng, opcoes)) : null;
+      if (pr && pp && config.map.line) {
+        ctx.save();
+        ctx.strokeStyle = "#fbbf24";
+        ctx.lineWidth = 1.5;
+        ctx.setLineDash([5, 4]);
+        ctx.beginPath();
+        ctx.moveTo(pr.x, pr.y);
+        ctx.lineTo(pp.x, pp.y);
+        ctx.stroke();
+        ctx.restore();
+      }
+      const marcador = (p, estilo, cor) => {
+        ctx.save();
+        ctx.strokeStyle = cor;
+        ctx.fillStyle = cor;
+        ctx.lineWidth = 1.8;
+        if (estilo === "circle") {
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, 7, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.globalAlpha = 0.22;
+          ctx.fill();
+        } else if (estilo === "pin") {
+          ctx.beginPath();
+          ctx.arc(p.x, p.y - 7, 5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.beginPath();
+          ctx.moveTo(p.x - 4, p.y - 3.5);
+          ctx.lineTo(p.x, p.y + 4.5);
+          ctx.lineTo(p.x + 4, p.y - 3.5);
+          ctx.closePath();
+          ctx.fill();
+        } else {
+          ctx.beginPath();
+          ctx.moveTo(p.x - 8, p.y);
+          ctx.lineTo(p.x + 8, p.y);
+          ctx.moveTo(p.x, p.y - 8);
+          ctx.lineTo(p.x, p.y + 8);
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, 3.5, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+        ctx.restore();
+      };
+      const rotulo = (p, nome, cor, dy) => {
+        ctx.fillStyle = cor;
+        ctx.textAlign = "left";
+        ctx.fillText(nome, p.x + 11, Math.min(h - 4, Math.max(10, p.y + dy)));
+      };
+      if (config.map.marker) {
+        const lang = langDe(config);
+        if (pr) marcador(pr, config.map.style, "#34d399");
+        if (pp) marcador(pp, config.map.style, "#fbbf24");
+        if (pr) rotulo(pr, tt(lang, "ui.real"), "#6ee7b7", -8);
+        if (pp) rotulo(pp, tt(lang, "ui.palpiteLower"), "#fcd34d", 16);
+      }
+      if (real && palpite && pr && pp && config.map.dist) {
+        ctx.fillStyle = "#a9b8ca";
+        ctx.textAlign = "left";
+        ctx.fillText(formatarDistancia(haversineM(real, palpite)), 10, h - 10);
+      }
+    }
+    function atualizarMapa(estado, config) {
+      const canvas = q("[data-canvas]");
+      if (!canvas) return;
+      desenharMapa(canvas, estado, config);
+      const r = estado.resposta;
+      const realTxt = r && r.ok && r.lat !== null && r.lng !== null ? formatarCoord(r.lat, r.lng, config.loc.decimals) : "\u2014";
+      const palpiteTxt = estado.palpite ? formatarCoord(estado.palpite.lat, estado.palpite.lng, config.loc.decimals) : "\u2014";
+      const lang = langDe(config);
+      setTexto("[data-legenda]", tt(lang, "ui.legenda", { real: realTxt, palpite: palpiteTxt }));
+      setTexto("[data-dist]", tt(lang, "ui.distLine", { dist: formatarDistancia(distanciaPalpiteM(estado)) }));
+    }
+    function atualizarDiag(estado, config, extras) {
+      const lang = langDe(config);
+      const r = estado.resposta;
+      const auto = estado.ultimaAuto;
+      const respostaTxt = r ? r.ok ? tt(lang, "diagui.respostaOk", {
+        coord: formatarCoord(r.lat ?? Number.NaN, r.lng ?? Number.NaN, config.loc.decimals),
+        fonte: rotuloFonte(r.fonte),
+        latencia: formatarLatencia(r.latencia_ms),
+        conf: (r.confianca ?? 0).toFixed(2)
+      }) : tt(lang, "diagui.respostaErro", { erro: r.erro ?? "\u2014" }) : "\u2014";
+      const linhas = [
+        resumoVersoes(),
+        resumoAsar(),
+        `Steam AppID ${STEAM_APPID}`,
+        resumoContadores(estado, lang),
+        tt(lang, "diagui.status", { status: estado.status, ativo: estado.ativo, morto: estado.morto }),
+        tt(lang, "diagui.pano", {
+          pano: estado.pano?.panoId ?? "\u2014",
+          rodada: estado.pano?.rodada ?? "\u2014",
+          total: estado.pano?.total ?? "\u2014",
+          modo: estado.pano?.modo ?? "\u2014"
+        }),
+        tt(lang, "diagui.resposta", { v: respostaTxt }),
+        tt(lang, "diagui.auto", { v: auto ? `${auto.acao}: ${auto.motivo}` : "\u2014" }),
+        tt(lang, "diagui.frames", { frames: extras.frames ?? 0, estado: config.diag.frames ? "on" : "off" }),
+        tt(lang, "diagui.versoes", { exe: VERSOES_APP.exe, pacote: VERSOES_APP.pacote, ipc: VERSOES_APP.ipc })
+      ];
+      setTexto("[data-diag]", linhas.join("\n"));
+      setTexto("[data-inspecao]", inspecaoTexto);
+      const hist = q("[data-hist]");
+      if (!hist) return;
+      hist.textContent = "";
+      const itens = (extras.historico ?? []).slice(-8).reverse();
+      if (itens.length === 0) {
+        hist.textContent = tt(lang, "ui.historicoVazio");
+        return;
+      }
+      for (const e of itens) {
+        const linha = doc.createElement("div");
+        const partes = [
+          e.ts.slice(11, 19),
+          truncarPanoId(e.panoId),
+          e.auto ?? "",
+          e.erro ? `erro:${e.erro}` : "",
+          e.distancia_m !== null ? `d=${formatarDistancia(e.distancia_m)}` : ""
+        ];
+        linha.textContent = partes.filter((p) => p !== "").join(" ");
+        hist.appendChild(linha);
+      }
+    }
+    function atualizarResumo(estado, config, extras = {}) {
+      const lang = langDe(config);
+      const r = estado.resposta;
+      const temCoord = r !== null && r !== void 0 && r.ok === true && r.lat !== null && r.lng !== null;
+      const coordEl = q("[data-resumo-coord]");
+      if (coordEl) {
+        if (temCoord && r && r.lat !== null && r.lng !== null) {
+          coordEl.textContent = formatarCoord(r.lat, r.lng, config.loc.decimals);
+          coordEl.dataset.estado = "ok";
+        } else if (r && !r.ok) {
+          coordEl.textContent = `${tt(lang, "ui.falhaResolver")}${r.erro ? `: ${r.erro}` : ""}`;
+          coordEl.dataset.estado = "erro";
+        } else {
+          coordEl.textContent = tt(lang, "ui.aguardandoPano");
+          coordEl.dataset.estado = "neutro";
+        }
+      }
+      setTexto("[data-resumo-fonte]", r?.fonte ? rotuloFonte(r.fonte) : "\u2014");
+      setTexto("[data-resumo-pais]", config.loc.country ? r?.pais ?? "\u2014" : tt(lang, "ui.oculto"));
+      setTexto("[data-resumo-onde]", config.loc.on === true && config.loc.country ? r?.onde ?? "\u2014" : "\u2014");
+      setTexto("[data-resumo-latencia]", formatarLatencia(r?.latencia_ms ?? null));
+      setTexto("[data-resumo-conf]", r?.confianca !== null && r?.confianca !== void 0 ? r.confianca.toFixed(2) : "\u2014");
+      setTexto("[data-resumo-palpite]", estado.palpite ? formatarCoord(estado.palpite.lat, estado.palpite.lng, config.loc.decimals) : "\u2014");
+      setTexto("[data-resumo-dist]", formatarDistancia(distanciaPalpiteM(estado)));
+      const panoTxt = estado.pano ? lang === "en" ? `${estado.pano.panoId} \xB7 round ${estado.pano.rodada ?? "\u2014"}/${estado.pano.total ?? "\u2014"}` : `${estado.pano.panoId} \xB7 rodada ${estado.pano.rodada ?? "\u2014"}/${estado.pano.total ?? "\u2014"}` : "\u2014";
+      setTexto("[data-resumo-pano]", panoTxt);
+      const copiarBtn = q("[data-copiar-coord]");
+      if (copiarBtn) {
+        copiarBtn.disabled = !temCoord;
+        copiarBtn.title = temCoord ? tt(lang, "ui.copiarCoordTitle") : tt(lang, "ui.semCoordTitle");
+      }
+      const autoEl = q("[data-auto]");
+      if (autoEl) {
+        const a = estado.ultimaAuto;
+        autoEl.textContent = a ? tt(lang, "ui.ultimaAcao", { acao: a.acao, motivo: a.motivo }) : tt(lang, "ui.autoResumo", {
+          pin: config.auto.pin ? tt(lang, "ui.on") : tt(lang, "ui.off"),
+          guess: config.auto.submit ? tt(lang, "ui.on") : tt(lang, "ui.off"),
+          move: config.auto.only_move ? tt(lang, "ui.sim") : tt(lang, "ui.nao")
+        });
+        autoEl.dataset.estado = a ? "info" : config.auto.pin ? "ok" : "off";
+      }
+      const host2 = extras.resumoAutoplay ?? null;
+      const playEl = q("[data-play]");
+      if (playEl) {
+        const partes = [];
+        if (config.play.on) {
+          partes.push(
+            tt(lang, "ui.autoplayOn", { modo: config.play.mode === "team" ? tt(lang, "ui.modoTeam") : tt(lang, "ui.modoSolo") })
+          );
+          partes.push(tt(lang, "ui.requeue", { v: config.play.requeue ? tt(lang, "ui.sim") : tt(lang, "ui.nao") }));
+          partes.push(tt(lang, "ui.maxHora", { n: config.play.max_hour }));
+          partes.push(tt(lang, "ui.cooldown", { n: config.play.cooldown_s }));
+          partes.push(
+            config.play.max_loss > 0 ? tt(lang, "ui.paraDerrotas", { n: config.play.max_loss }) : tt(lang, "ui.semParadaDerrotas")
+          );
+          if (config.play.legit) {
+            const unidade = config.play.legit_mode === "partidas" ? tt(lang, "ui.partidas") : tt(lang, "ui.vitorias");
+            const sufixo = config.play.mode === "team" ? tt(lang, "ui.ignoradoTeam") : "";
+            partes.push(tt(lang, "ui.legitResumo", { n: config.play.legit_cada, unidade, sufixo }));
+            if (host2) {
+              partes.push(
+                tt(lang, "ui.ciclo", {
+                  atual: config.play.legit_mode === "partidas" ? host2.legitPartidasCiclo : host2.legitVitoriasCiclo,
+                  total: config.play.legit_cada,
+                  cedidas: host2.legitCedidas
+                })
+              );
+              if (host2.legitCedendo) partes.push(tt(lang, "ui.proximaCedida"));
+            }
+          }
+          if (extras.pausadoAutoplay || host2?.pausado) partes.push(tt(lang, "ui.pausadoF7"));
+        } else {
+          partes.push(tt(lang, "ui.autoplayOff"));
+        }
+        if (config.play.on && !host2) partes.push(tt(lang, "ui.hostNaoConectado"));
+        if (host2) partes.push(tt(lang, "ui.hostFase", { fase: host2.fase, motivo: host2.motivoParada ? ` (${host2.motivoParada})` : "" }));
+        playEl.textContent = partes.join(" \xB7 ");
+        const hostParado = host2 !== null && host2.motivoParada !== null && (host2.fase === "abortado" || host2.fase === "parado");
+        playEl.dataset.estado = extras.pausadoAutoplay || host2?.pausado || hostParado ? "pausa" : config.play.on ? host2 ? "ok" : "info" : "off";
+      }
+      const statsEl = q("[data-play-stats]");
+      if (statsEl) {
+        statsEl.style.display = host2 ? "grid" : "none";
+        if (host2) {
+          const decididas = host2.vitorias + host2.derrotas;
+          const winrate = decididas > 0 ? `${(host2.vitorias / decididas * 100).toFixed(1).replace(".", lang === "en" ? "." : ",")}%` : "\u2014";
+          setTexto("[data-play-partidas]", String(host2.partidas));
+          setTexto("[data-play-vitorias]", String(host2.vitorias));
+          setTexto("[data-play-derrotas]", String(host2.derrotas));
+          setTexto("[data-play-empates]", String(host2.empates));
+          setTexto("[data-play-winrate]", winrate);
+          setTexto("[data-play-hora]", `${host2.partidasUltimaHora}/${config.play.max_hour}`);
+          setTexto("[data-play-sequencia]", String(host2.sequenciaDerrotas));
+          setTexto("[data-play-cliques]", String(host2.cliques));
+        }
+      }
+      const jogoEl = q("[data-jogo]");
+      if (jogoEl) {
+        const j = extras.jogo;
+        jogoEl.textContent = j ? tt(lang, "ui.partidaLinha", {
+          modo: String(j.modo ?? "\u2014"),
+          movimento: String(j.movimento ?? "\u2014"),
+          rodada: String(j.rodadaAtual ?? "\u2014"),
+          total: String(j.totalRodadas ?? "\u2014"),
+          mult: String(j.multiplicador ?? "\u2014"),
+          codigo: String(j.codigo ?? "\u2014")
+        }) : tt(lang, "ui.partidaAguardando");
+      }
+      const customEl = q("[data-custom]");
+      if (customEl) {
+        customEl.textContent = config.custom.on ? tt(lang, "ui.customOn", {
+          modo: config.custom.mode,
+          chance: config.custom.chance,
+          cooldown: config.custom.cooldown_s
+        }) : tt(lang, "ui.customOff");
+        customEl.dataset.estado = config.custom.on ? "ok" : "off";
+      }
+    }
+    function atualizarCabecalhoPresets(estado, config, extras) {
+      const lang = langDe(config);
+      const st = estadoCabecalho(
+        estado,
+        config,
+        {
+          resumoAutoplay: extras.resumoAutoplay ?? null,
+          pausadoAutoplay: extras.pausadoAutoplay === true
+        },
+        lang
+      );
+      const statusEl = q("[data-status]");
+      if (statusEl) {
+        statusEl.textContent = st.texto;
+        statusEl.setAttribute("data-variante", st.variante);
+      }
+      const pausaBtn = q('[data-acao="pausa"]');
+      if (pausaBtn) {
+        pausaBtn.textContent = st.pausado ? tt(lang, "ui.retomar") : tt(lang, "ui.pausar");
+        pausaBtn.classList.toggle("ativo", st.pausado);
+        pausaBtn.title = st.pausado ? tt(lang, "ui.retomaTitle") : tt(lang, "ui.pausaTitle");
+        pausaBtn.setAttribute("aria-pressed", st.pausado ? "true" : "false");
+        const mostrarPausa = config.play.on === true || st.pausado || extras.pausadoAutoplay === true || extras.resumoAutoplay?.pausado === true;
+        pausaBtn.style.display = mostrarPausa ? "" : "none";
+      }
+      const presetAtivo = detectarPreset(config);
+      for (const p of PRESETS) {
+        const botao = q(`[data-preset="${p.id}"]`);
+        if (!botao) continue;
+        botao.classList.toggle("ativo", p.id === presetAtivo);
+        botao.setAttribute("aria-pressed", p.id === presetAtivo ? "true" : "false");
+      }
+      const preset = PRESETS.find((p) => p.id === presetAtivo);
+      setTexto(
+        "[data-preset-desc]",
+        preset ? presetTextoLang(preset.id, "descricao", lang, preset.descricao) : tt(lang, "ui.presetCustom")
+      );
+    }
+    function aplicarModoAvancado() {
+      for (const el of shadow.querySelectorAll("[data-linha]")) {
+        const id = el.getAttribute("data-linha") ?? "";
+        el.style.display = modoAvancado || controleEhBasico(id) ? "" : "none";
+      }
+      for (const grupo of shadow.querySelectorAll("[data-grupo-controles-avancado]")) {
+        grupo.style.display = modoAvancado ? "flex" : "none";
+      }
+      const avancadas = q("[data-grupo-avancado]");
+      if (avancadas) avancadas.style.display = modoAvancado ? "flex" : "none";
+      const chk = q("[data-toggle-avancado]");
+      if (chk) chk.checked = modoAvancado;
+    }
+    function atualizarDicaHud(estado, config, extras) {
+      if (dicaMostrada) return;
+      const texto3 = extras.dicaHud;
+      if (typeof texto3 !== "string" || texto3 === "") return;
+      if (!estado.ativo || estado.morto || config.loc.hud !== true || config.cfg.streamer === true) return;
+      dicaMostrada = true;
+      const dicaEl = q("[data-dica]");
+      if (dicaEl) {
+        dicaEl.textContent = texto3;
+        dicaEl.style.display = "flex";
+      }
+      acoes.dicaExibida();
+      if (dicaTimer !== null) clearTimeout(dicaTimer);
+      dicaTimer = setTimeout(() => {
+        dicaTimer = null;
+        const el = q("[data-dica]");
+        if (el) {
+          el.style.display = "none";
+          el.textContent = "";
+        }
+      }, DICA_MS);
+    }
+    function atualizar(estado, config, extras = {}) {
+      if (removido) return;
+      ultimoEstado = estado;
+      ultimaConfig = config;
+      ultimosExtras = extras;
+      const lang = langDe(config);
+      if (lang !== idiomaRenderizado) trocarIdiomaRender(lang);
+      const linhas = montarLinhasHud(estado, config);
+      const streamer = config.cfg.streamer === true;
+      if (streamer && painelAberto) fechar();
+      const hud = q("[data-hud]");
+      if (hud) {
+        hud.style.display = estado.ativo && !estado.morto && config.loc.hud && !streamer ? "block" : "none";
+        hud.classList.toggle("off", config.loc.on !== true);
+      }
+      const dicaEl = q("[data-dica]");
+      if (streamer && dicaEl) dicaEl.style.display = "none";
+      setTexto("[data-hud-l1]", linhas.linha1);
+      setTexto("[data-hud-l2]", linhas.linha2);
+      atualizarDicaHud(estado, config, extras);
+      atualizarCabecalhoPresets(estado, config, extras);
+      sincronizarControles(config);
+      atualizarResumo(estado, config, extras);
+      atualizarDiag(estado, config, extras);
+      atualizarMapa(estado, config);
+    }
+    function abrirAba(id) {
+      cancelarCaptura();
+      const aba = ABAS.find((a) => a.id === id);
+      if (!aba) return;
+      if (!modoAvancado && ABAS_AVANCADAS.includes(aba.id)) return;
+      abaAtiva = aba.id;
+      for (const a of ABAS) {
+        const botao = q(`[data-aba="${a.id}"]`);
+        if (botao) {
+          botao.classList.toggle("ativa", a.id === abaAtiva);
+          botao.setAttribute("aria-selected", a.id === abaAtiva ? "true" : "false");
+        }
+        const secao = q(`[data-painel="${a.id}"]`);
+        if (secao) {
+          secao.style.display = a.id === abaAtiva ? "flex" : "none";
+          secao.setAttribute("aria-hidden", a.id === abaAtiva ? "false" : "true");
+        }
+      }
+      const painel = q("[data-painel]");
+      if (painel) painel.scrollTop = 0;
+      if (ultimoEstado) atualizarMapa(ultimoEstado, ultimaConfig);
+    }
+    function abrir() {
+      if (removido) return;
+      painelAberto = true;
+      setDisplay("[data-painel]", true);
+      if (ultimoEstado) {
+        atualizar(ultimoEstado, ultimaConfig, ultimosExtras);
+        abrirAba(abaAtiva);
+      }
+    }
+    function fechar() {
+      cancelarCaptura();
+      painelAberto = false;
+      setDisplay("[data-painel]", false);
+    }
+    function alternar() {
+      cancelarCaptura();
+      if (painelAberto) fechar();
+      else abrir();
+    }
+    function cancelarCaptura() {
+      if (!capturando) return;
+      const botao = q(`[data-controle="${capturando.id}"]`);
+      if (botao) {
+        botao.textContent = capturando.anterior;
+        botao.classList.remove("capturando");
+      }
+      capturando = null;
+      sincronizarControles(ultimaConfig);
+    }
+    function iniciarCaptura(id) {
+      if (capturando) cancelarCaptura();
+      const botao = q(`[data-controle="${id}"]`);
+      capturando = { id, anterior: botao?.textContent ?? "" };
+      if (botao) {
+        botao.textContent = tt(langDe(ultimaConfig), "ui.pressione");
+        botao.classList.add("capturando");
+      }
+    }
+    function tratarCaptura(evento) {
+      if (!capturando) return;
+      const tecla = teclaDoEvento(evento);
+      if (tecla === null) return;
+      if (tecla === ultimaConfig.cfg.kill || tecla === ultimaConfig.cfg.hotkey) return;
+      evento.preventDefault();
+      evento.stopImmediatePropagation();
+      if (tecla === "ESCAPE") {
+        cancelarCaptura();
+        return;
+      }
+      const { id } = capturando;
+      cancelarCaptura();
+      acoes.capturarHotkey(id, tecla);
+    }
+    function copiarCoordenada() {
+      const r = ultimoEstado?.resposta;
+      if (!r || !r.ok || r.lat === null || r.lng === null) return;
+      const texto3 = formatarCoord(r.lat, r.lng, ultimaConfig.loc.decimals);
+      const btn = q("[data-copiar-coord]");
+      const lang = langDe(ultimaConfig);
+      const sinal = (ok) => {
+        if (removido || !btn) return;
+        btn.textContent = ok ? tt(lang, "ui.copiado") : tt(lang, "ui.falhou");
+        btn.dataset.estado = ok ? "ok" : "erro";
+        if (copiarTimer !== null) clearTimeout(copiarTimer);
+        copiarTimer = setTimeout(() => {
+          copiarTimer = null;
+          if (removido) return;
+          btn.textContent = tt(langDe(ultimaConfig), "ui.copiar");
+          delete btn.dataset.estado;
+        }, 1400);
+      };
+      try {
+        const nav = globalThis.navigator;
+        const escrever = nav?.clipboard?.writeText;
+        if (typeof escrever === "function") {
+          void escrever.call(nav?.clipboard, texto3).then(
+            () => sinal(true),
+            () => sinal(false)
+          );
+          return;
+        }
+      } catch {
+      }
+      sinal(false);
+    }
+    function acionarBotao(id) {
+      switch (id) {
+        case "diag.export":
+          acoes.exportarLog();
+          break;
+        case "diag.sel":
+          acoes.inspecionarSeletores();
+          break;
+        case "diag.version":
+          acoes.mostrarVersao();
+          break;
+        case "cfg.reset":
+          cancelarCaptura();
+          acoes.resetarConfig();
+          break;
+      }
+    }
+    const aoClicar = (evento) => {
+      const alvo = evento.target;
+      if (!alvo) return;
+      if (alvo.closest("[data-copiar-coord]")) {
+        copiarCoordenada();
+        return;
+      }
+      const acao = alvo.closest("[data-acao]")?.getAttribute("data-acao");
+      if (acao === "fechar") {
+        acoes.fecharPainel();
+        return;
+      }
+      if (acao === "kill") {
+        acoes.kill();
+        return;
+      }
+      if (acao === "pausa") {
+        acoes.alternarPausa();
+        return;
+      }
+      const preset = alvo.closest("[data-preset]")?.getAttribute("data-preset");
+      if (preset) {
+        acoes.aplicarPreset(preset);
+        return;
+      }
+      if (alvo.closest("[data-copiar-diag]")) {
+        acoes.copiarDiagnostico();
+        return;
+      }
+      const aba = alvo.closest("[data-aba]")?.getAttribute("data-aba");
+      if (aba) {
+        abrirAba(aba);
+        return;
+      }
+      const controle = alvo.closest("[data-controle]");
+      const id = controle?.getAttribute("data-controle");
+      if (!id) return;
+      const spec = CONTROLES.find((c) => c.id === id);
+      if (!spec) return;
+      if (spec.tipo === "button") acionarBotao(id);
+      else if (spec.tipo === "keybind") iniciarCaptura(id);
+    };
+    const aoMudar = (evento) => {
+      const alvo = evento.target;
+      if (alvo && alvo.hasAttribute("data-toggle-avancado")) {
+        modoAvancado = alvo.checked;
+        aplicarModoAvancado();
+        const destino2 = !modoAvancado && ABAS_AVANCADAS.includes(abaAtiva) ? "locator" : abaAtiva;
+        abrirAba(destino2);
+        return;
+      }
+      if (alvo && alvo.hasAttribute("data-idioma")) {
+        acoes.setConfig({ "cfg.lang": alvo.value });
+        return;
+      }
+      if (alvo && alvo.hasAttribute("data-meta-tier")) {
+        renderizarMeta(ultimaConfig);
+        return;
+      }
+      const id = alvo?.getAttribute("data-controle");
+      if (!id) return;
+      const spec = CONTROLES.find((c) => c.id === id);
+      if (!spec) return;
+      if (spec.tipo === "toggle") acoes.setConfig({ [id]: alvo.checked });
+      else if (spec.tipo === "dropdown") acoes.setConfig({ [id]: alvo.value });
+    };
+    const aoInput = (evento) => {
+      const alvo = evento.target;
+      if (alvo && alvo.hasAttribute("data-meta-busca")) {
+        renderizarMeta(ultimaConfig);
+        return;
+      }
+      const id = alvo?.getAttribute("data-controle");
+      if (!id) return;
+      const spec = CONTROLES.find((c) => c.id === id);
+      if (!spec || spec.tipo !== "slider") return;
+      const out = q(`[data-saida="${id}"]`);
+      if (out) out.textContent = `${alvo?.value ?? ""}${spec.unidade ? ` ${spec.unidade}` : ""}`;
+      acoes.setConfig({ [id]: Number(alvo?.value) });
+    };
+    const aoTeclar = (evento) => {
+      if (capturando) tratarCaptura(evento);
+    };
+    shadow.addEventListener("click", aoClicar);
+    shadow.addEventListener("change", aoMudar);
+    shadow.addEventListener("input", aoInput);
+    doc.addEventListener("keydown", aoTeclar, true);
+    aplicarModoAvancado();
+    abrirAba("locator");
+    sincronizarControles(configInicial);
+    renderizarMeta(configInicial);
+    return {
+      host,
+      atualizar,
+      abrir,
+      fechar,
+      alternar,
+      abrirAba,
+      estaAberto: () => painelAberto,
+      estaCapturando: () => capturando !== null,
+      mostrarInspecao(texto3) {
+        inspecaoTexto = texto3.length > 4e3 ? `${texto3.slice(0, 4e3)}\u2026` : texto3;
+        setTexto("[data-inspecao]", inspecaoTexto);
+      },
+      remover() {
+        if (removido) return;
+        removido = true;
+        if (dicaTimer !== null) {
+          clearTimeout(dicaTimer);
+          dicaTimer = null;
+        }
+        if (copiarTimer !== null) {
+          clearTimeout(copiarTimer);
+          copiarTimer = null;
+        }
+        try {
+          doc.removeEventListener("keydown", aoTeclar, true);
+        } catch {
+        }
+        shadow.removeEventListener("click", aoClicar);
+        shadow.removeEventListener("change", aoMudar);
+        shadow.removeEventListener("input", aoInput);
+        host.remove();
+      }
+    };
+  }
+  function baixarTexto(doc, nome, texto3, tipo = "application/json") {
+    try {
+      const BlobCtor = globalThis.Blob;
+      const URLCtor = globalThis.URL;
+      if (!BlobCtor || !URLCtor || typeof URLCtor.createObjectURL !== "function") return false;
+      const blob = new BlobCtor([texto3], { type: tipo });
+      const url = URLCtor.createObjectURL(blob);
+      const a = doc.createElement("a");
+      a.href = url;
+      a.download = nome;
+      a.style.display = "none";
+      (doc.body ?? doc.documentElement).appendChild(a);
+      a.click();
+      a.remove();
+      try {
+        setTimeout(() => URLCtor.revokeObjectURL(url), 1500);
+      } catch {
+      }
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  // src/resolver/pano.ts
+  var CANONICO = /^[A-Za-z0-9_-]{22}$/;
+  var HEX_ASCII = /^(?:[0-9a-fA-F]{2}){22}$/;
+  function decodificarHexAscii(hex) {
+    let saida = "";
+    for (let i = 0; i < hex.length; i += 2) {
+      saida += String.fromCharCode(parseInt(hex.slice(i, i + 2), 16));
+    }
+    return saida;
+  }
+  function normalizePanoId(input) {
+    if (typeof input !== "string" || input.length === 0) return null;
+    if (CANONICO.test(input)) return input;
+    if (!HEX_ASCII.test(input)) return null;
+    const decodificado = decodificarHexAscii(input);
+    return CANONICO.test(decodificado) ? decodificado : null;
+  }
+
+  // src/core/gamestate.ts
+  var OPCOES_PADRAO = {
+    isTeamDuels: false,
+    disableHealing: false,
+    healingRounds: [],
+    maxNumberOfRounds: null,
+    roundTime: null,
+    isRated: null,
+    competitiveGameMode: null,
+    roundsWithoutDamageMultiplier: null,
+    roundWinMultiplierIncrement: null,
+    initialHealth: null,
+    mapSlug: null,
+    mapName: null
+  };
+  function objeto(v) {
+    return v !== null && typeof v === "object" && !Array.isArray(v) ? v : null;
+  }
+  function numero(v) {
+    return typeof v === "number" && Number.isFinite(v) ? v : null;
+  }
+  function texto2(v, max = 160) {
+    if (typeof v !== "string") return null;
+    const t2 = v.trim();
+    return t2 === "" ? null : t2.slice(0, max);
+  }
+  function booleano2(v) {
+    return typeof v === "boolean" ? v : null;
+  }
+  function tentarJson(v) {
+    if (typeof v !== "string") return v;
+    const t2 = v.trim();
+    if (t2 === "" || t2[0] !== "{" && t2[0] !== "[") return v;
+    try {
+      return JSON.parse(t2);
+    } catch {
+      return v;
+    }
+  }
+  function epochDe(v) {
+    if (typeof v === "number" && Number.isFinite(v)) return v > 1e12 ? Math.trunc(v) : null;
+    if (typeof v !== "string" || v.trim() === "") return null;
+    const ms = Date.parse(v);
+    return Number.isFinite(ms) ? ms : null;
+  }
+  function acharEstadoDuelo(raiz) {
+    const duel = objeto(tentarJson(raiz.duel ?? raiz.payload));
+    if (duel !== null) {
+      const estado2 = objeto(duel.state ?? duel.estado);
+      if (estado2 !== null) return estado2;
+    }
+    const estado = objeto(raiz.state ?? raiz.estado);
+    if (estado !== null && (Array.isArray(estado.teams) || Array.isArray(estado.times) || Array.isArray(estado.rounds))) {
+      return estado;
+    }
+    const payload = tentarJson(raiz.payload);
+    const p = objeto(payload);
+    if (p !== null && p !== raiz) {
+      const interno = objeto(p.duel)?.state ?? p.state;
+      const est = objeto(interno);
+      if (est !== null) return est;
+    }
+    return null;
+  }
+  function desembrulhar(bruto, profundidade = 0) {
+    if (profundidade > 8) return null;
+    const valor = tentarJson(bruto);
+    if (Array.isArray(valor)) {
+      for (const item of valor) {
+        const r = desembrulhar(item, profundidade + 1);
+        if (r !== null) return r;
+      }
+      return null;
+    }
+    const obj = objeto(valor);
+    if (obj === null) return null;
+    const codigo = texto2(obj.code ?? obj.codigo ?? obj.event ?? obj.evento, 80);
+    const gameId = texto2(obj.gameId, 80) ?? texto2(objeto(obj.duel)?.gameId, 80) ?? texto2(objeto(objeto(obj.duel)?.state)?.gameId, 80);
+    const estadoDuelo = acharEstadoDuelo(obj);
+    if (estadoDuelo !== null) {
+      return { codigo, gameId, raiz: obj, estadoDuelo };
+    }
+    const payload = tentarJson(obj.payload);
+    if (payload !== obj && payload !== void 0) {
+      const interno = desembrulhar(payload, profundidade + 1);
+      if (interno !== null) {
+        return {
+          codigo: interno.codigo ?? codigo,
+          gameId: interno.gameId ?? gameId,
+          raiz: interno.raiz,
+          estadoDuelo: interno.estadoDuelo
+        };
+      }
+    }
+    if (codigo !== null && /^(Matchmaking|Duel|Subscribed)/i.test(codigo)) {
+      return { codigo, gameId, raiz: obj, estadoDuelo: null };
+    }
+    return null;
+  }
+  function parseOpcoes(estado) {
+    if (estado === null) return { ...OPCOES_PADRAO, healingRounds: [] };
+    const opt = objeto(estado.options) ?? {};
+    const mv = objeto(opt.movementOptions) ?? objeto(estado.movementOptions) ?? {};
+    const mapa = objeto(opt.map) ?? {};
+    const cura = Array.isArray(opt.healingRounds) ? opt.healingRounds.map((n) => numero(n)).filter((n) => n !== null).map((n) => Math.trunc(n)) : [];
+    void mv;
+    return {
+      isTeamDuels: booleano2(opt.isTeamDuels ?? estado.isTeamDuels) === true,
+      disableHealing: booleano2(opt.disableHealing) === true,
+      healingRounds: cura,
+      maxNumberOfRounds: numero(opt.maxNumberOfRounds ?? estado.maxNumberOfRounds),
+      roundTime: numero(opt.roundTime),
+      isRated: booleano2(opt.isRated),
+      competitiveGameMode: texto2(opt.competitiveGameMode, 60),
+      roundsWithoutDamageMultiplier: numero(opt.roundsWithoutDamageMultiplier),
+      roundWinMultiplierIncrement: numero(opt.roundWinMultiplierIncrement),
+      initialHealth: numero(opt.initialHealth ?? estado.initialHealth),
+      mapSlug: texto2(opt.mapSlug ?? mapa.slug, 80),
+      mapName: texto2(mapa.name, 120)
+    };
+  }
+  function parseMovimento(estado) {
+    if (estado === null) return "unknown";
+    const opt = objeto(estado.options) ?? {};
+    const mv = objeto(opt.movementOptions) ?? objeto(estado.movementOptions);
+    if (mv === null) return "unknown";
+    const proibeMover = booleano2(mv.forbidMoving);
+    const proibeZoom = booleano2(mv.forbidZooming);
+    const proibeRot = booleano2(mv.forbidRotating);
+    if (proibeMover === true && proibeZoom === true && proibeRot === true) return "nmpz";
+    if (proibeMover === true) return "nomove";
+    if (proibeMover === false) return "move";
+    return "unknown";
+  }
+  function parseJogador(bruto) {
+    const p = objeto(bruto);
+    if (p === null) return null;
+    const palpites = Array.isArray(p.guesses) ? p.guesses : [];
+    let melhor = null;
+    for (const g of palpites) {
+      const dist = numero(objeto(g)?.distance);
+      if (dist !== null && (melhor === null || dist < melhor)) melhor = dist;
+    }
+    return {
+      playerId: texto2(p.playerId ?? p.id, 80),
+      countryCode: texto2(p.countryCode, 8)?.toUpperCase() ?? null,
+      isSteam: booleano2(p.isSteam) === true,
+      helpRequested: booleano2(p.helpRequested) === true,
+      palpites: palpites.length,
+      melhorErroM: melhor
+    };
+  }
+  function parseResultadoRodada(bruto) {
+    const r = objeto(bruto);
+    if (r === null) return null;
+    return {
+      rodada: numero(r.roundNumber ?? r.rodada),
+      pontos: numero(r.score ?? r.pontos),
+      vidaAntes: numero(r.healthBefore),
+      vidaDepois: numero(r.healthAfter),
+      dano: numero(r.damageDealt),
+      multiplicador: numero(r.multiplier)
+    };
+  }
+  function parseTimes(estado) {
+    if (estado === null) return [];
+    const bruto = Array.isArray(estado.teams) ? estado.teams : Array.isArray(estado.times) ? estado.times : [];
+    const times = [];
+    for (const item of bruto) {
+      const t2 = objeto(item);
+      if (t2 === null) continue;
+      const players = Array.isArray(t2.players) ? t2.players.map((p) => parseJogador(p)).filter((p) => p !== null) : [];
+      const rr = Array.isArray(t2.roundResults) ? t2.roundResults.map((r) => parseResultadoRodada(r)).filter((r) => r !== null) : [];
+      times.push({
+        id: texto2(t2.id, 80),
+        name: texto2(t2.name ?? t2.nome, 40) ?? `time-${times.length + 1}`,
+        health: numero(t2.health ?? t2.vida),
+        currentMultiplier: numero(t2.currentMultiplier ?? t2.multiplier),
+        players,
+        roundResults: rr
+      });
+    }
+    return times;
+  }
+  function parseRodadas(estado) {
+    if (estado === null) return [];
+    const bruto = Array.isArray(estado.rounds) ? estado.rounds : Array.isArray(estado.rodadas) ? estado.rodadas : [];
+    const rodadas = [];
+    for (const item of bruto) {
+      const r = objeto(item);
+      if (r === null) continue;
+      const pano = objeto(r.panorama) ?? objeto(r.panoramaInfo) ?? {};
+      const panoBruto = pano.panoId ?? r.panoId;
+      let panoId = null;
+      if (typeof panoBruto === "string" && panoBruto.trim() !== "") {
+        panoId = normalizePanoId(panoBruto) ?? texto2(panoBruto, 128);
+      }
+      rodadas.push({
+        roundNumber: numero(r.roundNumber ?? r.rodada),
+        panoId,
+        lat: numero(pano.lat),
+        lng: numero(pano.lng),
+        countryCode: texto2(pano.countryCode, 8)?.toUpperCase() ?? null,
+        isHealingRound: booleano2(r.isHealingRound) === true,
+        multiplier: numero(r.multiplier),
+        damageMultiplier: numero(r.damageMultiplier),
+        startTimeMs: epochDe(r.startTime)
+      });
+    }
+    return rodadas;
+  }
+  function parseResultado(estado) {
+    if (estado === null) return null;
+    const r = estado.result;
+    if (typeof r === "string" && r.trim() !== "") return r.trim().slice(0, 80);
+    const obj = objeto(r);
+    if (obj !== null) {
+      const v = obj.winner ?? obj.winningTeamName ?? obj.winningTeamId ?? obj.outcome ?? obj.result;
+      if (typeof v === "string" && v.trim() !== "") return v.trim().slice(0, 80);
+      if (typeof v === "number" && Number.isFinite(v)) return String(v);
+    }
+    return null;
+  }
+  function classificarModo(times, opcoes, status) {
+    if (times.length > 0) {
+      const temDoisPorTime = times.some((t2) => t2.players.length >= 2);
+      if (opcoes.isTeamDuels || temDoisPorTime) return "team-duel";
+      if (times.length === 2) return "solo-duel";
+      return "outro";
+    }
+    if (status !== null) return "outro";
+    return "desconhecido";
+  }
+  function extrairSelecaoMatchmaking(raiz) {
+    const codigo = texto2(raiz.code ?? raiz.codigo, 80) ?? "";
+    const payload = objeto(tentarJson(raiz.payload)) ?? {};
+    if (/^MatchmakingJoined$/i.test(codigo)) {
+      return { emFila: true, modo: "matchmaking", gameId: null };
+    }
+    if (/^MatchmakingMatched$/i.test(codigo)) {
+      return {
+        emFila: false,
+        modo: "matchmaking",
+        gameId: texto2(payload.gameId ?? raiz.gameId, 80)
+      };
+    }
+    return { emFila: false, modo: "desconhecido", gameId: null };
+  }
+  function extrairGameStateV2(bruto, agora = /* @__PURE__ */ new Date()) {
+    const msg = desembrulhar(bruto);
+    if (msg === null) return null;
+    const codigo = msg.codigo ?? "";
+    if (/^Subscribed$/i.test(codigo) && msg.estadoDuelo === null) return null;
+    if (!/^(Duel|Matchmaking)/i.test(codigo) && msg.estadoDuelo === null) return null;
+    const estado = msg.estadoDuelo;
+    const mm = extrairSelecaoMatchmaking(msg.raiz);
+    const opcoes = parseOpcoes(estado);
+    const times = parseTimes(estado);
+    const rodadas = parseRodadas(estado);
+    const status = texto2(estado?.status, 40);
+    const rodadaAtualBruta = numero(estado?.currentRoundNumber);
+    const rodadaAtual = rodadaAtualBruta !== null ? Math.max(0, Math.trunc(rodadaAtualBruta)) : rodadas.length > 0 ? Math.max(...rodadas.map((r) => r.roundNumber ?? 0)) : null;
+    const totalRodadas = opcoes.maxNumberOfRounds !== null && opcoes.maxNumberOfRounds > 0 ? Math.trunc(opcoes.maxNumberOfRounds) : rodadas.length > 0 ? rodadas.length : null;
+    const rodada = rodadaAtual !== null && rodadaAtual > 0 ? rodadas.find((r) => r.roundNumber === rodadaAtual) ?? null : rodadas.at(-1) ?? null;
+    const multiplicadoresTimes = times.map((t2) => t2.currentMultiplier).filter((n) => n !== null);
+    const multiplicadorAtual = multiplicadoresTimes.length > 0 ? multiplicadoresTimes[0] ?? null : rodada?.multiplier ?? null;
+    const modo = mm.emFila || /^Matchmaking/i.test(codigo) ? mm.modo : classificarModo(times, opcoes, status);
+    return {
+      versao: 2,
+      codigo: codigo || "desconhecido",
+      gameId: msg.gameId ?? mm.gameId ?? null,
+      modo,
+      movimento: parseMovimento(estado),
+      status,
+      resultado: parseResultado(estado),
+      emFila: mm.emFila,
+      times,
+      rodadas,
+      rodadaAtual,
+      totalRodadas,
+      rodada,
+      multiplicadorAtual,
+      opcoes,
+      atualizadoEm: agora.toISOString(),
+      epochMs: agora.getTime()
+    };
+  }
+  function mesclarGameStateV2(anterior, novo) {
+    if (anterior === null) return clonarGameStateV2(novo);
+    const mesmoJogo = novo.gameId === null || anterior.gameId === null || novo.gameId === anterior.gameId;
+    if (novo.codigo === "MatchmakingJoined" && anterior.codigo !== "MatchmakingJoined") {
+      return { ...clonarGameStateV2(novo), gameId: null, modo: "matchmaking" };
+    }
+    if (!mesmoJogo) {
+      return clonarGameStateV2(novo);
+    }
+    const temDueloNovo = novo.times.length > 0 || novo.rodadas.length > 0 || novo.status !== null;
+    if (novo.codigo === "MatchmakingJoined" && !temDueloNovo) {
+      return {
+        ...clonarGameStateV2(anterior),
+        ...clonarGameStateV2(novo),
+        times: [],
+        rodadas: [],
+        rodada: null,
+        rodadaAtual: null,
+        totalRodadas: null,
+        multiplicadorAtual: null,
+        status: null,
+        resultado: null,
+        opcoes: { ...OPCOES_PADRAO, healingRounds: [] }
+      };
+    }
+    if (!temDueloNovo) {
+      return {
+        ...clonarGameStateV2(anterior),
+        codigo: novo.codigo,
+        gameId: novo.gameId ?? anterior.gameId,
+        modo: novo.modo !== "desconhecido" ? novo.modo : anterior.modo,
+        emFila: novo.emFila,
+        atualizadoEm: novo.atualizadoEm,
+        epochMs: novo.epochMs
+      };
+    }
+    const base = clonarGameStateV2(anterior);
+    const times = novo.times.length > 0 ? novo.times : base.times;
+    const rodadas = novo.rodadas.length > 0 ? novo.rodadas : base.rodadas;
+    const opcoes = novo.rodadas.length > 0 || novo.times.length > 0 || novo.opcoes.competitiveGameMode !== null ? { ...novo.opcoes } : { ...base.opcoes };
+    const status = novo.status ?? base.status;
+    const modo = classificarModo(times, opcoes, status);
+    const rodadaAtual = novo.rodadaAtual ?? base.rodadaAtual;
+    const totalRodadas = novo.totalRodadas ?? base.totalRodadas;
+    let rodada = novo.rodada;
+    if (rodada === null && rodadaAtual !== null) {
+      rodada = rodadas.find((r) => r.roundNumber === rodadaAtual) ?? null;
+    }
+    if (rodada === null) rodada = base.rodada;
+    const multNovo = novo.times.map((t2) => t2.currentMultiplier).find((n) => n !== null);
+    return {
+      ...base,
+      codigo: novo.codigo,
+      gameId: novo.gameId ?? base.gameId,
+      modo,
+      movimento: novo.movimento !== "unknown" ? novo.movimento : base.movimento,
+      status,
+      resultado: novo.resultado ?? base.resultado,
+      emFila: novo.emFila,
+      times,
+      rodadas,
+      rodadaAtual,
+      totalRodadas,
+      rodada,
+      multiplicadorAtual: multNovo ?? novo.multiplicadorAtual ?? base.multiplicadorAtual,
+      opcoes,
+      atualizadoEm: novo.atualizadoEm,
+      epochMs: novo.epochMs
+    };
+  }
+  function clonarGameStateV2(estado) {
+    return {
+      ...estado,
+      times: estado.times.map((t2) => ({
+        ...t2,
+        players: t2.players.map((p) => ({ ...p })),
+        roundResults: t2.roundResults.map((r) => ({ ...r }))
+      })),
+      rodadas: estado.rodadas.map((r) => ({ ...r })),
+      rodada: estado.rodada ? { ...estado.rodada } : null,
+      opcoes: { ...estado.opcoes, healingRounds: [...estado.opcoes.healingRounds] }
+    };
+  }
+  function resumoGameStateV2(estado) {
+    return {
+      codigo: estado.codigo,
+      gameId: estado.gameId,
+      modo: estado.modo,
+      movimento: estado.movimento,
+      status: estado.status,
+      resultado: estado.resultado,
+      emFila: estado.emFila,
+      rodadaAtual: estado.rodadaAtual,
+      totalRodadas: estado.totalRodadas,
+      multiplicador: estado.multiplicadorAtual,
+      times: estado.times.map((t2) => ({
+        nome: t2.name,
+        vida: t2.health,
+        multiplicador: t2.currentMultiplier,
+        jogadores: t2.players.length
+      })),
+      competitivo: estado.opcoes.competitiveGameMode,
+      ranqueado: estado.opcoes.isRated,
+      semCura: estado.opcoes.disableHealing || estado.opcoes.healingRounds.length === 0,
+      duracaoRodadaS: estado.opcoes.roundTime
+    };
+  }
+
+  // src/core/humanizer.ts
+  var PERFIS_HUMANIZADORES = {
+    move: {
+      modo: "move",
+      offsetMinM: 20,
+      offsetMaxM: 80,
+      caudaProb: 0.08,
+      caudaMinM: 500,
+      caudaMaxM: 3e3,
+      delayMinMs: 1500,
+      delayMaxMs: 6e3,
+      passosMin: 8,
+      passosMax: 25,
+      pressMinMs: 60,
+      pressMaxMs: 140,
+      mouseDuracaoMinMs: 180,
+      mouseDuracaoMaxMs: 520,
+      acoesMin: 1,
+      acoesMax: 3,
+      permiteDrag: true
+    },
+    nomove: {
+      modo: "nomove",
+      offsetMinM: 60,
+      offsetMaxM: 200,
+      caudaProb: 0.06,
+      caudaMinM: 500,
+      caudaMaxM: 3e3,
+      delayMinMs: 1500,
+      delayMaxMs: 6e3,
+      passosMin: 8,
+      passosMax: 25,
+      pressMinMs: 60,
+      pressMaxMs: 140,
+      mouseDuracaoMinMs: 180,
+      mouseDuracaoMaxMs: 520,
+      acoesMin: 1,
+      acoesMax: 2,
+      permiteDrag: false
+    },
+    nmpz: {
+      modo: "nmpz",
+      offsetMinM: 100,
+      offsetMaxM: 400,
+      caudaProb: 0.05,
+      caudaMinM: 500,
+      caudaMaxM: 3e3,
+      delayMinMs: 1500,
+      delayMaxMs: 6e3,
+      passosMin: 8,
+      passosMax: 25,
+      pressMinMs: 60,
+      pressMaxMs: 140,
+      mouseDuracaoMinMs: 180,
+      mouseDuracaoMaxMs: 520,
+      acoesMin: 0,
+      acoesMax: 0,
+      permiteDrag: false
+    }
+  };
+  function limitar(v, min, max) {
+    return Math.min(max, Math.max(min, v));
+  }
+  function rng01(aleatorio) {
+    let r = 0;
+    try {
+      r = aleatorio();
+    } catch {
+      r = 0;
+    }
+    return Number.isFinite(r) ? limitar(r, 0, 1) : 0;
+  }
+  function uniforme(min, max, r) {
+    return min + (max - min) * r;
+  }
+  function normalPadrao(aleatorio) {
+    const u1 = Math.max(1e-9, rng01(aleatorio));
+    const u2 = rng01(aleatorio);
+    return Math.sqrt(-2 * Math.log(u1)) * Math.cos(2 * Math.PI * u2);
+  }
+  function perfilHumanizador(perfil) {
+    if (perfil === "nomove") return PERFIS_HUMANIZADORES.nomove;
+    if (perfil === "nmpz") return PERFIS_HUMANIZADORES.nmpz;
+    return PERFIS_HUMANIZADORES.move;
+  }
+  function resolverPerfilHumano(perfilConfig, modoPano = null, movimento = null) {
+    if (perfilConfig === "move" || perfilConfig === "nomove" || perfilConfig === "nmpz") {
+      return perfilConfig;
+    }
+    const mov = typeof movimento === "string" ? movimento.trim().toLowerCase() : "";
+    if (mov === "nmpz" || mov === "nomove" || mov === "move") return mov;
+    const pano = typeof modoPano === "string" ? modoPano.trim().toLowerCase() : "";
+    if (pano === "nomove" || pano === "nmpz") return pano;
+    return "move";
+  }
+  function sortearOffsetM(perfilBruto, aleatorio = Math.random) {
+    const p = perfilHumanizador(perfilBruto);
+    const rCauda = rng01(aleatorio);
+    const rValor = rng01(aleatorio);
+    const m = rCauda < p.caudaProb ? uniforme(p.caudaMinM, p.caudaMaxM, rValor) : uniforme(p.offsetMinM, p.offsetMaxM, rValor);
+    return Math.max(1, Number(m.toFixed(1)));
+  }
+  var RAIO_M = 63710088e-1;
+  function deslocarPonto(lat, lng, offsetM, bearingRad) {
+    const latBase = limitar(lat * Math.PI / 180, -Math.PI / 2 + 1e-6, Math.PI / 2 - 1e-6);
+    const lngBase = lng * Math.PI / 180;
+    const d = Math.max(0, offsetM) / RAIO_M;
+    if (d === 0) return { lat, lng };
+    const lat2 = Math.asin(
+      Math.sin(latBase) * Math.cos(d) + Math.cos(latBase) * Math.sin(d) * Math.cos(bearingRad)
+    );
+    const lng2 = lngBase + Math.atan2(
+      Math.sin(bearingRad) * Math.sin(d) * Math.cos(latBase),
+      Math.cos(d) - Math.sin(latBase) * Math.sin(lat2)
+    );
+    const latGraus = limitar(lat2 * 180 / Math.PI, -85, 85);
+    let lngGraus = lng2 * 180 / Math.PI;
+    lngGraus = ((lngGraus + 180) % 360 + 360) % 360 - 180;
+    return { lat: Number(latGraus.toFixed(6)), lng: Number(lngGraus.toFixed(6)) };
+  }
+  function sortearPontoHumano(lat, lng, perfilBruto, aleatorio = Math.random) {
+    const perfil = perfilHumanizador(perfilBruto).modo;
+    const offsetM = sortearOffsetM(perfil, aleatorio);
+    const bearingRad = uniforme(0, Math.PI * 2, rng01(aleatorio));
+    let destino = deslocarPonto(lat, lng, offsetM, bearingRad);
+    if (Math.abs(destino.lat - lat) < 1e-7 && Math.abs(destino.lng - lng) < 1e-7) {
+      destino = deslocarPonto(lat, lng, Math.max(offsetM, 1.5), bearingRad + 0.1);
+    }
+    return { lat: destino.lat, lng: destino.lng, offsetM, bearingRad, perfil };
+  }
+  var CEDIDO_OFFSET_MIN_M = 15e5;
+  var CEDIDO_OFFSET_MAX_M = 45e5;
+  function sortearPontoCedido(lat, lng, aleatorio = Math.random) {
+    const offsetM = Math.round(uniforme(CEDIDO_OFFSET_MIN_M, CEDIDO_OFFSET_MAX_M, rng01(aleatorio)));
+    const bearingRad = uniforme(0, Math.PI * 2, rng01(aleatorio));
+    let destino = deslocarPonto(lat, lng, offsetM, bearingRad);
+    if (Math.abs(destino.lat) >= 84.5) {
+      destino = deslocarPonto(lat, lng, offsetM, bearingRad + Math.PI);
+    }
+    return { lat: destino.lat, lng: destino.lng, offsetM, bearingRad };
+  }
+  function sortearAtrasoHumanoMs(perfilBruto, aleatorio = Math.random) {
+    const p = perfilHumanizador(perfilBruto);
+    const mu = Math.log(Math.sqrt(p.delayMinMs * p.delayMaxMs));
+    const sigma = 0.32;
+    const z = normalPadrao(aleatorio);
+    const bruto = Math.exp(mu + sigma * z);
+    return Math.round(limitar(bruto, p.delayMinMs, p.delayMaxMs));
+  }
+  var MARGEM_SEGURANCA_TIMER_S = 2.5;
+  var RESERVA_HOST_CORE_MS = 5500;
+  var DURACAO_POS_PALPITE_PADRAO_S = 15;
+  function interpretarTextoTimer(texto3) {
+    if (typeof texto3 !== "string") return null;
+    const m = texto3.trim().match(/^(\d{1,3}):([0-5]\d)$/);
+    if (m === null) return null;
+    const minutos = Number(m[1]);
+    const segundos = Number(m[2]);
+    if (!Number.isFinite(minutos) || !Number.isFinite(segundos)) return null;
+    return minutos * 60 + segundos;
+  }
+  function planejarOrcamentoTempo(entrada) {
+    const agoraMs = typeof entrada.agoraMs === "number" && Number.isFinite(entrada.agoraMs) ? entrada.agoraMs : Date.now();
+    const margemS = typeof entrada.margemS === "number" && Number.isFinite(entrada.margemS) && entrada.margemS >= 0 ? entrada.margemS : MARGEM_SEGURANCA_TIMER_S;
+    const duracaoS = typeof entrada.duracaoPosPalpiteS === "number" && Number.isFinite(entrada.duracaoPosPalpiteS) && entrada.duracaoPosPalpiteS > 0 ? entrada.duracaoPosPalpiteS : DURACAO_POS_PALPITE_PADRAO_S;
+    let restante = typeof entrada.restanteS === "number" && Number.isFinite(entrada.restanteS) ? entrada.restanteS : null;
+    let origem = restante !== null ? "timer" : "sem-timer";
+    if (typeof entrada.oponentePalpitouMs === "number" && Number.isFinite(entrada.oponentePalpitouMs)) {
+      const decorrido = (agoraMs - entrada.oponentePalpitouMs) / 1e3;
+      if (decorrido >= 0 && decorrido <= duracaoS + 3) {
+        const porOponente = duracaoS - decorrido;
+        if (restante === null || porOponente < restante) {
+          restante = porOponente;
+          origem = "insta-guess";
+        }
+      }
+    }
+    if (restante === null) {
+      return {
+        nivel: "normal",
+        restanteS: null,
+        prazoMs: null,
+        margemS,
+        permiteGestos: true,
+        permiteIntermediarios: true,
+        permiteCamera: true,
+        pausaMaxMs: 2500,
+        motivo: "sem timer ativo"
+      };
+    }
+    restante = Math.max(0, restante);
+    const utilS = restante - margemS;
+    const prazoMs = agoraMs + Math.max(0, Math.round(utilS * 1e3));
+    const nivel = utilS >= 10 ? "normal" : utilS >= 4 ? "pressa" : "emergencia";
+    return {
+      nivel,
+      restanteS: Number(restante.toFixed(2)),
+      prazoMs,
+      margemS,
+      permiteGestos: nivel === "normal",
+      permiteIntermediarios: nivel === "normal",
+      permiteCamera: nivel === "normal",
+      pausaMaxMs: nivel === "normal" ? 2500 : nivel === "pressa" ? 300 : 0,
+      motivo: `${origem} ${restante.toFixed(1)}s \xB7 util ${Math.max(0, utilS).toFixed(1)}s`
+    };
+  }
+
+  // src/core/tela.ts
+  function textoNormalizado(v) {
+    return v.replace(/\s+/g, " ").trim();
+  }
+  function lerTimerRodadaDom(doc) {
+    const d = doc;
+    if (d === null || d === void 0 || typeof d.querySelectorAll !== "function") return null;
+    let lista;
+    try {
+      lista = d.querySelectorAll('[class*="_timer_"]');
+    } catch {
+      return null;
+    }
+    let win = null;
+    try {
+      win = d.defaultView ?? null;
+    } catch {
+      win = null;
+    }
+    for (let i = 0; lista !== null && i < lista.length && i < 12; i++) {
+      const el = lista[i];
+      if (el === void 0 || el === null) continue;
+      const bruto = typeof el.innerText === "string" && el.innerText !== "" ? el.innerText : el.textContent;
+      const texto3 = textoNormalizado(typeof bruto === "string" ? bruto : "").slice(0, 12);
+      const restanteS = interpretarTextoTimer(texto3);
+      if (restanteS === null) continue;
+      try {
+        if (typeof el.getBoundingClientRect === "function") {
+          const r = el.getBoundingClientRect();
+          if (r.width < 4 || r.height < 4) continue;
+        }
+      } catch {
+      }
+      if (win !== null && typeof win.getComputedStyle === "function") {
+        try {
+          const cs = win.getComputedStyle(el);
+          if (cs.display === "none" || cs.visibility === "hidden" || Number(cs.opacity) === 0) continue;
+        } catch {
+        }
+      }
+      return { texto: texto3, restanteS };
+    }
+    return null;
+  }
+
+  // src/core/main.ts
+  var VERSAO_API = VERSAO_CORE;
+  var ID_HOST2 = "gg-core-root";
+  function iniciarCore() {
+    const alvo = globalThis;
+    const existente = alvo.__GG_CORE__;
+    if (existente && existente.versao === VERSAO_CORE) return existente;
+    if (existente && typeof existente.kill === "function") {
+      try {
+        existente.kill();
+      } catch {
+      }
+    }
+    const doc = alvo.document ?? null;
+    try {
+      const antigo = doc?.getElementById(ID_HOST2);
+      if (antigo) antigo.remove();
+    } catch {
+    }
+    let storage = null;
+    try {
+      const s = alvo.localStorage;
+      if (s && typeof s.getItem === "function" && typeof s.setItem === "function") storage = s;
+    } catch {
+      storage = null;
+    }
+    if (!storage) storage = new MemoryStorageCore();
+    let config = carregarConfig(storage);
+    const store = new StoreCore(criarEstado());
+    const historico = new Historico();
+    const filaAuto = [];
+    const frames = [];
+    let ui = null;
+    let listener = null;
+    let timer = null;
+    let jogo = null;
+    let pausadoPlay = false;
+    let resumoAutoplayHost = null;
+    let dicaHudPendente = dicaPendente(storage);
+    function logar(mensagem, ...dados) {
+      if (config.cfg.stealth) return;
+      try {
+        const c = globalThis.console;
+        c?.warn?.(`[gg-core] ${mensagem}`, ...dados);
+      } catch {
+      }
+    }
+    function render() {
+      try {
+        const resumoJogo = jogo ? { ...resumoGameStateV2(jogo), pausadoAutoplay: pausadoPlay } : null;
+        const extras = {
+          frames: frames.length,
+          historico: historico.listar(),
+          jogo: resumoJogo,
+          pausadoAutoplay: pausadoPlay,
+          resumoAutoplay: resumoAutoplayHost,
+          dicaHud: dicaHudPendente && store.estado.ativo && !store.estado.morto ? textoDicaHud(config) : null
+        };
+        ui?.atualizar(store.estado, config, extras);
+      } catch (erro) {
+        logar("render falhou", erro);
+      }
+    }
+    function definir(novo) {
+      store.definir(novo);
+      render();
+    }
+    function contarErroInterno(origem, erro) {
+      logar(`${origem} falhou`, erro);
+      try {
+        const novo = registrarErroInterno(store.estado);
+        store.definir(novo);
+        render();
+        return novo;
+      } catch {
+        return store.estado;
+      }
+    }
+    function registrarHistorico(parcial) {
+      try {
+        historico.adicionar(entradaHistorico(parcial));
+        render();
+      } catch (erro) {
+        logar("historico falhou", erro);
+      }
+    }
+    function cancelarAuto() {
+      if (timer !== null) {
+        try {
+          clearTimeout(timer);
+        } catch {
+        }
+        timer = null;
+      }
+    }
+    function dispararAutoPin(pedido, rodada, fonte) {
+      const fn = globalThis.__ggAutoPin;
+      let modo = "auto-pin";
+      let motivo = "chamado __ggAutoPin";
+      if (typeof fn === "function") {
+        try {
+          fn({ ...pedido });
+        } catch (erro) {
+          logar("__ggAutoPin lancou", erro);
+        }
+      } else {
+        filaAuto.push({ ...pedido });
+        if (filaAuto.length > 20) filaAuto.splice(0, filaAuto.length - 20);
+        modo = "auto-pin-queue";
+        motivo = "sem __ggAutoPin; fila local";
+      }
+      definir(registrarPin(store.estado));
+      registrarHistorico({
+        panoId: pedido.panoId,
+        rodada,
+        lat: pedido.lat,
+        lng: pedido.lng,
+        fonte,
+        auto: modo,
+        motivo
+      });
+      logar(`auto-pin ${pedido.panoId ?? "\u2014"}`, pedido);
+    }
+    function perfilHumanoEfetivo() {
+      return resolverPerfilHumano(config.human.perfil, store.estado.pano?.modo ?? null, jogo?.movimento ?? null);
+    }
+    function agendarAuto(lat, lng, panoId) {
+      cancelarAuto();
+      const humano = config.human.on === true;
+      const perfil = perfilHumanoEfetivo();
+      const atual = store.estado;
+      const rodada = atual.pano?.rodada ?? null;
+      const fonte = atual.resposta?.fonte ?? null;
+      const disparar = () => {
+        try {
+          const agora = store.estado;
+          if (agora.morto || !agora.ativo) return;
+          const decisao = podeDispararAuto(
+            {
+              modo: agora.pano?.modo ?? null,
+              temCoordenada: agora.resposta?.ok === true,
+              panoId: agora.pano?.panoId ?? null
+            },
+            config,
+            panoId
+          );
+          if (decisao.acao !== "auto-pin") {
+            definir(registrarAuto(agora, decisao.acao, decisao.motivo));
+            registrarHistorico({ panoId, rodada, lat, lng, fonte, auto: decisao.acao, motivo: decisao.motivo });
+            return;
+          }
+          const cederLegit = config.play.legit === true && config.play.mode === "solo" && config.play.on === true && resumoAutoplayHost?.legitCedendo === true;
+          let latBase = lat;
+          let lngBase = lng;
+          let cedido = null;
+          if (cederLegit) {
+            cedido = sortearPontoCedido(lat, lng);
+            latBase = cedido.lat;
+            lngBase = cedido.lng;
+            registrarHistorico({
+              panoId,
+              rodada,
+              lat: latBase,
+              lng: lngBase,
+              fonte,
+              auto: "auto-pin-legit-cede",
+              motivo: `palpite cedido a ${Math.round(cedido.offsetM / 1e3)} km do alvo (modo legit)`
+            });
+          }
+          let latFinal = latBase;
+          let lngFinal = lngBase;
+          let offsetM = 0;
+          if (humano && config.human.offset !== false) {
+            const ponto = sortearPontoHumano(latBase, lngBase, perfil);
+            latFinal = ponto.lat;
+            lngFinal = ponto.lng;
+            offsetM = ponto.offsetM;
+          }
+          const pedido = montarPedidoAuto(latFinal, lngFinal, panoId, config);
+          if (humano) {
+            registrarHistorico({
+              panoId,
+              rodada,
+              lat: latFinal,
+              lng: lngFinal,
+              fonte,
+              auto: "auto-pin-humano",
+              motivo: `perfil ${perfil} \xB7 offset ${offsetM} m`
+            });
+          }
+          dispararAutoPin(pedido, rodada, fonte);
+        } catch (erro) {
+          contarErroInterno("auto-pin", erro);
+        }
+      };
+      if (!humano) {
+        const atraso2 = calcularAtrasoMs(config);
+        timer = setTimeout(() => {
+          timer = null;
+          disparar();
+        }, atraso2);
+        registrarHistorico({
+          panoId,
+          rodada,
+          lat,
+          lng,
+          fonte,
+          auto: "auto-pin-agendado",
+          motivo: `delay ${atraso2} ms`
+        });
+        return;
+      }
+      const atraso = sortearAtrasoHumanoMs(perfil);
+      const inicioMs = Date.now();
+      let encurtado = false;
+      const agendarFatia = () => {
+        timer = null;
+        if (store.estado.morto || !store.estado.ativo) return;
+        const agoraMs = Date.now();
+        const restanteEsperaMs = atraso - (agoraMs - inicioMs);
+        if (restanteEsperaMs <= 0) {
+          disparar();
+          return;
+        }
+        let esperaFatiaMs = restanteEsperaMs;
+        let leitura = null;
+        try {
+          leitura = lerTimerRodadaDom(doc);
+        } catch {
+          leitura = null;
+        }
+        if (leitura !== null) {
+          const orcamento = planejarOrcamentoTempo({ restanteS: leitura.restanteS, agoraMs });
+          if (orcamento.prazoMs !== null) {
+            const alvoDisparoMs = orcamento.prazoMs - RESERVA_HOST_CORE_MS;
+            const paraAlvoMs = alvoDisparoMs - agoraMs;
+            if (paraAlvoMs <= 0) {
+              if (!encurtado) {
+                encurtado = true;
+                registrarHistorico({
+                  panoId,
+                  rodada,
+                  lat,
+                  lng,
+                  fonte,
+                  auto: "auto-pin-pressa",
+                  motivo: `timer ${leitura.texto} (${orcamento.nivel}) \xB7 dispara ${Math.max(0, Math.round(restanteEsperaMs))} ms antes`
+                });
+              }
+              disparar();
+              return;
+            }
+            if (paraAlvoMs < esperaFatiaMs) esperaFatiaMs = paraAlvoMs;
+          }
+        }
+        const fatiaMs = Math.max(20, Math.min(250, Math.round(esperaFatiaMs)));
+        timer = setTimeout(agendarFatia, fatiaMs);
+      };
+      agendarFatia();
+      registrarHistorico({
+        panoId,
+        rodada,
+        lat,
+        lng,
+        fonte,
+        auto: "auto-pin-agendado",
+        motivo: `humano ${perfil} \xB7 ${atraso} ms`
+      });
+    }
+    function panoIdDe(entrada) {
+      if (entrada === null || typeof entrada !== "object" || Array.isArray(entrada)) return null;
+      const v = entrada.panoId;
+      if (typeof v !== "string" || v.trim() === "") return null;
+      return v.trim().slice(0, 256);
+    }
+    function definirConfig(patch) {
+      if (store.estado.morto) return clonarConfig(config);
+      try {
+        const antes = config;
+        config = aplicarPatch(config, patch);
+        salvarConfig(storage, config);
+        if (config.loc.on !== true || config.auto.pin !== true || config.auto.delay !== antes.auto.delay || config.auto.jitter !== antes.auto.jitter || config.auto.only_move !== antes.auto.only_move || config.human.on !== antes.human.on || config.human.perfil !== antes.human.perfil || config.play.on !== antes.play.on || config.play.mode !== antes.play.mode || config.play.legit !== antes.play.legit || config.play.legit_mode !== antes.play.legit_mode || config.play.legit_cada !== antes.play.legit_cada) {
+          cancelarAuto();
+        }
+        render();
+      } catch (erro) {
+        contarErroInterno("setConfig", erro);
+      }
+      return clonarConfig(config);
+    }
+    function entregarPano(entrada) {
+      try {
+        const atual = store.estado;
+        if (!atual.ativo || atual.morto) return clonarEstado(atual);
+        const pano = sanitizarPano(entrada);
+        if (!pano) {
+          logar("entregarPano invalido", entrada);
+          return contarErroInterno("entregarPano", "pano invalido");
+        }
+        cancelarAuto();
+        definir(reduzirPano(atual, pano, config.loc.on === true));
+        registrarHistorico({
+          panoId: pano.panoId,
+          rodada: pano.rodada,
+          auto: "pano",
+          motivo: pano.modo ?? null
+        });
+        return clonarEstado(store.estado);
+      } catch (erro) {
+        return contarErroInterno("entregarPano", erro);
+      }
+    }
+    function entregarResposta(entrada) {
+      try {
+        const atual = store.estado;
+        if (!atual.ativo || atual.morto) return clonarEstado(atual);
+        const informado = panoIdDe(entrada);
+        const panoId = informado ?? atual.pano?.panoId ?? null;
+        if (config.loc.on !== true) {
+          registrarHistorico({ panoId, auto: "resposta-ignorada", motivo: "loc.on desligado" });
+          return clonarEstado(atual);
+        }
+        const veredito = respostaAceitavel(atual, informado !== null ? { panoId: informado } : {});
+        if (veredito !== "aceitar") {
+          registrarHistorico({ panoId, auto: `resposta-${veredito}`, motivo: veredito });
+          return clonarEstado(atual);
+        }
+        const resposta = sanitizarResposta(entrada);
+        let novo = reduzirResposta(atual, resposta);
+        let decisao = null;
+        if (config.loc.on === true) {
+          decisao = decidirAutoPano(
+            { modo: novo.pano?.modo ?? null, temCoordenada: resposta.ok },
+            config
+          );
+          novo = registrarAuto(novo, decisao.acao, decisao.motivo);
+        }
+        definir(novo);
+        const palpite = novo.palpite ? { lat: novo.palpite.lat, lng: novo.palpite.lng } : null;
+        const distancia = resposta.ok && resposta.lat !== null && resposta.lng !== null && palpite !== null ? haversineM({ lat: resposta.lat, lng: resposta.lng }, palpite) : null;
+        registrarHistorico({
+          panoId,
+          rodada: novo.pano?.rodada ?? null,
+          lat: resposta.lat,
+          lng: resposta.lng,
+          fonte: resposta.fonte,
+          confianca: resposta.confianca,
+          latencia_ms: resposta.latencia_ms,
+          erro: resposta.erro,
+          palpite,
+          distancia_m: distancia,
+          auto: decisao ? decisao.acao : null,
+          motivo: decisao ? decisao.motivo : null
+        });
+        if (decisao?.acao === "auto-pin" && resposta.ok && resposta.lat !== null && resposta.lng !== null) {
+          agendarAuto(resposta.lat, resposta.lng, panoId);
+        }
+        return clonarEstado(store.estado);
+      } catch (erro) {
+        return contarErroInterno("entregarResposta", erro);
+      }
+    }
+    function entregarOnde(entrada) {
+      try {
+        const atual = store.estado;
+        if (!atual.ativo || atual.morto) return clonarEstado(atual);
+        if (config.loc.on !== true) return clonarEstado(atual);
+        const e = entrada !== null && typeof entrada === "object" && !Array.isArray(entrada) ? entrada : {};
+        const panoId = typeof e.panoId === "string" ? e.panoId.trim() : "";
+        if (panoId === "") return clonarEstado(atual);
+        const panoAtual = atual.pano?.panoId ?? null;
+        if (panoId !== panoAtual) {
+          registrarHistorico({ panoId, rodada: atual.pano?.rodada ?? null, auto: "onde-ignorada", motivo: "stale" });
+          return clonarEstado(atual);
+        }
+        if (atual.resposta === null || !atual.resposta.ok) {
+          registrarHistorico({ panoId, rodada: atual.pano?.rodada ?? null, auto: "onde-ignorada", motivo: "sem-resposta-ok" });
+          return clonarEstado(atual);
+        }
+        const texto3 = sanitizarOnde(e.texto);
+        if (texto3 === null) {
+          registrarHistorico({ panoId, rodada: atual.pano?.rodada ?? null, auto: "onde-ignorada", motivo: "texto-invalido" });
+          return clonarEstado(atual);
+        }
+        const novo = reduzirOnde(atual, panoId, texto3);
+        if (novo === null) return clonarEstado(atual);
+        definir(novo);
+        registrarHistorico({
+          panoId,
+          rodada: novo.pano?.rodada ?? null,
+          lat: novo.resposta?.lat ?? null,
+          lng: novo.resposta?.lng ?? null,
+          fonte: novo.resposta?.fonte ?? null,
+          confianca: novo.resposta?.confianca ?? null,
+          latencia_ms: novo.resposta?.latencia_ms ?? null,
+          auto: "onde",
+          motivo: texto3
+        });
+        return clonarEstado(store.estado);
+      } catch (erro) {
+        return contarErroInterno("entregarOnde", erro);
+      }
+    }
+    function entregarPalpite(entrada, lng) {
+      try {
+        const atual = store.estado;
+        if (!atual.ativo || atual.morto) return clonarEstado(atual);
+        const bruto = entrada !== null && typeof entrada === "object" && !Array.isArray(entrada) ? entrada : { lat: entrada, lng };
+        const palpite = sanitizarPalpite(bruto);
+        if (!palpite) {
+          logar("entregarPalpite invalido", bruto);
+          return clonarEstado(atual);
+        }
+        const novo = reduzirPalpite(atual, palpite);
+        definir(novo);
+        registrarHistorico({
+          panoId: novo.pano?.panoId ?? null,
+          rodada: novo.pano?.rodada ?? null,
+          lat: novo.resposta?.lat ?? null,
+          lng: novo.resposta?.lng ?? null,
+          fonte: novo.resposta?.fonte ?? null,
+          confianca: novo.resposta?.confianca ?? null,
+          latencia_ms: novo.resposta?.latencia_ms ?? null,
+          palpite: { lat: palpite.lat, lng: palpite.lng },
+          distancia_m: novo.resposta?.ok && novo.resposta.lat !== null && novo.resposta.lng !== null ? haversineM(
+            { lat: novo.resposta.lat, lng: novo.resposta.lng },
+            { lat: palpite.lat, lng: palpite.lng }
+          ) : null,
+          auto: palpite.auto ? "palpite-auto" : "palpite",
+          motivo: null
+        });
+        return clonarEstado(store.estado);
+      } catch (erro) {
+        return contarErroInterno("entregarPalpite", erro);
+      }
+    }
+    function sanitizarFrame(evento) {
+      const e = evento !== null && typeof evento === "object" && !Array.isArray(evento) ? evento : {};
+      return {
+        ts: typeof e.ts === "string" && e.ts !== "" ? e.ts : (/* @__PURE__ */ new Date()).toISOString(),
+        tipo: typeof e.tipo === "string" && e.tipo !== "" ? e.tipo.slice(0, 40) : "desconhecido",
+        url: typeof e.url === "string" ? e.url.slice(0, 300) : null,
+        status: typeof e.status === "number" && Number.isFinite(e.status) ? e.status : null
+      };
+    }
+    function entregarFrame(evento) {
+      try {
+        const atual = store.estado;
+        if (!atual.ativo || atual.morto) return clonarEstado(atual);
+        if (config.diag.frames !== true) return clonarEstado(atual);
+        frames.push(sanitizarFrame(evento));
+        if (frames.length > 60) frames.splice(0, frames.length - 60);
+        const novo = registrarFrame(atual);
+        definir(novo);
+        return clonarEstado(novo);
+      } catch (erro) {
+        return contarErroInterno("entregarFrame", erro);
+      }
+    }
+    function exportarLog() {
+      try {
+        const linhas = historico.exportarJsonl();
+        const texto3 = linhas === "" ? `${JSON.stringify({ ts: (/* @__PURE__ */ new Date()).toISOString(), evento: "log-vazio" })}
+` : linhas;
+        const baixou = doc ? baixarTexto(doc, "gg-core-log.jsonl", texto3, "application/x-ndjson") : false;
+        if (baixou) {
+          registrarHistorico({ auto: "log-export", motivo: `${historico.tamanho} entradas` });
+          ui?.mostrarInspecao(`log exportado: ${historico.tamanho} entradas (download)`);
+          return;
+        }
+        let escreveu = null;
+        try {
+          const nav = globalThis.navigator;
+          const w = nav?.clipboard?.writeText;
+          if (typeof w === "function") escreveu = w.call(nav?.clipboard, texto3);
+        } catch {
+          escreveu = null;
+        }
+        if (escreveu !== null && typeof escreveu.then === "function") {
+          escreveu.then(
+            () => {
+              registrarHistorico({ auto: "log-export-clipboard", motivo: `${historico.tamanho} entradas` });
+              ui?.mostrarInspecao(`log exportado: ${historico.tamanho} entradas (clipboard)`);
+            },
+            () => {
+              ui?.mostrarInspecao("falha ao exportar log (sem download/clipboard)");
+            }
+          );
+          return;
+        }
+        logar("exportar log falhou: sem download/clipboard");
+        ui?.mostrarInspecao("falha ao exportar log (sem download/clipboard)");
+      } catch (erro) {
+        contarErroInterno("exportarLog", erro);
+      }
+    }
+    function inspecionarSeletores() {
+      try {
+        if (!doc) {
+          ui?.mostrarInspecao("inspecao: sem document");
+          return;
+        }
+        const nos = doc.querySelectorAll("button,canvas,[data-testid]");
+        const seletores = [];
+        nos.forEach((no) => {
+          if (seletores.length >= 80) return;
+          const el = no;
+          const tag = el.tagName.toLowerCase();
+          const id = el.id !== "" ? `#${el.id}` : "";
+          const testid = el.getAttribute("data-testid");
+          const classe = typeof el.className === "string" && el.className.trim() !== "" ? `.${el.className.trim().split(/\s+/).slice(0, 2).join(".")}` : "";
+          seletores.push(`${tag}${id}${testid !== null ? `[data-testid="${testid}"]` : ""}${classe}`);
+        });
+        const texto3 = `seletores: ${nos.length} (button/canvas/[data-testid])` + (seletores.length > 0 ? `
+${seletores.join("\n")}` : "");
+        ui?.mostrarInspecao(texto3);
+        registrarHistorico({ auto: "diag-sel", motivo: `${nos.length} seletores` });
+        logar(`diag.sel: ${nos.length} seletores`);
+      } catch (erro) {
+        contarErroInterno("inspecionarSeletores", erro);
+      }
+    }
+    function mostrarVersao() {
+      try {
+        ui?.mostrarInspecao(`${resumoVersoes()}
+${resumoAsar()}
+Steam AppID ${STEAM_APPID}`);
+        registrarHistorico({ auto: "diag-version", motivo: "4 versoes + asar" });
+      } catch (erro) {
+        contarErroInterno("mostrarVersao", erro);
+      }
+    }
+    function entregarGameState(frame) {
+      try {
+        const atual = store.estado;
+        if (!atual.ativo || atual.morto) return jogo ? resumoGameStateV2(jogo) : null;
+        const novo = extrairGameStateV2(frame);
+        if (novo === null) return jogo ? resumoGameStateV2(jogo) : null;
+        jogo = mesclarGameStateV2(jogo, novo);
+        render();
+        return resumoGameStateV2(jogo);
+      } catch (erro) {
+        contarErroInterno("entregarGameState", erro);
+        return jogo ? resumoGameStateV2(jogo) : null;
+      }
+    }
+    function alternarPausaAutoplay() {
+      pausadoPlay = !pausadoPlay;
+      try {
+        const motivo = pausadoPlay ? "F7: fila pausada" : "F7: fila retomada";
+        definir(registrarAuto(store.estado, pausadoPlay ? "autoplay-pausado" : "autoplay-retomado", motivo));
+        registrarHistorico({ auto: "autoplay-pausa", motivo });
+      } catch (erro) {
+        contarErroInterno("autoplay-pausa", erro);
+      }
+      return pausadoPlay;
+    }
+    function entregarAutoplay(entrada) {
+      try {
+        const atual = store.estado;
+        if (!atual.ativo || atual.morto) return resumoAutoplayHost ? { ...resumoAutoplayHost } : null;
+        const resumo = sanitizarResumoAutoplay(entrada);
+        if (resumo === null) return resumoAutoplayHost ? { ...resumoAutoplayHost } : null;
+        resumoAutoplayHost = resumo;
+        render();
+        return { ...resumo };
+      } catch (erro) {
+        contarErroInterno("entregarAutoplay", erro);
+        return null;
+      }
+    }
+    function aplicarPresetNaConfig(id) {
+      if (store.estado.morto) return;
+      try {
+        cancelarAuto();
+        config = aplicarPreset(config, id);
+        salvarConfig(storage, config);
+        render();
+      } catch (erro) {
+        contarErroInterno("aplicarPreset", erro);
+      }
+    }
+    function copiarDiagnostico() {
+      try {
+        const texto3 = montarDiagnostico({
+          estado: store.estado,
+          config,
+          autoplay: resumoAutoplayHost,
+          pausadoAutoplay: pausadoPlay,
+          historico: historico.listar()
+        });
+        const falhou = () => {
+          const baixou = doc ? baixarTexto(doc, "gg-diagnostico.txt", texto3, "text/plain") : false;
+          ui?.mostrarInspecao(
+            baixou ? "diagnostico salvo em gg-diagnostico.txt (sem clipboard)" : "falha ao copiar diagnostico (sem clipboard/download)"
+          );
+          if (baixou) registrarHistorico({ auto: "diag-copia", motivo: "diagnostico (download)" });
+        };
+        let escreveu = null;
+        try {
+          const nav = globalThis.navigator;
+          const w = nav?.clipboard?.writeText;
+          if (typeof w === "function") escreveu = w.call(nav?.clipboard, texto3);
+        } catch {
+          escreveu = null;
+        }
+        if (escreveu !== null && typeof escreveu.then === "function") {
+          escreveu.then(
+            () => {
+              ui?.mostrarInspecao("diagnostico copiado para a area de transferencia");
+              registrarHistorico({ auto: "diag-copia", motivo: "diagnostico (clipboard)" });
+            },
+            () => {
+              falhou();
+            }
+          );
+          return;
+        }
+        falhou();
+      } catch (erro) {
+        contarErroInterno("copiarDiagnostico", erro);
+      }
+    }
+    function matar() {
+      if (store.estado.morto) return;
+      cancelarAuto();
+      if (listener) {
+        try {
+          doc?.removeEventListener("keydown", listener, true);
+        } catch {
+        }
+        listener = null;
+      }
+      try {
+        ui?.remover();
+      } catch {
+      }
+      ui = null;
+      definir(aplicarKill(store.estado));
+    }
+    const acoes = {
+      setConfig(patch) {
+        definirConfig(patch);
+      },
+      exportarLog,
+      inspecionarSeletores,
+      mostrarVersao,
+      resetarConfig() {
+        cancelarAuto();
+        config = clonarConfig(CONFIG_PADRAO);
+        salvarConfig(storage, config);
+        render();
+      },
+      fecharPainel() {
+        ui?.fechar();
+      },
+      kill: matar,
+      capturarHotkey(id, tecla) {
+        definirConfig({ [id]: tecla });
+      },
+      aplicarPreset(id) {
+        aplicarPresetNaConfig(id);
+      },
+      alternarPausa() {
+        alternarPausaAutoplay();
+      },
+      copiarDiagnostico,
+      dicaExibida() {
+        dicaHudPendente = false;
+        marcarDicaVista(storage);
+      }
+    };
+    if (doc) {
+      try {
+        ui = criarUi(doc, acoes, config);
+        ui.atualizar(store.estado, config, {
+          frames: 0,
+          historico: [],
+          dicaHud: dicaHudPendente && store.estado.ativo && !store.estado.morto ? textoDicaHud(config) : null
+        });
+        listener = (evento) => {
+          try {
+            if (store.estado.morto) return;
+            const ev = evento;
+            if (ev.repeat) return;
+            const tecla = teclaDoEvento(ev);
+            if (tecla === null) return;
+            if (tecla === config.cfg.kill) {
+              ev.preventDefault();
+              ev.stopPropagation();
+              matar();
+              return;
+            }
+            if (tecla === config.cfg.hotkey) {
+              ev.preventDefault();
+              ev.stopPropagation();
+              ui?.alternar();
+              return;
+            }
+            if (ui?.estaCapturando()) return;
+            if (tecla === "F7") {
+              ev.preventDefault();
+              ev.stopPropagation();
+              alternarPausaAutoplay();
+              return;
+            }
+            if (tecla === "F3") {
+              ev.preventDefault();
+              ev.stopPropagation();
+              definirConfig({ "loc.on": config.loc.on !== true });
+              return;
+            }
+            if (tecla === "F4") {
+              ev.preventDefault();
+              ev.stopPropagation();
+              definirConfig({ "loc.hud": config.loc.hud !== true });
+            }
+          } catch (erro) {
+            contarErroInterno("hotkey", erro);
+          }
+        };
+        doc.addEventListener("keydown", listener, true);
+      } catch (erro) {
+        logar("falha ao montar UI", erro);
+        try {
+          ui?.remover();
+        } catch {
+        }
+        ui = null;
+      }
+    }
+    const api = {
+      versao: VERSAO_CORE,
+      get ativo() {
+        return store.estado.ativo;
+      },
+      get morto() {
+        return store.estado.morto;
+      },
+      entregarPano,
+      entregarResposta,
+      entregarOnde,
+      entregarPalpite,
+      entregarFrame,
+      registrarFrame: entregarFrame,
+      estado() {
+        try {
+          return clonarEstado(store.estado);
+        } catch {
+          return store.estado;
+        }
+      },
+      config() {
+        return clonarConfig(config);
+      },
+      setConfig(patch) {
+        try {
+          return definirConfig(patch);
+        } catch (erro) {
+          contarErroInterno("setConfig", erro);
+          return clonarConfig(config);
+        }
+      },
+      abrirAba(id) {
+        try {
+          ui?.abrirAba(id);
+        } catch {
+        }
+      },
+      abrir() {
+        try {
+          ui?.abrir();
+        } catch {
+        }
+      },
+      fechar() {
+        try {
+          ui?.fechar();
+        } catch {
+        }
+      },
+      toggle() {
+        try {
+          ui?.alternar();
+        } catch {
+        }
+      },
+      kill: matar,
+      get autoPins() {
+        return filaAuto.map((p) => ({ ...p }));
+      },
+      consumirAutoPins() {
+        return filaAuto.splice(0, filaAuto.length);
+      },
+      controles: [...IDS_CONTROLES],
+      historico() {
+        return historico.listar();
+      },
+      entregarGameState,
+      gamestate() {
+        return jogo ? resumoGameStateV2(jogo) : null;
+      },
+      entregarAutoplay,
+      pausadoAutoplay() {
+        return pausadoPlay;
+      },
+      alternarPausaAutoplay
+    };
+    alvo.__GG_CORE__ = api;
+    return api;
+  }
+  iniciarCore();
+})();

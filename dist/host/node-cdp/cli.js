@@ -1,0 +1,573 @@
+#!/usr/bin/env node
+/**
+ * CLI do host Steam via CDP puro. Exit: 0 shutdown gracioso, 1 args invalidos,
+ * 2 CDP inacessivel ou falha de preparacao. Nao usa MCP nem API key.
+ */
+import { pathToFileURL } from "node:url";
+import { iniciarHost } from "./host.js";
+import { ONDE_CHROME_PADRAO, ONDE_PORTA_PADRAO, ONDE_TIMEOUT_PADRAO_MS } from "./onde.js";
+export const USO_HOST = `Uso: node dist/host/node-cdp/cli.js [opcoes]
+  --port <n>                 porta CDP (default 9222)
+  --core <path>              bundle do Core (default dist/core/core.js)
+  --cache-dir <dir>          cache do Resolver (default data/cache)
+  --log-dir <dir>            logs JSONL (default data/logs)
+  --selectors <json>         seletores DOM p/ AUTO (default: data/selectors.json se existir)
+  --duration-ms <n>          duracao maxima em ms; 0 = ate SIGINT (default 0)
+  --connect-timeout-ms <n>   espera pelo CDP em ms (default 15000)
+  --once                     encerra apos entregar 1 pano resolvido
+  --onde / --no-onde         rotulo do Google Maps no HUD (default: ligado)
+  --chrome <exe>             Chrome usado pelo onde (default ${ONDE_CHROME_PADRAO})
+  --maps-port <n>            porta CDP do Chrome aux do onde (default ${ONDE_PORTA_PADRAO})
+  --onde-timeout-ms <n>      timeout de cada consulta do onde em ms (default ${ONDE_TIMEOUT_PADRAO_MS})
+  --auto-pin / --no-auto-pin       arma AUTO-PIN no Core (default: desligado)
+  --auto-submit / --no-auto-submit clica GUESS apos o pino (default: desligado; v1)
+  --auto-only-move / --no-auto-only-move  AUTO so em rodadas Move (default: ligado)
+  --auto-delay <n>           atraso base do AUTO-PIN em ms, 50..3000 (default 400)
+  --auto-jitter <n>          jitter do AUTO-PIN em ms, 0..500 (default 120)
+  --human / --no-human       Humanizer v1: timing/offset/mouse humanos (default: desligado)
+  --human-profile <p>        perfil auto|move|nomove|nmpz (default auto)
+  --probe / --no-probe       sonda de modo: grava WS/DOM/transicoes em probe-*.jsonl
+  --autoplay / --no-autoplay Autoplay Quickplay: fila/ready/requeue (default: desligado)
+  --autoplay-mode <m>        solo|team (default solo)
+  --autoplay-requeue / --no-autoplay-requeue  requeue pos-partida (default: ligado)
+  --autoplay-max-hour <n>    teto de partidas por hora, 1..60 (default 10)
+  --autoplay-cooldown-s <n>  cooldown entre partidas em s, 0..900 (default 60)
+  --autoplay-max-loss <n>    parar apos N derrotas seguidas, 0..10, 0 desliga (default 3)
+  --autoplay-legit / --no-autoplay-legit  modo legit: cede 1 partida por ciclo no Quickplay solo (default: desligado)
+  --autoplay-legit-mode <m>  como contar o ciclo: vitorias|partidas (default vitorias)
+  --autoplay-legit-cada <n>  tamanho do ciclo do modo legit, 1..20 (default 3)
+  --emoji-react / --no-emoji-react  reage com emojis no chat da partida (default: desligado)
+  --emoji-mode <m>           espelhar|gg|aleatorio (default espelhar)
+  --emoji-chance <n>         chance de reagir por emote do oponente, 0..100 (default 50)
+  --emoji-cooldown-s <n>     cooldown minimo entre reacoes em s, 5..120 (default 20)
+  --player-id <id>           playerId proprio (default: descobre no localStorage do jogo)
+  --streamer / --no-streamer modo streamer: HUD/painel limpos (default: desligado)
+  --webhook-url <url>        POST JSON em parada/falhas do autoplay (http/https)
+  --bridge-port <n>          porta local da ponte de chat/automacao em 127.0.0.1 (0 desliga)
+  --bridge-token <t>         token opcional da ponte (header x-bridge-token/Bearer)
+  --dashboard-port <n>       serve dashboard ao vivo em 127.0.0.1:<n> (0 desliga)
+  --snapshots / --no-snapshots  salva PNG+JSON por rodada em data/snapshots (default: desligado)
+  --data-dir <dir>           diretorio de estado/dashboard/snapshots (default data)
+  --help                     mostra esta ajuda`;
+function inteiro(texto, minimo, maximo) {
+    if (!/^\d+$/.test(texto))
+        return null;
+    const n = Number.parseInt(texto, 10);
+    if (!Number.isFinite(n) || n < minimo || n > maximo)
+        return null;
+    return n;
+}
+export function parseArgsHost(argv) {
+    const args = {
+        porta: 9222,
+        corePath: "dist/core/core.js",
+        cacheDir: "data/cache",
+        logDir: "data/logs",
+        selectorsPath: null,
+        durationMs: 0,
+        connectTimeoutMs: 15000,
+        once: false,
+        onde: true,
+        chromePath: ONDE_CHROME_PADRAO,
+        mapsPort: ONDE_PORTA_PADRAO,
+        ondeTimeoutMs: ONDE_TIMEOUT_PADRAO_MS,
+        autoPin: false,
+        autoSubmit: false,
+        autoOnlyMove: true,
+        autoDelay: 400,
+        autoJitter: 120,
+        human: false,
+        humanProfile: "auto",
+        probe: false,
+        autoplay: false,
+        autoplayMode: "solo",
+        autoplayRequeue: true,
+        autoplayMaxHour: 10,
+        autoplayCooldownS: 60,
+        autoplayMaxLoss: 3,
+        autoplayLegit: false,
+        autoplayLegitMode: "vitorias",
+        autoplayLegitCada: 3,
+        emojiReact: false,
+        emojiMode: "espelhar",
+        emojiChance: 50,
+        emojiCooldownS: 20,
+        playerId: null,
+        streamer: false,
+        webhookUrl: null,
+        bridgePort: 0,
+        bridgeToken: null,
+        dashboardPort: 0,
+        snapshots: false,
+        dataDir: "data",
+        help: false,
+    };
+    let i = 0;
+    while (i < argv.length) {
+        const arg = argv[i] ?? "";
+        i++;
+        if (arg === "--help" || arg === "-h") {
+            args.help = true;
+            return { ok: true, args };
+        }
+        if (arg === "--once") {
+            args.once = true;
+            continue;
+        }
+        if (arg === "--onde") {
+            args.onde = true;
+            continue;
+        }
+        if (arg === "--no-onde") {
+            args.onde = false;
+            continue;
+        }
+        if (arg === "--auto-pin") {
+            args.autoPin = true;
+            continue;
+        }
+        if (arg === "--no-auto-pin") {
+            args.autoPin = false;
+            continue;
+        }
+        if (arg === "--auto-submit") {
+            args.autoSubmit = true;
+            continue;
+        }
+        if (arg === "--no-auto-submit") {
+            args.autoSubmit = false;
+            continue;
+        }
+        if (arg === "--auto-only-move") {
+            args.autoOnlyMove = true;
+            continue;
+        }
+        if (arg === "--no-auto-only-move") {
+            args.autoOnlyMove = false;
+            continue;
+        }
+        if (arg === "--human") {
+            args.human = true;
+            continue;
+        }
+        if (arg === "--no-human") {
+            args.human = false;
+            continue;
+        }
+        if (arg === "--probe") {
+            args.probe = true;
+            continue;
+        }
+        if (arg === "--no-probe") {
+            args.probe = false;
+            continue;
+        }
+        if (arg === "--autoplay") {
+            args.autoplay = true;
+            continue;
+        }
+        if (arg === "--no-autoplay") {
+            args.autoplay = false;
+            continue;
+        }
+        if (arg === "--autoplay-legit") {
+            args.autoplayLegit = true;
+            continue;
+        }
+        if (arg === "--no-autoplay-legit") {
+            args.autoplayLegit = false;
+            continue;
+        }
+        if (arg === "--autoplay-requeue") {
+            args.autoplayRequeue = true;
+            continue;
+        }
+        if (arg === "--no-autoplay-requeue") {
+            args.autoplayRequeue = false;
+            continue;
+        }
+        if (arg === "--emoji-react") {
+            args.emojiReact = true;
+            continue;
+        }
+        if (arg === "--no-emoji-react") {
+            args.emojiReact = false;
+            continue;
+        }
+        if (arg === "--streamer") {
+            args.streamer = true;
+            continue;
+        }
+        if (arg === "--no-streamer") {
+            args.streamer = false;
+            continue;
+        }
+        if (arg === "--snapshots") {
+            args.snapshots = true;
+            continue;
+        }
+        if (arg === "--no-snapshots") {
+            args.snapshots = false;
+            continue;
+        }
+        const valor = i < argv.length ? (argv[i] ?? "") : null;
+        const pegar = () => {
+            if (valor === null)
+                return null;
+            i++;
+            return valor;
+        };
+        switch (arg) {
+            case "--port": {
+                const v = pegar();
+                if (v === null)
+                    return { ok: false, erro: "faltou valor para --port" };
+                const n = inteiro(v, 1, 65535);
+                if (n === null)
+                    return { ok: false, erro: `--port invalido: ${v}` };
+                args.porta = n;
+                break;
+            }
+            case "--core": {
+                const v = pegar();
+                if (v === null)
+                    return { ok: false, erro: "faltou valor para --core" };
+                args.corePath = v;
+                break;
+            }
+            case "--cache-dir": {
+                const v = pegar();
+                if (v === null)
+                    return { ok: false, erro: "faltou valor para --cache-dir" };
+                args.cacheDir = v;
+                break;
+            }
+            case "--log-dir": {
+                const v = pegar();
+                if (v === null)
+                    return { ok: false, erro: "faltou valor para --log-dir" };
+                args.logDir = v;
+                break;
+            }
+            case "--selectors": {
+                const v = pegar();
+                if (v === null)
+                    return { ok: false, erro: "faltou valor para --selectors" };
+                args.selectorsPath = v;
+                break;
+            }
+            case "--duration-ms": {
+                const v = pegar();
+                if (v === null)
+                    return { ok: false, erro: "faltou valor para --duration-ms" };
+                const n = inteiro(v, 0, 86_400_000);
+                if (n === null)
+                    return { ok: false, erro: `--duration-ms invalido: ${v}` };
+                args.durationMs = n;
+                break;
+            }
+            case "--connect-timeout-ms": {
+                const v = pegar();
+                if (v === null)
+                    return { ok: false, erro: "faltou valor para --connect-timeout-ms" };
+                const n = inteiro(v, 100, 600_000);
+                if (n === null)
+                    return { ok: false, erro: `--connect-timeout-ms invalido: ${v}` };
+                args.connectTimeoutMs = n;
+                break;
+            }
+            case "--chrome": {
+                const v = pegar();
+                if (v === null)
+                    return { ok: false, erro: "faltou valor para --chrome" };
+                args.chromePath = v;
+                break;
+            }
+            case "--maps-port": {
+                const v = pegar();
+                if (v === null)
+                    return { ok: false, erro: "faltou valor para --maps-port" };
+                const n = inteiro(v, 1, 65535);
+                if (n === null)
+                    return { ok: false, erro: `--maps-port invalido: ${v}` };
+                args.mapsPort = n;
+                break;
+            }
+            case "--auto-delay": {
+                const v = pegar();
+                if (v === null)
+                    return { ok: false, erro: "faltou valor para --auto-delay" };
+                const n = inteiro(v, 50, 3000);
+                if (n === null)
+                    return { ok: false, erro: `--auto-delay invalido: ${v}` };
+                args.autoDelay = n;
+                break;
+            }
+            case "--auto-jitter": {
+                const v = pegar();
+                if (v === null)
+                    return { ok: false, erro: "faltou valor para --auto-jitter" };
+                const n = inteiro(v, 0, 500);
+                if (n === null)
+                    return { ok: false, erro: `--auto-jitter invalido: ${v}` };
+                args.autoJitter = n;
+                break;
+            }
+            case "--human-profile": {
+                const v = pegar();
+                if (v === null)
+                    return { ok: false, erro: "faltou valor para --human-profile" };
+                if (v !== "auto" && v !== "move" && v !== "nomove" && v !== "nmpz") {
+                    return { ok: false, erro: `--human-profile invalido: ${v}` };
+                }
+                args.humanProfile = v;
+                break;
+            }
+            case "--autoplay-mode": {
+                const v = pegar();
+                if (v === null)
+                    return { ok: false, erro: "faltou valor para --autoplay-mode" };
+                if (v !== "solo" && v !== "team") {
+                    return { ok: false, erro: `--autoplay-mode invalido: ${v}` };
+                }
+                args.autoplayMode = v;
+                break;
+            }
+            case "--autoplay-max-hour": {
+                const v = pegar();
+                if (v === null)
+                    return { ok: false, erro: "faltou valor para --autoplay-max-hour" };
+                const n = inteiro(v, 1, 60);
+                if (n === null)
+                    return { ok: false, erro: `--autoplay-max-hour invalido: ${v}` };
+                args.autoplayMaxHour = n;
+                break;
+            }
+            case "--autoplay-cooldown-s": {
+                const v = pegar();
+                if (v === null)
+                    return { ok: false, erro: "faltou valor para --autoplay-cooldown-s" };
+                const n = inteiro(v, 0, 900);
+                if (n === null)
+                    return { ok: false, erro: `--autoplay-cooldown-s invalido: ${v}` };
+                args.autoplayCooldownS = n;
+                break;
+            }
+            case "--autoplay-max-loss": {
+                const v = pegar();
+                if (v === null)
+                    return { ok: false, erro: "faltou valor para --autoplay-max-loss" };
+                const n = inteiro(v, 0, 10);
+                if (n === null)
+                    return { ok: false, erro: `--autoplay-max-loss invalido: ${v}` };
+                args.autoplayMaxLoss = n;
+                break;
+            }
+            case "--autoplay-legit-mode": {
+                const v = pegar();
+                if (v === null)
+                    return { ok: false, erro: "faltou valor para --autoplay-legit-mode" };
+                if (v !== "vitorias" && v !== "partidas") {
+                    return { ok: false, erro: `--autoplay-legit-mode invalido: ${v}` };
+                }
+                args.autoplayLegitMode = v;
+                break;
+            }
+            case "--autoplay-legit-cada": {
+                const v = pegar();
+                if (v === null)
+                    return { ok: false, erro: "faltou valor para --autoplay-legit-cada" };
+                const n = inteiro(v, 1, 20);
+                if (n === null)
+                    return { ok: false, erro: `--autoplay-legit-cada invalido: ${v}` };
+                args.autoplayLegitCada = n;
+                break;
+            }
+            case "--onde-timeout-ms": {
+                const v = pegar();
+                if (v === null)
+                    return { ok: false, erro: "faltou valor para --onde-timeout-ms" };
+                const n = inteiro(v, 500, 120_000);
+                if (n === null)
+                    return { ok: false, erro: `--onde-timeout-ms invalido: ${v}` };
+                args.ondeTimeoutMs = n;
+                break;
+            }
+            case "--emoji-mode": {
+                const v = pegar();
+                if (v === null)
+                    return { ok: false, erro: "faltou valor para --emoji-mode" };
+                if (v !== "espelhar" && v !== "gg" && v !== "aleatorio") {
+                    return { ok: false, erro: `--emoji-mode invalido: ${v}` };
+                }
+                args.emojiMode = v;
+                break;
+            }
+            case "--emoji-chance": {
+                const v = pegar();
+                if (v === null)
+                    return { ok: false, erro: "faltou valor para --emoji-chance" };
+                const n = inteiro(v, 0, 100);
+                if (n === null)
+                    return { ok: false, erro: `--emoji-chance invalido: ${v}` };
+                args.emojiChance = n;
+                break;
+            }
+            case "--emoji-cooldown-s": {
+                const v = pegar();
+                if (v === null)
+                    return { ok: false, erro: "faltou valor para --emoji-cooldown-s" };
+                const n = inteiro(v, 5, 120);
+                if (n === null)
+                    return { ok: false, erro: `--emoji-cooldown-s invalido: ${v}` };
+                args.emojiCooldownS = n;
+                break;
+            }
+            case "--player-id": {
+                const v = pegar();
+                if (v === null)
+                    return { ok: false, erro: "faltou valor para --player-id" };
+                if (!/^[A-Za-z0-9_-]{8,64}$/.test(v))
+                    return { ok: false, erro: `--player-id invalido: ${v}` };
+                args.playerId = v;
+                break;
+            }
+            case "--webhook-url": {
+                const v = pegar();
+                if (v === null)
+                    return { ok: false, erro: "faltou valor para --webhook-url" };
+                let u;
+                try {
+                    u = new URL(v);
+                }
+                catch {
+                    return { ok: false, erro: `--webhook-url invalido: ${v}` };
+                }
+                if (u.protocol !== "http:" && u.protocol !== "https:") {
+                    return { ok: false, erro: `--webhook-url invalido: ${v}` };
+                }
+                args.webhookUrl = v.trim();
+                break;
+            }
+            case "--bridge-port": {
+                const v = pegar();
+                if (v === null)
+                    return { ok: false, erro: "faltou valor para --bridge-port" };
+                const n = inteiro(v, 0, 65535);
+                if (n === null)
+                    return { ok: false, erro: `--bridge-port invalido: ${v}` };
+                args.bridgePort = n;
+                break;
+            }
+            case "--bridge-token": {
+                const v = pegar();
+                if (v === null)
+                    return { ok: false, erro: "faltou valor para --bridge-token" };
+                if (!/^[\x21-\x7e]{1,128}$/.test(v))
+                    return { ok: false, erro: `--bridge-token invalido` };
+                args.bridgeToken = v;
+                break;
+            }
+            case "--dashboard-port": {
+                const v = pegar();
+                if (v === null)
+                    return { ok: false, erro: "faltou valor para --dashboard-port" };
+                const n = inteiro(v, 0, 65535);
+                if (n === null)
+                    return { ok: false, erro: `--dashboard-port invalido: ${v}` };
+                args.dashboardPort = n;
+                break;
+            }
+            case "--data-dir": {
+                const v = pegar();
+                if (v === null)
+                    return { ok: false, erro: "faltou valor para --data-dir" };
+                if (v.trim() === "" || v.length > 260)
+                    return { ok: false, erro: `--data-dir invalido: ${v}` };
+                args.dataDir = v.trim();
+                break;
+            }
+            default:
+                return { ok: false, erro: `argumento desconhecido: ${arg}` };
+        }
+    }
+    return { ok: true, args };
+}
+async function main() {
+    const lido = parseArgsHost(process.argv.slice(2));
+    if (!lido.ok) {
+        console.error(`host: ${lido.erro}`);
+        console.error(USO_HOST);
+        process.exitCode = 1;
+        return;
+    }
+    const { args } = lido;
+    if (args.help) {
+        console.log(USO_HOST);
+        return;
+    }
+    const ctrl = new AbortController();
+    const parar = () => {
+        ctrl.abort();
+    };
+    process.once("SIGINT", parar);
+    process.once("SIGTERM", parar);
+    const resultado = await iniciarHost({
+        porta: args.porta,
+        corePath: args.corePath,
+        cacheDir: args.cacheDir,
+        logDir: args.logDir,
+        selectorsPath: args.selectorsPath,
+        durationMs: args.durationMs,
+        connectTimeoutMs: args.connectTimeoutMs,
+        once: args.once,
+        onde: args.onde,
+        chromePath: args.chromePath,
+        mapsPort: args.mapsPort,
+        ondeTimeoutMs: args.ondeTimeoutMs,
+        autoPin: args.autoPin,
+        autoSubmit: args.autoSubmit,
+        autoOnlyMove: args.autoOnlyMove,
+        autoDelay: args.autoDelay,
+        autoJitter: args.autoJitter,
+        human: args.human,
+        humanProfile: args.humanProfile,
+        probe: args.probe,
+        autoplay: args.autoplay,
+        autoplayMode: args.autoplayMode,
+        autoplayRequeue: args.autoplayRequeue,
+        autoplayMaxHour: args.autoplayMaxHour,
+        autoplayCooldownS: args.autoplayCooldownS,
+        autoplayMaxLoss: args.autoplayMaxLoss,
+        autoplayLegit: args.autoplayLegit,
+        autoplayLegitMode: args.autoplayLegitMode,
+        autoplayLegitCada: args.autoplayLegitCada,
+        emojiReact: args.emojiReact,
+        emojiMode: args.emojiMode,
+        emojiChance: args.emojiChance,
+        emojiCooldownS: args.emojiCooldownS,
+        playerId: args.playerId,
+        streamer: args.streamer,
+        webhookUrl: args.webhookUrl,
+        bridgePort: args.bridgePort,
+        bridgeToken: args.bridgeToken,
+        dashboardPort: args.dashboardPort,
+        snapshots: args.snapshots,
+        dataDir: args.dataDir,
+        sinal: ctrl.signal,
+    });
+    process.removeListener("SIGINT", parar);
+    process.removeListener("SIGTERM", parar);
+    if (resultado.codigo !== 0) {
+        console.error(`host: ${resultado.motivo ?? "falha"}`);
+    }
+    else {
+        const log = resultado.logArquivo !== null ? ` log=${resultado.logArquivo}` : "";
+        console.log(`host: encerrado panos=${resultado.panos} entregues=${resultado.entregues} ondes=${resultado.ondes} autoPins=${resultado.autoPins}${log}`);
+    }
+    process.exitCode = resultado.codigo;
+}
+const entrada = process.argv[1];
+if (entrada !== undefined && import.meta.url === pathToFileURL(entrada).href) {
+    await main();
+}

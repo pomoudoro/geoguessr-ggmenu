@@ -1,0 +1,1768 @@
+/**
+ * Núcleo puro do Core: tipos, configuração dos 26 controles,
+ * AUTO, geo/haversine/Web Mercator, histórico e reducer do estado.
+ *
+ * Browser-safe e sem DOM: nada aqui importa `node:*`, toca `process`, `window`
+ * ou `document`. O DOM vive em `ui.ts`; o bootstrap/API em `main.ts`.
+ *
+ * Fontes alinhadas ao contrato keyless do Resolver (`src/resolver/contract.ts`):
+ * `keyless-rpc` (rota B sem API key, confiança 0.9) e `manual` (0.5).
+ * `cache` existe só no dropdown do overlay como indicador de origem — o
+ * menu.json legado lista a fonte metadata, `cache` e `manual`; aqui a fonte de rede
+ * é sempre keyless, então o default é `keyless-rpc` (divergência documentada).
+ */
+import { normalizarIdioma, t } from "./i18n.js";
+export const VERSAO_CORE = "1.2.0";
+export const CHAVE_CONFIG = "gg_core_cfg_v1";
+/** Marca que a dica de primeira sessão do HUD já foi exibida. */
+export const CHAVE_DICA = "gg_core_dica_v1";
+/** Duração da dica de primeira sessão no HUD (~10 s). */
+export const DICA_MS = 10_000;
+export const FONTES_UI = ["keyless-rpc", "manual", "cache"];
+export const ESTILOS_MAPA = ["pin", "circle", "crosshair"];
+export const PERFIS_HUMANO = ["auto", "move", "nomove", "nmpz"];
+export const MODOS_AUTOPLAY_CORE = ["solo", "team"];
+export const MODOS_LEGIT_CORE = ["vitorias", "partidas"];
+export const MODOS_CUSTOM = ["espelhar", "gg", "aleatorio"];
+export const CONFIG_PADRAO = {
+    loc: {
+        on: true,
+        source: "keyless-rpc",
+        cache: true,
+        ttl: 24,
+        confirm: true,
+        hud: true,
+        decimals: 5,
+        country: true,
+    },
+    map: {
+        marker: true,
+        line: true,
+        dist: true,
+        zoom: 3,
+        style: "crosshair",
+    },
+    auto: {
+        pin: false,
+        submit: false,
+        only_move: true,
+        delay: 400,
+        jitter: 120,
+    },
+    human: {
+        on: false,
+        perfil: "auto",
+        offset: true,
+        mouse: true,
+        actions: true,
+        max_daily: 30,
+    },
+    play: {
+        on: false,
+        mode: "solo",
+        requeue: true,
+        max_hour: 10,
+        cooldown_s: 60,
+        max_loss: 3,
+        legit: false,
+        legit_mode: "vitorias",
+        legit_cada: 3,
+    },
+    custom: {
+        on: false,
+        mode: "espelhar",
+        chance: 50,
+        cooldown_s: 20,
+    },
+    diag: {
+        frames: false,
+    },
+    cfg: {
+        hotkey: "RSHIFT",
+        kill: "F9",
+        stealth: true,
+        streamer: false,
+        lang: "pt",
+    },
+};
+export function clonarConfig(config) {
+    return {
+        loc: { ...config.loc },
+        map: { ...config.map },
+        auto: { ...config.auto },
+        human: { ...config.human },
+        play: { ...config.play },
+        custom: { ...config.custom },
+        diag: { ...config.diag },
+        cfg: { ...config.cfg },
+    };
+}
+export const CONTROLES = [
+    { id: "loc.on", aba: "locator", tipo: "toggle", rotulo: "Resolver pano", padrao: true, hotkey: "F3", nota: "panoId da rodada" },
+    { id: "loc.source", aba: "locator", tipo: "dropdown", rotulo: "Fonte", opcoes: FONTES_UI, padrao: "keyless-rpc", nota: "keyless e a unica fonte de rede" },
+    { id: "loc.cache", aba: "locator", tipo: "toggle", rotulo: "Cache por panoId", padrao: true },
+    { id: "loc.ttl", aba: "locator", tipo: "slider", rotulo: "TTL", min: 1, max: 168, step: 1, unidade: "h", padrao: 24 },
+    { id: "loc.confirm", aba: "locator", tipo: "toggle", rotulo: "Confirmar pano", padrao: true },
+    { id: "loc.hud", aba: "locator", tipo: "toggle", rotulo: "HUD do pano", padrao: true, hotkey: "F4" },
+    { id: "loc.decimals", aba: "locator", tipo: "dropdown", rotulo: "Casas decimais", opcoes: ["4", "5", "6"], padrao: 5 },
+    { id: "loc.country", aba: "locator", tipo: "toggle", rotulo: "Pais", padrao: true },
+    { id: "map.marker", aba: "mapa", tipo: "toggle", rotulo: "Marcador", padrao: true },
+    { id: "map.line", aba: "mapa", tipo: "toggle", rotulo: "Linha do palpite", padrao: true },
+    { id: "map.dist", aba: "mapa", tipo: "toggle", rotulo: "Distancia", padrao: true },
+    { id: "map.zoom", aba: "mapa", tipo: "slider", rotulo: "Zoom", min: 1, max: 6, step: 1, padrao: 3 },
+    { id: "map.style", aba: "mapa", tipo: "dropdown", rotulo: "Estilo", opcoes: ESTILOS_MAPA, padrao: "crosshair" },
+    { id: "auto.pin", aba: "auto", tipo: "toggle", rotulo: "Marcar palpite", padrao: false },
+    { id: "auto.submit", aba: "auto", tipo: "toggle", rotulo: "Enviar palpite", detalhe: "clica GUESS automaticamente", padrao: false },
+    { id: "auto.only_move", aba: "auto", tipo: "toggle", rotulo: "So em movimento", padrao: true },
+    { id: "auto.delay", aba: "auto", tipo: "slider", rotulo: "Atraso", min: 50, max: 3000, step: 50, unidade: "ms", padrao: 400 },
+    { id: "auto.jitter", aba: "auto", tipo: "slider", rotulo: "Jitter", min: 0, max: 500, step: 10, unidade: "ms", padrao: 120 },
+    { id: "human.on", aba: "human", tipo: "toggle", rotulo: "Humanizer", padrao: false, nota: "operacao: timing/offset/mouse humanos" },
+    { id: "human.perfil", aba: "human", tipo: "dropdown", rotulo: "Perfil", opcoes: PERFIS_HUMANO, padrao: "auto" },
+    { id: "human.offset", aba: "human", tipo: "toggle", rotulo: "Offset espacial", padrao: true },
+    { id: "human.mouse", aba: "human", tipo: "toggle", rotulo: "Mouse Bezier", padrao: true },
+    { id: "human.actions", aba: "human", tipo: "toggle", rotulo: "Pan/zoom/drag", padrao: true },
+    { id: "human.max_daily", aba: "human", tipo: "slider", rotulo: "Max partidas/dia", min: 1, max: 200, step: 1, padrao: 30 },
+    { id: "play.on", aba: "play", tipo: "toggle", rotulo: "Autoplay Quickplay", padrao: false, nota: "F7 pausa/retoma a fila" },
+    { id: "play.mode", aba: "play", tipo: "dropdown", rotulo: "Modo", opcoes: MODOS_AUTOPLAY_CORE, padrao: "solo" },
+    { id: "play.requeue", aba: "play", tipo: "toggle", rotulo: "Requeue pos-partida", padrao: true },
+    { id: "play.max_hour", aba: "play", tipo: "slider", rotulo: "Max partidas/hora", min: 1, max: 60, step: 1, padrao: 10 },
+    { id: "play.cooldown_s", aba: "play", tipo: "slider", rotulo: "Cooldown", min: 0, max: 900, step: 10, unidade: "s", padrao: 60 },
+    { id: "play.max_loss", aba: "play", tipo: "slider", rotulo: "Parar apos derrotas", min: 0, max: 10, step: 1, padrao: 3 },
+    { id: "play.legit", aba: "play", tipo: "toggle", rotulo: "Modo legit", padrao: false, nota: "so Quickplay solo: cede 1 partida por ciclo" },
+    { id: "play.legit_mode", aba: "play", tipo: "dropdown", rotulo: "Legit por", opcoes: MODOS_LEGIT_CORE, padrao: "vitorias" },
+    { id: "play.legit_cada", aba: "play", tipo: "slider", rotulo: "Ceder a cada", min: 1, max: 20, step: 1, padrao: 3 },
+    { id: "custom.on", aba: "custom", tipo: "toggle", rotulo: "Reagir no chat", padrao: false, nota: "emoji no chat da partida (CUSTOM)" },
+    { id: "custom.mode", aba: "custom", tipo: "dropdown", rotulo: "Modo", opcoes: MODOS_CUSTOM, padrao: "espelhar" },
+    { id: "custom.chance", aba: "custom", tipo: "slider", rotulo: "Chance", min: 0, max: 100, step: 5, unidade: "%", padrao: 50 },
+    { id: "custom.cooldown_s", aba: "custom", tipo: "slider", rotulo: "Cooldown", min: 5, max: 120, step: 5, unidade: "s", padrao: 20 },
+    { id: "diag.frames", aba: "diag", tipo: "toggle", rotulo: "Frames de rede", padrao: false },
+    { id: "diag.export", aba: "diag", tipo: "button", rotulo: "Exportar log" },
+    { id: "diag.sel", aba: "diag", tipo: "button", rotulo: "Inspecionar seletores" },
+    { id: "diag.version", aba: "diag", tipo: "button", rotulo: "Versao do app" },
+    { id: "cfg.hotkey", aba: "cfg", tipo: "keybind", rotulo: "Atalho do menu", padrao: "RSHIFT" },
+    { id: "cfg.kill", aba: "cfg", tipo: "keybind", rotulo: "Atalho de kill switch", padrao: "F9" },
+    { id: "cfg.stealth", aba: "cfg", tipo: "toggle", rotulo: "Suprimir excecao", padrao: true },
+    { id: "cfg.streamer", aba: "cfg", tipo: "toggle", rotulo: "Modo streamer", padrao: false, nota: "limpa HUD/painel da tela" },
+    { id: "cfg.reset", aba: "cfg", tipo: "button", rotulo: "Resetar preferencias" },
+];
+export const IDS_CONTROLES = CONTROLES.map((c) => c.id);
+export const CONTROLES_EDITAVEIS = CONTROLES.filter((c) => c.tipo !== "button");
+export const CONTROLES_BOTOES = CONTROLES.filter((c) => c.tipo === "button");
+export const ABAS = [
+    { id: "locator", label: "LOCATOR" },
+    { id: "mapa", label: "MAPA" },
+    { id: "auto", label: "AUTO" },
+    { id: "human", label: "HUMAN" },
+    { id: "play", label: "PLAY" },
+    { id: "custom", label: "CUSTOM" },
+    { id: "meta", label: "META" },
+    { id: "diag", label: "DIAG" },
+    { id: "cfg", label: "CFG" },
+];
+/** Aba de estudo (tier list), fora dos blocos de automacao e sem controles. */
+export const ABAS_ESTUDO = ["meta"];
+export const NOTAS_ABA = {
+    locator: "fonte unica keyless (GetMetadata, sem API key); cache e indicador de origem",
+    mapa: "projecao Web Mercator local; distancia haversine; sem tiles/rede",
+    auto: "defaults desligados; only_move exige modo move; validacao no servidor",
+    human: "perfis move/nomove/nmpz: offset 20-400 m + cauda rara, timing 1.5-6 s, mouse Bezier, pan/zoom/drag",
+    play: "Quickplay solo/team: fila, ready-check, requeue com cooldown, teto por hora e parada por derrotas; modo legit cede 1 partida por ciclo (N vitorias ou N partidas); F7 pausa",
+    custom: "emojis no chat da partida: espelhar o oponente, mandar GG ou aleatorio; nunca durante pressa/emergencia",
+    meta: "dados locais de estudo (sem rede); tiers S/A/B/C sao referencia rapida, nao regra absoluta",
+    diag: "4 versoes medidas; asar sha256; export JSONL do historico",
+    cfg: "preferencias em localStorage gg_core_cfg_v1; RShift painel, F9 kill; streamer limpa HUD/painel",
+};
+// ---------------------------------------------------------------------------
+// Validação e merge de configuração
+// ---------------------------------------------------------------------------
+const FONTES_SET = new Set(FONTES_UI);
+const ESTILOS_SET = new Set(ESTILOS_MAPA);
+const TECLA_VALIDA = /^(F([1-9]|1[0-2])|[A-Z0-9]|ARROW(UP|DOWN|LEFT|RIGHT)|SPACE|ESCAPE|TAB|ENTER|BACKSPACE|DELETE|HOME|END|PAGEUP|PAGEDOWN|INSERT|RSHIFT|LSHIFT)$/;
+const ALIASES_TECLA = {
+    ESC: "ESCAPE",
+    DEL: "DELETE",
+    INS: "INSERT",
+    PGUP: "PAGEUP",
+    PGDN: "PAGEDOWN",
+    // Shift esquerdo/direito: `event.key` é só "Shift"; o lado vem de `event.code`.
+    SHIFTRIGHT: "RSHIFT",
+    RIGHTSHIFT: "RSHIFT",
+    SHIFTLEFT: "LSHIFT",
+    LEFTSHIFT: "LSHIFT",
+};
+function texto(v) {
+    if (typeof v !== "string")
+        return null;
+    const t = v.trim();
+    return t === "" ? null : t;
+}
+function booleano(v) {
+    return typeof v === "boolean" ? v : null;
+}
+export function normalizarSlider(v, min, max, step) {
+    let n = null;
+    if (typeof v === "number" && Number.isFinite(v))
+        n = v;
+    else if (typeof v === "string" && v.trim() !== "") {
+        const p = Number(v);
+        if (Number.isFinite(p))
+            n = p;
+    }
+    if (n === null)
+        return null;
+    const limitado = Math.min(max, Math.max(min, n));
+    const passos = Math.round((limitado - min) / step);
+    const snapped = min + passos * step;
+    return Math.min(max, Math.max(min, Number(snapped.toFixed(6))));
+}
+export function normalizarFonte(v) {
+    const t = texto(v);
+    return t !== null && FONTES_SET.has(t) ? t : null;
+}
+export function normalizarEstilo(v) {
+    const t = texto(v);
+    return t !== null && ESTILOS_SET.has(t) ? t : null;
+}
+export function normalizarPerfilHumano(v) {
+    const t = texto(v);
+    if (t === null)
+        return null;
+    return PERFIS_HUMANO.includes(t) ? t : null;
+}
+export function normalizarModoAutoplay(v) {
+    const t = texto(v);
+    if (t === null)
+        return null;
+    return MODOS_AUTOPLAY_CORE.includes(t) ? t : null;
+}
+export function normalizarModoCustom(v) {
+    const t = texto(v);
+    if (t === null)
+        return null;
+    return MODOS_CUSTOM.includes(t) ? t : null;
+}
+export function normalizarModoLegit(v) {
+    const t = texto(v);
+    if (t === null)
+        return null;
+    return MODOS_LEGIT_CORE.includes(t) ? t : null;
+}
+export function normalizarDecimais(v) {
+    const n = typeof v === "number"
+        ? v
+        : typeof v === "string" && v.trim() !== ""
+            ? Number(v)
+            : Number.NaN;
+    return n === 4 || n === 5 || n === 6 ? n : null;
+}
+export function normalizarTecla(v) {
+    if (typeof v !== "string")
+        return null;
+    if (v === " ")
+        return "SPACE";
+    const t = v.trim();
+    if (t === "")
+        return null;
+    const k = t.toUpperCase();
+    const alias = ALIASES_TECLA[k] ?? k;
+    return alias.length <= 24 && TECLA_VALIDA.test(alias) ? alias : null;
+}
+/**
+ * Traduz um evento de teclado para a tecla canônica da config. Para Shift puro
+ * (`event.key === "Shift"`), usa `event.code` para distinguir RShift/LShift.
+ */
+export function teclaDoEvento(evento) {
+    if (!evento)
+        return null;
+    const key = typeof evento.key === "string" ? evento.key : "";
+    const code = typeof evento.code === "string" ? evento.code : "";
+    if (key === "Shift" || key === "ShiftRight" || key === "ShiftLeft") {
+        if (code === "ShiftRight")
+            return "RSHIFT";
+        if (code === "ShiftLeft")
+            return "LSHIFT";
+    }
+    return normalizarTecla(evento.key);
+}
+/** Rótulo curto para a UI (ex.: `RSHIFT` → `RShift`); demais teclas ficam como estão. */
+export function rotuloTecla(tecla) {
+    const k = normalizarTecla(tecla);
+    if (k === "RSHIFT")
+        return "RShift";
+    if (k === "LSHIFT")
+        return "LShift";
+    return k ?? tecla;
+}
+/**
+ * `true` quando a tecla não pode ser gravada como keybind: inválida, reservada
+ * pelo menu (F3 loc.on, F4 HUD) ou igual à outra keybind.
+ */
+export function teclaConflita(tecla, alvo, cfg) {
+    const k = normalizarTecla(tecla);
+    if (k === null)
+        return true;
+    if (k === "F3" || k === "F4")
+        return true;
+    return k === (alvo === "cfg.hotkey" ? cfg.cfg.kill : cfg.cfg.hotkey);
+}
+export function lerControle(config, id) {
+    switch (id) {
+        case "loc.on": return config.loc.on;
+        case "loc.source": return config.loc.source;
+        case "loc.cache": return config.loc.cache;
+        case "loc.ttl": return config.loc.ttl;
+        case "loc.confirm": return config.loc.confirm;
+        case "loc.hud": return config.loc.hud;
+        case "loc.decimals": return config.loc.decimals;
+        case "loc.country": return config.loc.country;
+        case "map.marker": return config.map.marker;
+        case "map.line": return config.map.line;
+        case "map.dist": return config.map.dist;
+        case "map.zoom": return config.map.zoom;
+        case "map.style": return config.map.style;
+        case "auto.pin": return config.auto.pin;
+        case "auto.submit": return config.auto.submit;
+        case "auto.only_move": return config.auto.only_move;
+        case "auto.delay": return config.auto.delay;
+        case "auto.jitter": return config.auto.jitter;
+        case "human.on": return config.human.on;
+        case "human.perfil": return config.human.perfil;
+        case "human.offset": return config.human.offset;
+        case "human.mouse": return config.human.mouse;
+        case "human.actions": return config.human.actions;
+        case "human.max_daily": return config.human.max_daily;
+        case "play.on": return config.play.on;
+        case "play.mode": return config.play.mode;
+        case "play.requeue": return config.play.requeue;
+        case "play.max_hour": return config.play.max_hour;
+        case "play.cooldown_s": return config.play.cooldown_s;
+        case "play.max_loss": return config.play.max_loss;
+        case "play.legit": return config.play.legit;
+        case "play.legit_mode": return config.play.legit_mode;
+        case "play.legit_cada": return config.play.legit_cada;
+        case "custom.on": return config.custom.on;
+        case "custom.mode": return config.custom.mode;
+        case "custom.chance": return config.custom.chance;
+        case "custom.cooldown_s": return config.custom.cooldown_s;
+        case "diag.frames": return config.diag.frames;
+        case "cfg.hotkey": return config.cfg.hotkey;
+        case "cfg.kill": return config.cfg.kill;
+        case "cfg.stealth": return config.cfg.stealth;
+        case "cfg.streamer": return config.cfg.streamer;
+        case "cfg.lang": return config.cfg.lang ?? "pt";
+        default: return undefined;
+    }
+}
+/** Aplica um único controle validado; devolve `true` se o valor foi aceito. */
+function aplicarValor(cfg, id, valor) {
+    switch (id) {
+        case "loc.on": {
+            const b = booleano(valor);
+            if (b === null)
+                return false;
+            cfg.loc.on = b;
+            return true;
+        }
+        case "loc.source": {
+            const f = normalizarFonte(valor);
+            if (f === null)
+                return false;
+            cfg.loc.source = f;
+            return true;
+        }
+        case "loc.cache": {
+            const b = booleano(valor);
+            if (b === null)
+                return false;
+            cfg.loc.cache = b;
+            return true;
+        }
+        case "loc.ttl": {
+            const n = normalizarSlider(valor, 1, 168, 1);
+            if (n === null)
+                return false;
+            cfg.loc.ttl = n;
+            return true;
+        }
+        case "loc.confirm": {
+            const b = booleano(valor);
+            if (b === null)
+                return false;
+            cfg.loc.confirm = b;
+            return true;
+        }
+        case "loc.hud": {
+            const b = booleano(valor);
+            if (b === null)
+                return false;
+            cfg.loc.hud = b;
+            return true;
+        }
+        case "loc.decimals": {
+            const d = normalizarDecimais(valor);
+            if (d === null)
+                return false;
+            cfg.loc.decimals = d;
+            return true;
+        }
+        case "loc.country": {
+            const b = booleano(valor);
+            if (b === null)
+                return false;
+            cfg.loc.country = b;
+            return true;
+        }
+        case "map.marker": {
+            const b = booleano(valor);
+            if (b === null)
+                return false;
+            cfg.map.marker = b;
+            return true;
+        }
+        case "map.line": {
+            const b = booleano(valor);
+            if (b === null)
+                return false;
+            cfg.map.line = b;
+            return true;
+        }
+        case "map.dist": {
+            const b = booleano(valor);
+            if (b === null)
+                return false;
+            cfg.map.dist = b;
+            return true;
+        }
+        case "map.zoom": {
+            const n = normalizarSlider(valor, 1, 6, 1);
+            if (n === null)
+                return false;
+            cfg.map.zoom = n;
+            return true;
+        }
+        case "map.style": {
+            const e = normalizarEstilo(valor);
+            if (e === null)
+                return false;
+            cfg.map.style = e;
+            return true;
+        }
+        case "auto.pin": {
+            const b = booleano(valor);
+            if (b === null)
+                return false;
+            cfg.auto.pin = b;
+            return true;
+        }
+        case "auto.submit": {
+            const b = booleano(valor);
+            if (b === null)
+                return false;
+            cfg.auto.submit = b;
+            return true;
+        }
+        case "auto.only_move": {
+            const b = booleano(valor);
+            if (b === null)
+                return false;
+            cfg.auto.only_move = b;
+            return true;
+        }
+        case "auto.delay": {
+            const n = normalizarSlider(valor, 50, 3000, 50);
+            if (n === null)
+                return false;
+            cfg.auto.delay = n;
+            return true;
+        }
+        case "auto.jitter": {
+            const n = normalizarSlider(valor, 0, 500, 10);
+            if (n === null)
+                return false;
+            cfg.auto.jitter = n;
+            return true;
+        }
+        case "human.on": {
+            const b = booleano(valor);
+            if (b === null)
+                return false;
+            cfg.human.on = b;
+            return true;
+        }
+        case "human.perfil": {
+            const p = normalizarPerfilHumano(valor);
+            if (p === null)
+                return false;
+            cfg.human.perfil = p;
+            return true;
+        }
+        case "human.offset": {
+            const b = booleano(valor);
+            if (b === null)
+                return false;
+            cfg.human.offset = b;
+            return true;
+        }
+        case "human.mouse": {
+            const b = booleano(valor);
+            if (b === null)
+                return false;
+            cfg.human.mouse = b;
+            return true;
+        }
+        case "human.actions": {
+            const b = booleano(valor);
+            if (b === null)
+                return false;
+            cfg.human.actions = b;
+            return true;
+        }
+        case "human.max_daily": {
+            const n = normalizarSlider(valor, 1, 200, 1);
+            if (n === null)
+                return false;
+            cfg.human.max_daily = n;
+            return true;
+        }
+        case "play.on": {
+            const b = booleano(valor);
+            if (b === null)
+                return false;
+            cfg.play.on = b;
+            return true;
+        }
+        case "play.mode": {
+            const m = normalizarModoAutoplay(valor);
+            if (m === null)
+                return false;
+            cfg.play.mode = m;
+            return true;
+        }
+        case "play.requeue": {
+            const b = booleano(valor);
+            if (b === null)
+                return false;
+            cfg.play.requeue = b;
+            return true;
+        }
+        case "play.max_hour": {
+            const n = normalizarSlider(valor, 1, 60, 1);
+            if (n === null)
+                return false;
+            cfg.play.max_hour = n;
+            return true;
+        }
+        case "play.cooldown_s": {
+            const n = normalizarSlider(valor, 0, 900, 10);
+            if (n === null)
+                return false;
+            cfg.play.cooldown_s = n;
+            return true;
+        }
+        case "play.max_loss": {
+            const n = normalizarSlider(valor, 0, 10, 1);
+            if (n === null)
+                return false;
+            cfg.play.max_loss = n;
+            return true;
+        }
+        case "play.legit": {
+            const b = booleano(valor);
+            if (b === null)
+                return false;
+            cfg.play.legit = b;
+            return true;
+        }
+        case "play.legit_mode": {
+            const m = normalizarModoLegit(valor);
+            if (m === null)
+                return false;
+            cfg.play.legit_mode = m;
+            return true;
+        }
+        case "play.legit_cada": {
+            const n = normalizarSlider(valor, 1, 20, 1);
+            if (n === null)
+                return false;
+            cfg.play.legit_cada = n;
+            return true;
+        }
+        case "custom.on": {
+            const b = booleano(valor);
+            if (b === null)
+                return false;
+            cfg.custom.on = b;
+            return true;
+        }
+        case "custom.mode": {
+            const m = normalizarModoCustom(valor);
+            if (m === null)
+                return false;
+            cfg.custom.mode = m;
+            return true;
+        }
+        case "custom.chance": {
+            const n = normalizarSlider(valor, 0, 100, 5);
+            if (n === null)
+                return false;
+            cfg.custom.chance = n;
+            return true;
+        }
+        case "custom.cooldown_s": {
+            const n = normalizarSlider(valor, 5, 120, 5);
+            if (n === null)
+                return false;
+            cfg.custom.cooldown_s = n;
+            return true;
+        }
+        case "diag.frames": {
+            const b = booleano(valor);
+            if (b === null)
+                return false;
+            cfg.diag.frames = b;
+            return true;
+        }
+        case "cfg.hotkey": {
+            const k = normalizarTecla(valor);
+            if (k === null)
+                return false;
+            cfg.cfg.hotkey = k;
+            return true;
+        }
+        case "cfg.kill": {
+            const k = normalizarTecla(valor);
+            if (k === null)
+                return false;
+            cfg.cfg.kill = k;
+            return true;
+        }
+        case "cfg.stealth": {
+            const b = booleano(valor);
+            if (b === null)
+                return false;
+            cfg.cfg.stealth = b;
+            return true;
+        }
+        case "cfg.streamer": {
+            const b = booleano(valor);
+            if (b === null)
+                return false;
+            cfg.cfg.streamer = b;
+            return true;
+        }
+        case "cfg.lang": {
+            const l = normalizarIdioma(valor);
+            if (l === null)
+                return false;
+            cfg.cfg.lang = l;
+            return true;
+        }
+        default: return false;
+    }
+}
+/** Achata `{ loc: { ttl } }` e `{ "loc.ttl": v }` num mapa de ids de controle. */
+function achatarPatch(patch, prefixo = "", saida = {}) {
+    if (patch === null || typeof patch !== "object" || Array.isArray(patch))
+        return saida;
+    for (const [chave, valor] of Object.entries(patch)) {
+        if (chave.includes(".")) {
+            saida[prefixo + chave] = valor;
+        }
+        else if (valor !== null && typeof valor === "object" && !Array.isArray(valor)) {
+            achatarPatch(valor, `${prefixo}${chave}.`, saida);
+        }
+        else if (prefixo !== "") {
+            saida[prefixo + chave] = valor;
+        }
+    }
+    return saida;
+}
+/** Merge parcial validado: chaves desconhecidas e valores inválidos são ignorados. */
+export function aplicarPatch(base, patch) {
+    const novo = clonarConfig(base);
+    const plano = achatarPatch(patch);
+    for (const [id, valor] of Object.entries(plano))
+        aplicarValor(novo, id, valor);
+    // Keybinds são validados em par (permite trocar as duas keybinds no mesmo patch): tecla
+    // reservada por F3/F4 ou igual à outra keybind volta ao valor anterior.
+    if (teclaConflita(novo.cfg.hotkey, "cfg.hotkey", novo))
+        novo.cfg.hotkey = base.cfg.hotkey;
+    if (teclaConflita(novo.cfg.kill, "cfg.kill", novo))
+        novo.cfg.kill = base.cfg.kill;
+    return novo;
+}
+export class MemoryStorageCore {
+    #dados = new Map();
+    getItem(chave) {
+        return this.#dados.get(chave) ?? null;
+    }
+    setItem(chave, valor) {
+        this.#dados.set(chave, valor);
+    }
+    removeItem(chave) {
+        this.#dados.delete(chave);
+    }
+    get tamanho() {
+        return this.#dados.size;
+    }
+}
+export function carregarConfig(storage) {
+    if (!storage)
+        return clonarConfig(CONFIG_PADRAO);
+    let bruto;
+    try {
+        bruto = storage.getItem(CHAVE_CONFIG);
+    }
+    catch {
+        return clonarConfig(CONFIG_PADRAO);
+    }
+    if (bruto === null || bruto.trim() === "")
+        return clonarConfig(CONFIG_PADRAO);
+    try {
+        const dados = JSON.parse(bruto);
+        if (dados === null || typeof dados !== "object" || Array.isArray(dados)) {
+            return clonarConfig(CONFIG_PADRAO);
+        }
+        return aplicarPatch(CONFIG_PADRAO, dados);
+    }
+    catch {
+        return clonarConfig(CONFIG_PADRAO);
+    }
+}
+export function salvarConfig(storage, config) {
+    if (!storage)
+        return false;
+    try {
+        storage.setItem(CHAVE_CONFIG, JSON.stringify(config));
+        return true;
+    }
+    catch {
+        return false;
+    }
+}
+export function resetarConfig(storage) {
+    const config = clonarConfig(CONFIG_PADRAO);
+    salvarConfig(storage, config);
+    return config;
+}
+/**
+ * Só marca palpite com `auto.pin===true` E (`only_move===false` OU modo
+ * conhecido === "move"). Modo ausente/desconhecido/≠move NUNCA vira auto-pin.
+ */
+export function decidirAutoPano(estado, config) {
+    if (config.auto.pin !== true)
+        return { acao: "skip", motivo: "auto.pin desligado" };
+    if (estado?.temCoordenada === false)
+        return { acao: "skip", motivo: "sem coordenada" };
+    if (config.auto.only_move === true) {
+        const modo = typeof estado?.modo === "string" ? estado.modo.trim().toLowerCase() : "";
+        if (modo === "")
+            return { acao: "skip", motivo: "only_move: modo ausente" };
+        if (modo !== "move")
+            return { acao: "skip", motivo: `only_move: modo "${modo}"` };
+    }
+    return {
+        acao: "auto-pin",
+        motivo: config.auto.only_move === true ? "only_move: modo move" : "pin habilitado",
+    };
+}
+/**
+ * Revalidação no disparo do timer: a decisão é recalculada com o estado e a
+ * config atuais, e o pano agendado precisa continuar sendo o pano atual.
+ * `panoId` nulo no agendamento dispensa a checagem de pano.
+ */
+export function podeDispararAuto(estado, config, panoId) {
+    if (config.auto.pin !== true)
+        return { acao: "skip", motivo: "auto.pin desligado no disparo" };
+    if (panoId !== null && estado?.panoId !== panoId) {
+        return { acao: "skip", motivo: "pano mudou antes do disparo" };
+    }
+    return decidirAutoPano(estado, config);
+}
+export function calcularAtrasoMs(config, aleatorio = Math.random) {
+    const base = normalizarSlider(config.auto.delay, 50, 3000, 50) ?? 400;
+    const jitter = normalizarSlider(config.auto.jitter, 0, 500, 10) ?? 0;
+    let r = 0;
+    try {
+        r = aleatorio();
+    }
+    catch {
+        r = 0;
+    }
+    const fator = Number.isFinite(r) ? Math.min(1, Math.max(0, r)) : 0;
+    return Math.max(0, Math.round(base + jitter * fator));
+}
+export function montarPedidoAuto(lat, lng, panoId, config) {
+    return { lat, lng, submit: config.auto.submit === true, panoId };
+}
+export const RAIO_TERRA_M = 6_371_008.8;
+export const LAT_MAX_MERCATOR = 85.05112878;
+/**
+ * Pixels do mundo por zoom. O canvas local (340×170) cobre escala de cidade:
+ * zoom 1 ≈ 52 km de largura, zoom 6 ≈ 1,6 km (256 px × 2^9 × 2^zoom).
+ */
+export const ESCALA_MUNDO_BASE_PX = 256 * 512;
+function rad(graus) {
+    return (graus * Math.PI) / 180;
+}
+export function normalizarLng(lng) {
+    if (!Number.isFinite(lng))
+        return 0;
+    return ((((lng + 180) % 360) + 360) % 360) - 180;
+}
+export function escalaMundoPx(zoom) {
+    const z = Number.isFinite(zoom) ? Math.min(6, Math.max(1, zoom)) : 1;
+    return ESCALA_MUNDO_BASE_PX * 2 ** z;
+}
+export function haversineM(a, b) {
+    const dLat = rad(b.lat - a.lat);
+    const dLng = rad(normalizarLng(b.lng - a.lng));
+    const h = Math.sin(dLat / 2) ** 2 +
+        Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(dLng / 2) ** 2;
+    return 2 * RAIO_TERRA_M * Math.asin(Math.min(1, Math.sqrt(h)));
+}
+function xMundo(lng, escala) {
+    return ((normalizarLng(lng) + 180) / 360) * escala;
+}
+function yMundo(lat, escala) {
+    const phi = rad(Math.min(LAT_MAX_MERCATOR, Math.max(-LAT_MAX_MERCATOR, lat)));
+    return ((1 - Math.log(Math.tan(Math.PI / 4 + phi / 2)) / Math.PI) / 2) * escala;
+}
+export function projetarMercator(lat, lng, opcoes) {
+    const escala = escalaMundoPx(opcoes.zoom);
+    const xc = xMundo(opcoes.centroLng, escala);
+    const yc = yMundo(opcoes.centroLat, escala);
+    let dx = xMundo(lng, escala) - xc;
+    if (dx > escala / 2)
+        dx -= escala;
+    else if (dx < -escala / 2)
+        dx += escala;
+    return {
+        x: opcoes.largura / 2 + dx,
+        y: opcoes.altura / 2 + (yMundo(lat, escala) - yc),
+    };
+}
+export function desprojetarMercator(x, y, opcoes) {
+    const escala = escalaMundoPx(opcoes.zoom);
+    const xc = xMundo(opcoes.centroLng, escala);
+    const yc = yMundo(opcoes.centroLat, escala);
+    let xm = xc + (x - opcoes.largura / 2);
+    xm = ((xm % escala) + escala) % escala;
+    const lng = normalizarLng((xm / escala) * 360 - 180);
+    const ym = yc + (y - opcoes.altura / 2);
+    const n = Math.PI * (1 - (2 * ym) / escala);
+    const lat = (Math.atan(Math.sinh(n)) * 180) / Math.PI;
+    return { lat, lng };
+}
+export function formatarCoord(lat, lng, decimals = 5) {
+    const d = normalizarDecimais(decimals) ?? 5;
+    const fmt = (v) => {
+        if (!Number.isFinite(v))
+            return "—";
+        const limite = 0.5 * 10 ** -d;
+        const limpo = Math.abs(v) < limite ? 0 : v;
+        return limpo.toFixed(d);
+    };
+    return `${fmt(lat)}, ${fmt(lng)}`;
+}
+export function formatarDistancia(m) {
+    if (typeof m !== "number" || !Number.isFinite(m) || m < 0)
+        return "—";
+    if (m < 999.5)
+        return `${Math.round(m)} m`;
+    const km = m / 1000;
+    return km < 100 ? `${km.toFixed(2)} km` : `${km.toFixed(1)} km`;
+}
+export function truncarPanoId(panoId, inicio = 8, fim = 4) {
+    if (typeof panoId !== "string" || panoId.trim() === "")
+        return "—";
+    const p = panoId.trim();
+    if (p.length <= inicio + fim + 1)
+        return p;
+    return `${p.slice(0, inicio)}…${p.slice(-fim)}`;
+}
+export function formatarLatencia(ms) {
+    if (typeof ms !== "number" || !Number.isFinite(ms) || ms < 0)
+        return "—";
+    return `${Math.round(ms)} ms`;
+}
+export function rotuloFonte(fonte) {
+    switch (fonte) {
+        case "keyless-rpc": return "keyless";
+        case "manual": return "manual";
+        case "cache": return "cache";
+        default: return "—";
+    }
+}
+export function confiancaDe(fonte) {
+    return fonte === "manual" ? 0.5 : 0.9;
+}
+// ---------------------------------------------------------------------------
+// Histórico (ring de 50)
+// ---------------------------------------------------------------------------
+export const CAPACIDADE_HISTORICO = 50;
+export function entradaHistorico(parcial = {}, agora = new Date()) {
+    return {
+        ts: parcial.ts ?? agora.toISOString(),
+        panoId: parcial.panoId ?? null,
+        rodada: parcial.rodada ?? null,
+        lat: parcial.lat ?? null,
+        lng: parcial.lng ?? null,
+        fonte: parcial.fonte ?? null,
+        confianca: parcial.confianca ?? null,
+        latencia_ms: parcial.latencia_ms ?? null,
+        erro: parcial.erro ?? null,
+        palpite: parcial.palpite ? { lat: parcial.palpite.lat, lng: parcial.palpite.lng } : null,
+        distancia_m: parcial.distancia_m ?? null,
+        auto: parcial.auto ?? null,
+        motivo: parcial.motivo ?? null,
+    };
+}
+export class Historico {
+    #itens = [];
+    adicionar(entrada) {
+        this.#itens.push(entrada);
+        if (this.#itens.length > CAPACIDADE_HISTORICO) {
+            this.#itens.splice(0, this.#itens.length - CAPACIDADE_HISTORICO);
+        }
+    }
+    listar() {
+        return this.#itens.map((e) => ({
+            ...e,
+            palpite: e.palpite ? { lat: e.palpite.lat, lng: e.palpite.lng } : null,
+        }));
+    }
+    get tamanho() {
+        return this.#itens.length;
+    }
+    limpar() {
+        this.#itens.length = 0;
+    }
+    exportarJsonl() {
+        if (this.#itens.length === 0)
+            return "";
+        return `${this.#itens.map((e) => JSON.stringify(e)).join("\n")}\n`;
+    }
+}
+export function criarEstado(agora = new Date()) {
+    return {
+        ativo: true,
+        morto: false,
+        status: "aguardando",
+        pano: null,
+        resposta: null,
+        palpite: null,
+        contadores: {
+            eventos: 0,
+            panos: 0,
+            ok: 0,
+            erro: 0,
+            autoPins: 0,
+            errosInternos: 0,
+        },
+        ultimaAuto: null,
+        iniciadoEm: agora.toISOString(),
+    };
+}
+export function clonarEstado(estado) {
+    return {
+        ...estado,
+        pano: estado.pano ? { ...estado.pano } : null,
+        resposta: estado.resposta ? { ...estado.resposta } : null,
+        palpite: estado.palpite ? { ...estado.palpite } : null,
+        contadores: { ...estado.contadores },
+        ultimaAuto: estado.ultimaAuto ? { ...estado.ultimaAuto } : null,
+    };
+}
+function inteiroNaoNegativo(v) {
+    if (typeof v !== "number" || !Number.isFinite(v))
+        return null;
+    const n = Math.trunc(v);
+    return n >= 0 ? n : null;
+}
+export function coordenadaValida(lat, lng) {
+    return (typeof lat === "number" &&
+        typeof lng === "number" &&
+        Number.isFinite(lat) &&
+        Number.isFinite(lng) &&
+        lat >= -90 &&
+        lat <= 90 &&
+        lng >= -180 &&
+        lng <= 180);
+}
+export function sanitizarPano(entrada, agora = new Date()) {
+    if (entrada === null || typeof entrada !== "object" || Array.isArray(entrada))
+        return null;
+    const e = entrada;
+    const panoId = typeof e.panoId === "string" ? e.panoId.trim() : "";
+    if (panoId === "" || panoId.length > 256)
+        return null;
+    return {
+        panoId,
+        rodada: inteiroNaoNegativo(e.rodada),
+        total: inteiroNaoNegativo(e.total),
+        modo: texto(e.modo),
+        url: typeof e.url === "string" ? e.url.slice(0, 2048) : null,
+        ts: typeof e.ts === "string" && e.ts !== "" ? e.ts : agora.toISOString(),
+    };
+}
+const ERROS_CONHECIDOS = new Set([
+    "OVER_QUERY_LIMIT",
+    "NOT_FOUND",
+    "TIMEOUT",
+    "BAD_PANOID",
+    "UPSTREAM",
+]);
+function erroConhecido(v) {
+    if (typeof v !== "string")
+        return null;
+    const t = v.trim().toUpperCase();
+    return ERROS_CONHECIDOS.has(t) ? t : null;
+}
+export const ONDE_MAX_CHARS = 120;
+/**
+ * Normaliza o rótulo `onde` vindo do host (texto do Google Maps): remove
+ * caracteres de controle/glifos de ícone (PUA), colapsa espaços e limita a
+ * 120 caracteres. Vazio, não-string ou só ruído → `null`.
+ */
+export function sanitizarOnde(v) {
+    if (typeof v !== "string")
+        return null;
+    const limpo = v
+        .replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2060\ufeff]/g, " ")
+        .replace(/[\uE000-\uF8FF]/g, " ")
+        .replace(/[\u{F0000}-\u{FFFFD}]/gu, " ")
+        .replace(/\s+/g, " ")
+        .trim();
+    if (limpo === "")
+        return null;
+    return limpo.length > ONDE_MAX_CHARS ? limpo.slice(0, ONDE_MAX_CHARS).trimEnd() : limpo;
+}
+export function sanitizarResposta(entrada, agora = new Date()) {
+    const e = (entrada !== null && typeof entrada === "object" && !Array.isArray(entrada)
+        ? entrada
+        : {});
+    const okBruto = e.ok === true;
+    const lat = typeof e.lat === "number" && Number.isFinite(e.lat) && e.lat >= -90 && e.lat <= 90 ? e.lat : null;
+    const lng = typeof e.lng === "number" && Number.isFinite(e.lng) && e.lng >= -180 && e.lng <= 180 ? e.lng : null;
+    const ok = okBruto && lat !== null && lng !== null;
+    const fonte = normalizarFonte(e.fonte) ?? (ok ? "keyless-rpc" : null);
+    const confBruta = typeof e.confianca === "number" && Number.isFinite(e.confianca)
+        ? Math.min(1, Math.max(0, e.confianca))
+        : null;
+    const confianca = ok ? (confBruta ?? confiancaDe(fonte)) : null;
+    const latencia = typeof e.latencia_ms === "number" && Number.isFinite(e.latencia_ms) && e.latencia_ms >= 0
+        ? Math.round(e.latencia_ms)
+        : null;
+    const paisBruto = typeof e.pais === "string" ? e.pais.trim().toUpperCase() : "";
+    const pais = /^[A-Z]{2}$/.test(paisBruto) ? paisBruto : null;
+    const onde = sanitizarOnde(e.onde);
+    const cache = e.cache === "hit" || e.cache === "miss" ? e.cache : null;
+    const erroReveal = typeof e.erro_vs_reveal_m === "number" && Number.isFinite(e.erro_vs_reveal_m) && e.erro_vs_reveal_m >= 0
+        ? e.erro_vs_reveal_m
+        : null;
+    return {
+        ok,
+        lat: ok ? lat : null,
+        lng: ok ? lng : null,
+        fonte,
+        confianca,
+        latencia_ms: latencia,
+        erro: ok ? null : (erroConhecido(e.erro) ?? "UPSTREAM"),
+        pais,
+        onde,
+        cache,
+        erro_vs_reveal_m: erroReveal,
+        ts: typeof e.ts === "string" && e.ts !== "" ? e.ts : agora.toISOString(),
+    };
+}
+export function sanitizarPalpite(entrada, agora = new Date()) {
+    const e = (entrada !== null && typeof entrada === "object" && !Array.isArray(entrada)
+        ? entrada
+        : {});
+    if (!coordenadaValida(e.lat, e.lng))
+        return null;
+    return {
+        lat: e.lat,
+        lng: e.lng,
+        auto: e.auto === true,
+        ts: typeof e.ts === "string" && e.ts !== "" ? e.ts : agora.toISOString(),
+    };
+}
+export function reduzirPano(estado, pano, locOn) {
+    const c = estado.contadores;
+    return {
+        ...estado,
+        status: locOn ? "resolvendo" : "aguardando",
+        pano,
+        resposta: null,
+        palpite: null,
+        ultimaAuto: null,
+        contadores: { ...c, eventos: c.eventos + 1, panos: c.panos + 1 },
+    };
+}
+export function reduzirResposta(estado, resposta) {
+    const c = estado.contadores;
+    // `onde` é um enriquecimento opcional do mesmo pano: se uma reentrega da
+    // resposta (ex.: pano→resposta após meta tardia) vier sem o rótulo, preserva
+    // o que já foi obtido para este pano.
+    const efetiva = resposta.ok && resposta.onde === null && estado.resposta?.ok === true && estado.resposta.onde !== null
+        ? { ...resposta, onde: estado.resposta.onde }
+        : resposta;
+    return {
+        ...estado,
+        status: efetiva.ok ? "ok" : "erro",
+        resposta: efetiva,
+        contadores: {
+            ...c,
+            eventos: c.eventos + 1,
+            ok: c.ok + (efetiva.ok ? 1 : 0),
+            erro: c.erro + (efetiva.ok ? 0 : 1),
+        },
+    };
+}
+/**
+ * Aplica o rótulo `onde` (Google Maps) ao pano atual. Só vale quando há
+ * resposta ok do mesmo pano; devolve `null` quando não se aplica ou não muda.
+ * Puro: o chamador (Core) decide log/UI.
+ */
+export function reduzirOnde(estado, panoId, textoBruto) {
+    if (!estado.ativo || estado.morto)
+        return null;
+    const atual = estado.pano?.panoId ?? null;
+    if (atual === null || typeof panoId !== "string" || panoId.trim() !== atual)
+        return null;
+    if (estado.resposta === null || !estado.resposta.ok)
+        return null;
+    const texto = sanitizarOnde(textoBruto);
+    if (texto === null || estado.resposta.onde === texto)
+        return null;
+    return { ...estado, resposta: { ...estado.resposta, onde: texto } };
+}
+/**
+ * Decide se uma resposta de resolução deve ser aplicada ao estado atual:
+ * `stale` quando informa panoId diferente do pano atual; `duplicada` quando já
+ * existe resposta ok para o pano atual; `ignorada` quando não há pano atual e
+ * a resposta não informa panoId; `aceitar` caso contrário.
+ */
+export function respostaAceitavel(estado, resposta) {
+    const bruto = resposta?.panoId;
+    const informado = typeof bruto === "string" && bruto.trim() !== "" ? bruto.trim().slice(0, 256) : null;
+    const atual = estado.pano?.panoId ?? null;
+    if (informado !== null) {
+        if (atual === null || informado !== atual)
+            return "stale";
+    }
+    else if (atual === null) {
+        return "ignorada";
+    }
+    if (estado.resposta?.ok === true)
+        return "duplicada";
+    return "aceitar";
+}
+export function reduzirPalpite(estado, palpite) {
+    const c = estado.contadores;
+    return {
+        ...estado,
+        palpite,
+        contadores: { ...c, eventos: c.eventos + 1 },
+    };
+}
+export function distanciaPalpiteM(estado) {
+    const r = estado.resposta;
+    const p = estado.palpite;
+    if (!r || !r.ok || r.lat === null || r.lng === null || !p)
+        return null;
+    return haversineM({ lat: r.lat, lng: r.lng }, { lat: p.lat, lng: p.lng });
+}
+export function registrarAuto(estado, acao, motivo, agora = new Date()) {
+    return { ...estado, ultimaAuto: { acao, motivo, ts: agora.toISOString() } };
+}
+export function registrarPin(estado) {
+    return {
+        ...estado,
+        contadores: { ...estado.contadores, autoPins: estado.contadores.autoPins + 1 },
+    };
+}
+export function registrarFrame(estado) {
+    return {
+        ...estado,
+        contadores: { ...estado.contadores, eventos: estado.contadores.eventos + 1 },
+    };
+}
+export function registrarErroInterno(estado) {
+    return {
+        ...estado,
+        contadores: { ...estado.contadores, errosInternos: estado.contadores.errosInternos + 1 },
+    };
+}
+export function aplicarKill(estado) {
+    return { ...estado, ativo: false, morto: true };
+}
+export function montarLinhasHud(estado, config) {
+    const lang = config.cfg.lang ?? "pt";
+    const pano = estado.pano;
+    const r = estado.resposta;
+    const pais = config.loc.country ? (r?.pais ?? "—") : "—";
+    if (lang === "en") {
+        const linha1 = t("en", "hud.linha1", {
+            pano: truncarPanoId(pano?.panoId ?? null),
+            rodada: pano?.rodada ?? "—",
+            total: pano?.total ?? "—",
+            pais,
+        });
+        let linha2;
+        if (config.loc.on !== true)
+            linha2 = t("en", "hud.off");
+        else if (!pano)
+            linha2 = t("en", "hud.aguardando");
+        else if (estado.status === "resolvendo")
+            linha2 = t("en", "hud.resolvendo", { pano: truncarPanoId(pano.panoId) });
+        else if (estado.status === "erro" || (r !== null && !r.ok)) {
+            linha2 = t("en", "hud.erro", { erro: r?.erro ?? "UPSTREAM", latencia: formatarLatencia(r?.latencia_ms ?? null) });
+        }
+        else if (estado.status === "ok" && r?.ok && r.lat !== null && r.lng !== null) {
+            const partes = [
+                formatarCoord(r.lat, r.lng, config.loc.decimals),
+                rotuloFonte(r.fonte),
+                formatarLatencia(r.latencia_ms),
+                t("en", "hud.conf", { v: (r.confianca ?? confiancaDe(r.fonte)).toFixed(2) }),
+            ];
+            if (r.cache === "hit")
+                partes.push(t("en", "hud.cacheHit"));
+            if (config.loc.country === true && typeof r.onde === "string" && r.onde !== "") {
+                partes.push(t("en", "hud.onde", { onde: r.onde }));
+            }
+            linha2 = partes.join(" · ");
+        }
+        else
+            linha2 = t("en", "hud.aguardando");
+        return { linha1, linha2 };
+    }
+    const linha1 = `PANO ${truncarPanoId(pano?.panoId ?? null)} · RODADA ${pano?.rodada ?? "—"}/${pano?.total ?? "—"} · PAIS ${pais}`;
+    let linha2;
+    if (config.loc.on !== true) {
+        linha2 = "locator off · F3 liga · F4 HUD";
+    }
+    else if (!pano) {
+        linha2 = "aguardando pano";
+    }
+    else if (estado.status === "resolvendo") {
+        linha2 = `resolvendo ${truncarPanoId(pano.panoId)}…`;
+    }
+    else if (estado.status === "erro" || (r !== null && !r.ok)) {
+        linha2 = `ERRO ${r?.erro ?? "UPSTREAM"} · ${formatarLatencia(r?.latencia_ms ?? null)}`;
+    }
+    else if (estado.status === "ok" && r?.ok && r.lat !== null && r.lng !== null) {
+        const partes = [
+            formatarCoord(r.lat, r.lng, config.loc.decimals),
+            rotuloFonte(r.fonte),
+            formatarLatencia(r.latencia_ms),
+            `conf ${(r.confianca ?? confiancaDe(r.fonte)).toFixed(2)}`,
+        ];
+        if (r.cache === "hit")
+            partes.push("cache hit");
+        if (config.loc.country === true && typeof r.onde === "string" && r.onde !== "") {
+            partes.push(`ONDE ${r.onde}`);
+        }
+        linha2 = partes.join(" · ");
+    }
+    else {
+        linha2 = "aguardando pano";
+    }
+    return { linha1, linha2 };
+}
+export function resumoContadores(estado, lang = "pt") {
+    const c = estado.contadores;
+    if (lang === "en") {
+        return t("en", "hud.contadores", {
+            eventos: c.eventos,
+            panos: c.panos,
+            ok: c.ok,
+            erro: c.erro,
+            autoPins: c.autoPins,
+            errosInternos: c.errosInternos,
+        });
+    }
+    return `eventos ${c.eventos} · panos ${c.panos} · ok ${c.ok} · erro ${c.erro} · auto-pins ${c.autoPins} · erros internos ${c.errosInternos}`;
+}
+/**
+ * Presets na cara do painel. Os patches espelham os perfis dos iniciadores:
+ * `Legit` = perfil padrão / launcher padrão e -SomenteOverlay (overlay + HUD +
+ * resolvedor + mini-mapa, sem automação), `Auto-pin` = -AutoPin (auto-pin +
+ * GUESS + humanizer, sem autoplay), `Autoplay solo` = -Auto (6/h, 10 s).
+ * Aliases antigos aceitos em aplicarPreset: `manual` → `legit`, `recomendado` → `auto-pin`.
+ */
+export const PRESETS = [
+    {
+        id: "legit",
+        rotulo: "Legit",
+        subtitulo: "Jogo normal",
+        descricao: "Perfil padrão: overlay, HUD e mini-mapa ligados; você marca e confirma o palpite. Sem auto-pin, humanizer, autoplay ou emojis.",
+        patch: {
+            auto: { pin: false, submit: false, only_move: true, delay: 400, jitter: 120 },
+            human: { on: false, perfil: "auto", offset: true, mouse: true, actions: true, max_daily: 30 },
+            play: { on: false, mode: "solo", requeue: true, max_hour: 10, cooldown_s: 60, max_loss: 3, legit: false, legit_mode: "vitorias", legit_cada: 3 },
+            custom: { on: false, mode: "espelhar", chance: 50, cooldown_s: 20 },
+            diag: { frames: false },
+        },
+    },
+    {
+        id: "auto-pin",
+        rotulo: "Auto-pin",
+        subtitulo: "Marca + GUESS",
+        descricao: "Overlay + auto-pin: o HUD resolve o pano, marca o palpite e clica GUESS para você (humanizer auto, sem autoplay nem emojis).",
+        patch: {
+            auto: { pin: true, submit: true, only_move: true, delay: 400, jitter: 120 },
+            human: { on: true, perfil: "auto", offset: true, mouse: true, actions: true, max_daily: 30 },
+            play: { on: false, mode: "solo", requeue: true, max_hour: 10, cooldown_s: 60, max_loss: 3, legit: false, legit_mode: "vitorias", legit_cada: 3 },
+            custom: { on: false, mode: "espelhar", chance: 50, cooldown_s: 20 },
+            diag: { frames: false },
+        },
+    },
+    {
+        id: "autoplay-solo",
+        rotulo: "Autoplay solo",
+        subtitulo: "Fila Quickplay",
+        descricao: "Auto-pin + humanizer, fila Quickplay solo (6/h, cooldown 10 s, para após 3 derrotas) e emojis CUSTOM.",
+        patch: {
+            auto: { pin: true, submit: true, only_move: true, delay: 400, jitter: 120 },
+            human: { on: true, perfil: "auto", offset: true, mouse: true, actions: true, max_daily: 30 },
+            play: { on: true, mode: "solo", requeue: true, max_hour: 6, cooldown_s: 10, max_loss: 3, legit: false, legit_mode: "vitorias", legit_cada: 3 },
+            custom: { on: true, mode: "espelhar", chance: 50, cooldown_s: 20 },
+            diag: { frames: false },
+        },
+    },
+];
+const ALIASES_PRESET = {
+    manual: "legit",
+    recomendado: "auto-pin",
+};
+function resolverIdPreset(id) {
+    if (PRESETS.some((p) => p.id === id))
+        return id;
+    return ALIASES_PRESET[id] ?? null;
+}
+/**
+ * Aplica um preset: parte de CONFIG_PADRAO, preserva keybinds/stealth/streamer
+ * atuais (`cfg`) e sobrescreve os campos do modo escolhido. Aceita os ids
+ * antigos (`manual`, `recomendado`); id desconhecido devolve clone.
+ */
+export function aplicarPreset(config, id) {
+    const preset = PRESETS.find((p) => p.id === resolverIdPreset(id));
+    if (!preset)
+        return clonarConfig(config);
+    return aplicarPatch(CONFIG_PADRAO, {
+        ...preset.patch,
+        cfg: {
+            hotkey: config.cfg.hotkey,
+            kill: config.cfg.kill,
+            stealth: config.cfg.stealth,
+            streamer: config.cfg.streamer,
+            lang: config.cfg.lang ?? "pt",
+        },
+    });
+}
+function presetCombina(config, preset) {
+    for (const [secao, valores] of Object.entries(preset.patch)) {
+        if (valores === null || typeof valores !== "object" || Array.isArray(valores))
+            continue;
+        const atual = config[secao];
+        if (atual === undefined || atual === null)
+            return false;
+        for (const [chave, esperado] of Object.entries(valores)) {
+            if (atual[chave] !== esperado)
+                return false;
+        }
+    }
+    return true;
+}
+/** Qual preset descreve o modo atual; qualquer ajuste de automação/emojis fora do patch vira `null` (Personalizado). */
+export function detectarPreset(config) {
+    for (const preset of PRESETS) {
+        if (presetCombina(config, preset))
+            return preset.id;
+    }
+    return null;
+}
+export function rotuloPreset(id) {
+    const preset = PRESETS.find((p) => p.id === id);
+    return preset ? preset.rotulo : "Personalizado";
+}
+export const BLOCOS_PAINEL = [
+    {
+        id: "resolver",
+        rotulo: "Resolver",
+        abas: ["locator", "mapa"],
+        descricao: "Resolve o pano pela rota keyless e mostra HUD e mini-mapa.",
+        basicos: ["loc.on", "loc.hud", "map.marker", "map.line", "map.dist", "map.zoom", "map.style"],
+    },
+    {
+        id: "auto",
+        rotulo: "AUTO",
+        abas: ["auto"],
+        descricao: "Marca o palpite resolvido e, se ligado, clica GUESS.",
+        basicos: ["auto.pin", "auto.submit"],
+    },
+    {
+        id: "humanizer",
+        rotulo: "Humanizer",
+        abas: ["human"],
+        descricao: "Timing, offset espacial, mouse e pan/zoom humanos.",
+        basicos: ["human.on", "human.perfil"],
+    },
+    {
+        id: "autoplay",
+        rotulo: "Autoplay",
+        abas: ["play"],
+        descricao: "Fila Quickplay solo/team com requeue, cooldown e guardrails.",
+        basicos: ["play.on", "play.mode"],
+    },
+    {
+        id: "custom",
+        rotulo: "CUSTOM",
+        abas: ["custom"],
+        descricao: "Emojis no chat da partida: espelhar o oponente, mandar GG ou aleatório.",
+        basicos: ["custom.on", "custom.mode"],
+    },
+];
+export const CONTROLES_BASICOS = BLOCOS_PAINEL.flatMap((b) => [...b.basicos]);
+/** Abas que só aparecem com "Avançado" ligado. */
+export const ABAS_AVANCADAS = ["diag", "cfg"];
+export function controleEhBasico(id) {
+    return CONTROLES_BASICOS.includes(id);
+}
+/** Tooltip de cada um dos 46 controles (42 editáveis + 4 botões). */
+export const TOOLTIPS_CONTROLES = {
+    "loc.on": "Resolve automaticamente o panoId da rodada pela rota keyless (F3 liga/desliga).",
+    "loc.source": "Fonte da resolução: keyless-rpc é a única fonte de rede (GetMetadata sem API key); manual e cache são indicadores locais.",
+    "loc.cache": "Guarda a coordenada resolvida por panoId no cache local e reutiliza dentro do TTL.",
+    "loc.ttl": "Tempo de validade do cache por panoId, em horas (1–168).",
+    "loc.confirm": "Confirma o pano no HUD quando há coordenada resolvida.",
+    "loc.hud": "Mostra ou esconde o HUD do pano no canto superior esquerdo (F4).",
+    "loc.decimals": "Casas decimais exibidas nas coordenadas (4, 5 ou 6).",
+    "loc.country": "Mostra o país e o rótulo ONDE (quando disponível) no HUD e no resumo.",
+    "map.marker": "Desenha os marcadores de real e palpite no mini-mapa.",
+    "map.line": "Liga real e palpite com uma linha tracejada no mini-mapa.",
+    "map.dist": "Mostra a distância haversine entre palpite e local real no mini-mapa.",
+    "map.zoom": "Zoom do mini-mapa (1 = continente, 6 = quarteirão).",
+    "map.style": "Estilo do marcador: pin, circle ou crosshair.",
+    "auto.pin": "Marca o palpite no mapa com a coordenada resolvida assim que a resposta chega.",
+    "auto.submit": "Enviar palpite: clica GUESS automaticamente depois de marcar o palpite (desligado = só marca).",
+    "auto.only_move": "Só age em rodadas do tipo Move; desligado permite agir em No Move e NMPZ.",
+    "auto.delay": "Atraso base antes de marcar o palpite, em milissegundos (50–3000).",
+    "auto.jitter": "Variação aleatória somada ao atraso, em milissegundos (0–500).",
+    "human.on": "Ativa o Humanizer: timing, offset espacial, mouse Bézier e pan/zoom humanos.",
+    "human.perfil": "Perfil do humanizer: auto escolhe pelo tipo de rodada; move/nomove/nmpz forçam o modo.",
+    "human.offset": "Desloca o palpite em metros (nunca 0 m) conforme o perfil, com cauda rara.",
+    "human.mouse": "Move o mouse em curva Bézier com overshoot e micro-pausas.",
+    "human.actions": "Faz pan/zoom/drag no street view conforme o tipo de rodada.",
+    "human.max_daily": "Limite de partidas por dia com o humanizer ligado (1–200).",
+    "play.on": "Liga o Autoplay Quickplay no Core; o host precisa ser iniciado com --autoplay (-Auto) para a fila rodar.",
+    "play.mode": "Modo da fila: solo (Quickplay solo) ou team (Team Duels 2v2).",
+    "play.requeue": "Após a tela de resultado, espera o cooldown e clica em Play again.",
+    "play.max_hour": "Teto de partidas concluídas na última hora; ao atingir, para com limite-hora.",
+    "play.cooldown_s": "Espera em segundos após uma nova tela de resultado antes do requeue.",
+    "play.max_loss": "Para após N derrotas seguidas (0 desliga).",
+    "play.legit": "Modo legit (só Quickplay solo): cede 1 partida por ciclo com palpites errados (1500–4500 km do alvo), mantendo humanizer, mouse e GUESS normais. Sem efeito no modo team.",
+    "play.legit_mode": "Como contar o ciclo do modo legit: por vitórias (cede após N vitórias) ou por partidas (cede a N-ésima partida).",
+    "play.legit_cada": "Tamanho do ciclo do modo legit: N vitórias ou N partidas até ceder uma (1–20).",
+    "custom.on": "Reage no chat da partida com emojis (aba CUSTOM); desligado por padrão, ligado pelo preset Autoplay solo e por -Auto.",
+    "custom.mode": "Como escolher o emoji: espelhar (mesmo emoji do oponente), gg (sempre :gg:) ou aleatório entre os slots disponíveis.",
+    "custom.chance": "Probabilidade de reagir a cada mensagem do oponente, em porcentagem (0–100).",
+    "custom.cooldown_s": "Espera mínima entre reações no chat, em segundos (5–120).",
+    "diag.frames": "Registra frames de rede recebidos no diagnóstico (uso técnico).",
+    "diag.export": "Baixa o histórico em JSONL (ou copia para a área de transferência).",
+    "diag.sel": "Lista botões, canvas e data-testid da página no diagnóstico.",
+    "diag.version": "Mostra as 4 versões medidas do app e o sha256 do app.asar.",
+    "cfg.hotkey": "Atalho que abre e fecha o painel (padrão RShift).",
+    "cfg.kill": "Atalho do kill switch: remove o overlay e para o Core (padrão F9).",
+    "cfg.stealth": "Não escreve logs do Core no console quando ligado.",
+    "cfg.streamer": "Modo streamer: esconde HUD e painel e limpa a tela para transmissão (host usa --streamer).",
+    "cfg.reset": "Volta todas as preferências aos padrões e salva no localStorage.",
+};
+export function dicaControle(id) {
+    return TOOLTIPS_CONTROLES[id] ?? "";
+}
+/** Texto da dica de primeira sessão no HUD (reflete keybinds atuais). */
+export function textoDicaHud(config) {
+    const hotkey = rotuloTecla(config?.cfg.hotkey ?? "RSHIFT");
+    const kill = rotuloTecla(config?.cfg.kill ?? "F9");
+    if ((config?.cfg.lang ?? "pt") === "en")
+        return t("en", "hud.dica", { hotkey, kill });
+    return `${hotkey} painel · F7 pausa · ${kill} desliga`;
+}
+/** `true` quando a dica de primeira sessão ainda não foi exibida neste navegador. */
+export function dicaPendente(storage) {
+    if (!storage)
+        return true;
+    try {
+        return storage.getItem(CHAVE_DICA) !== "1";
+    }
+    catch {
+        return true;
+    }
+}
+export function marcarDicaVista(storage) {
+    if (!storage)
+        return false;
+    try {
+        storage.setItem(CHAVE_DICA, "1");
+        return true;
+    }
+    catch {
+        return false;
+    }
+}
+function inteiroOuZero(v) {
+    return typeof v === "number" && Number.isFinite(v) && v >= 0 ? Math.min(1_000_000, Math.trunc(v)) : 0;
+}
+/** Valida o resumo do autoplay vindo do host (`resumoAutoplay`). */
+export function sanitizarResumoAutoplay(entrada) {
+    if (entrada === null || typeof entrada !== "object" || Array.isArray(entrada))
+        return null;
+    const e = entrada;
+    const faseBruta = typeof e.fase === "string" ? e.fase.trim() : "";
+    if (faseBruta === "" || faseBruta.length > 40)
+        return null;
+    const motivoBruto = typeof e.motivoParada === "string" ? e.motivoParada.trim() : "";
+    return {
+        fase: faseBruta,
+        pausado: e.pausado === true,
+        motivoParada: motivoBruto === "" ? null : motivoBruto.slice(0, 80),
+        partidas: inteiroOuZero(e.partidas),
+        vitorias: inteiroOuZero(e.vitorias),
+        derrotas: inteiroOuZero(e.derrotas),
+        empates: inteiroOuZero(e.empates),
+        sequenciaDerrotas: inteiroOuZero(e.sequenciaDerrotas),
+        partidasUltimaHora: inteiroOuZero(e.partidasUltimaHora),
+        cliques: inteiroOuZero(e.cliques),
+        legitVitoriasCiclo: inteiroOuZero(e.legitVitoriasCiclo),
+        legitPartidasCiclo: inteiroOuZero(e.legitPartidasCiclo),
+        legitCedidas: inteiroOuZero(e.legitCedidas),
+        legitCedendo: e.legitCedendo === true,
+    };
+}
+/**
+ * Estado real exibido no cabeçalho do painel. Precedência: kill switch →
+ * autoplay parado (abortado/parado com motivo) → pausa (F7) → estado do pano.
+ */
+export function estadoCabecalho(estado, config, extras = {}, lang) {
+    const idioma = lang ?? config.cfg.lang ?? "pt";
+    const resumo = extras.resumoAutoplay ?? null;
+    const pausado = extras.pausadoAutoplay === true || resumo?.pausado === true;
+    if (estado.morto) {
+        return {
+            texto: idioma === "en" ? t("en", "status.paradoKill") : "Parado: kill switch",
+            pausado,
+            parado: true,
+            variante: "parado",
+        };
+    }
+    if (resumo !== null &&
+        resumo.motivoParada !== null &&
+        (resumo.fase === "abortado" || resumo.fase === "parado")) {
+        return {
+            texto: idioma === "en" ? t("en", "status.parado", { motivo: resumo.motivoParada }) : `Parado: ${resumo.motivoParada}`,
+            pausado,
+            parado: true,
+            variante: "parado",
+        };
+    }
+    if (pausado) {
+        return {
+            texto: idioma === "en" ? t("en", "status.pausado") : "Pausado (F7)",
+            pausado: true,
+            parado: false,
+            variante: "pausa",
+        };
+    }
+    if (estado.status === "ok" && estado.resposta?.ok === true) {
+        return {
+            texto: idioma === "en" ? t("en", "status.ok") : "Pano resolvido",
+            pausado: false,
+            parado: false,
+            variante: "ok",
+        };
+    }
+    if (estado.status === "erro") {
+        return {
+            texto: idioma === "en" ? t("en", "status.erro") : "Erro no pano",
+            pausado: false,
+            parado: false,
+            variante: "erro",
+        };
+    }
+    if (estado.status === "resolvendo") {
+        return {
+            texto: idioma === "en" ? t("en", "status.resolvendo") : "Resolvendo pano",
+            pausado: false,
+            parado: false,
+            variante: "neutro",
+        };
+    }
+    return {
+        texto: idioma === "en" ? t("en", "status.aguardando") : "Aguardando pano",
+        pausado: false,
+        parado: false,
+        variante: "neutro",
+    };
+}
+/** Texto do botão "Copiar diagnóstico": versão, config efetiva, autoplay e últimos erros. */
+export function montarDiagnostico(dados) {
+    const agora = dados.agora ?? new Date();
+    const { estado, config } = dados;
+    const resumo = dados.autoplay ?? null;
+    if ((config.cfg.lang ?? "pt") === "en") {
+        const en = [];
+        en.push(t("en", "diag.titulo"));
+        en.push(t("en", "diag.gerado", { ts: agora.toISOString() }));
+        en.push(t("en", "diag.versao", { v: VERSAO_CORE }));
+        en.push(t("en", "diag.versoesApp", { v: resumoVersoes() }));
+        en.push(t("en", "diag.asar", { v: resumoAsar(), id: STEAM_APPID }));
+        en.push(t("en", "diag.estado", {
+            status: estado.status,
+            ativo: estado.ativo,
+            morto: estado.morto,
+            pano: estado.pano?.panoId ?? "—",
+            rodada: estado.pano?.rodada ?? "—",
+            total: estado.pano?.total ?? "—",
+            modo: estado.pano?.modo ?? "—",
+        }));
+        en.push(t("en", "diag.contadores", { v: resumoContadores(estado, "en") }));
+        if (estado.ultimaAuto !== null) {
+            en.push(t("en", "diag.ultimaAcao", {
+                acao: estado.ultimaAuto.acao,
+                motivo: estado.ultimaAuto.motivo,
+                ts: estado.ultimaAuto.ts,
+            }));
+        }
+        en.push(t("en", "diag.configEfetiva"));
+        en.push(JSON.stringify(config, null, 2));
+        en.push(t("en", "diag.autoplay"));
+        en.push(t("en", "diag.playOn", { on: config.play.on === true, pausado: dados.pausadoAutoplay === true }));
+        en.push(resumo === null
+            ? t("en", "diag.hostSemResumo")
+            : t("en", "diag.hostResumo", {
+                fase: resumo.fase,
+                pausado: resumo.pausado,
+                motivo: resumo.motivoParada ?? "—",
+                partidas: resumo.partidas,
+                vitorias: resumo.vitorias,
+                derrotas: resumo.derrotas,
+                empates: resumo.empates,
+                seq: resumo.sequenciaDerrotas,
+                hora: resumo.partidasUltimaHora,
+                cliques: resumo.cliques,
+            }));
+        en.push(t("en", "diag.legit", {
+            on: config.play.legit === true,
+            modo: config.play.legit_mode,
+            cada: config.play.legit_cada,
+            vc: resumo?.legitVitoriasCiclo ?? 0,
+            pc: resumo?.legitPartidasCiclo ?? 0,
+            ced: resumo?.legitCedidas ?? 0,
+            cedendo: resumo?.legitCedendo === true,
+        }));
+        const errosEn = (dados.historico ?? []).filter((e) => typeof e.erro === "string" && e.erro !== "");
+        en.push(t("en", "diag.ultimosErros", { n: errosEn.length }));
+        if (errosEn.length === 0)
+            en.push(t("en", "diag.nenhum"));
+        else {
+            for (const e of errosEn.slice(-5)) {
+                en.push(t("en", "diag.erroLinha", {
+                    ts: e.ts,
+                    erro: e.erro ?? "—",
+                    auto: e.auto ?? "—",
+                    motivo: e.motivo ?? "—",
+                    pano: e.panoId ?? "—",
+                    rodada: e.rodada ?? "—",
+                }));
+            }
+        }
+        return en.join("\n");
+    }
+    const linhas = [];
+    linhas.push("GeoGuessr Menu - diagnostico");
+    linhas.push(`gerado: ${agora.toISOString()}`);
+    linhas.push(`versao: core ${VERSAO_CORE} (API ${VERSAO_CORE})`);
+    linhas.push(`versoes do app: ${resumoVersoes()}`);
+    linhas.push(`asar: ${resumoAsar()} · Steam AppID ${STEAM_APPID}`);
+    linhas.push(`estado: status=${estado.status} ativo=${estado.ativo} morto=${estado.morto} pano=${estado.pano?.panoId ?? "—"} rodada=${estado.pano?.rodada ?? "—"}/${estado.pano?.total ?? "—"} modo=${estado.pano?.modo ?? "—"}`);
+    linhas.push(`contadores: ${resumoContadores(estado)}`);
+    if (estado.ultimaAuto !== null) {
+        linhas.push(`ultima acao auto: ${estado.ultimaAuto.acao} (${estado.ultimaAuto.motivo}) em ${estado.ultimaAuto.ts}`);
+    }
+    linhas.push("config efetiva:");
+    linhas.push(JSON.stringify(config, null, 2));
+    linhas.push("autoplay:");
+    linhas.push(`  play.on=${config.play.on === true} · pausado (F7)=${dados.pausadoAutoplay === true}`);
+    linhas.push(resumo === null
+        ? "  host: sem resumo (host nao iniciado com --autoplay ou aguardando o 1o tick)"
+        : `  host: fase=${resumo.fase} pausado=${resumo.pausado} motivoParada=${resumo.motivoParada ?? "—"} partidas=${resumo.partidas} vitorias=${resumo.vitorias} derrotas=${resumo.derrotas} empates=${resumo.empates} sequenciaDerrotas=${resumo.sequenciaDerrotas} ultimaHora=${resumo.partidasUltimaHora} cliques=${resumo.cliques}`);
+    linhas.push(`  legit: on=${config.play.legit === true} modo=${config.play.legit_mode} cada=${config.play.legit_cada} vitoriasCiclo=${resumo?.legitVitoriasCiclo ?? 0} partidasCiclo=${resumo?.legitPartidasCiclo ?? 0} cedidas=${resumo?.legitCedidas ?? 0} cedendo=${resumo?.legitCedendo === true}`);
+    const erros = (dados.historico ?? []).filter((e) => typeof e.erro === "string" && e.erro !== "");
+    linhas.push(`ultimos erros (${erros.length} no historico):`);
+    if (erros.length === 0) {
+        linhas.push("  (nenhum)");
+    }
+    else {
+        for (const e of erros.slice(-5)) {
+            linhas.push(`  - ${e.ts} · erro=${e.erro} · auto=${e.auto ?? "—"} · motivo=${e.motivo ?? "—"} · pano=${e.panoId ?? "—"} · rodada=${e.rodada ?? "—"}`);
+        }
+    }
+    return linhas.join("\n");
+}
+// ---------------------------------------------------------------------------
+// Fatos medidos do cliente (S4/DIAG)
+// ---------------------------------------------------------------------------
+export const VERSOES_APP = {
+    exe: "1.2.0.0",
+    pacote: "1.2.0",
+    ipc: "1.1.143",
+    sentry: "steam-app@1.1.143+3810171",
+};
+export const ASAR = {
+    sha256: "C6F689CD265F1E5C6AD9B7EB3A0426855D626776FD6363BAC579161FE1E19C4B",
+    bytes: 561_915,
+};
+export const STEAM_APPID = 3_478_870;
+export function resumoVersoes() {
+    return `EXE ${VERSOES_APP.exe} · package.json ${VERSOES_APP.pacote} · IPC app:getVersion ${VERSOES_APP.ipc} · Sentry ${VERSOES_APP.sentry}`;
+}
+export function resumoAsar() {
+    return `app.asar ${ASAR.sha256} · ${ASAR.bytes} bytes`;
+}
+export class StoreCore {
+    #estado;
+    #assinantes = new Set();
+    constructor(inicial = criarEstado()) {
+        this.#estado = inicial;
+    }
+    get estado() {
+        return this.#estado;
+    }
+    definir(novo) {
+        this.#estado = novo;
+        for (const fn of [...this.#assinantes]) {
+            try {
+                fn(novo);
+            }
+            catch {
+                // assinante isolado: nunca derruba o Core
+            }
+        }
+    }
+    atualizar(fn) {
+        this.definir(fn(this.#estado));
+    }
+    assinar(fn) {
+        this.#assinantes.add(fn);
+        return () => {
+            this.#assinantes.delete(fn);
+        };
+    }
+    get assinantes() {
+        return this.#assinantes.size;
+    }
+}

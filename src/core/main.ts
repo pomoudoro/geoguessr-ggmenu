@@ -1,0 +1,1047 @@
+/**
+ * Bootstrap do Core e API `window.__GG_CORE__`.
+ *
+ * Idempotente: mesma versão já montada devolve a API existente. Funciona em
+ * isolated world — usa só `globalThis` do próprio mundo, nunca `window` da
+ * página. Kill switch (F9) em ≤100 ms: timers, listeners e host removidos;
+ * chamadas posteriores viram no-op.
+ */
+
+import {
+  CONFIG_PADRAO,
+  IDS_CONTROLES,
+  STEAM_APPID,
+  VERSAO_CORE,
+  aplicarKill,
+  aplicarPatch,
+  aplicarPreset,
+  calcularAtrasoMs,
+  carregarConfig,
+  clonarConfig,
+  clonarEstado,
+  criarEstado,
+  decidirAutoPano,
+  dicaPendente,
+  entradaHistorico,
+  haversineM,
+  marcarDicaVista,
+  MemoryStorageCore,
+  montarDiagnostico,
+  montarPedidoAuto,
+  podeDispararAuto,
+  reduzirOnde,
+  reduzirPalpite,
+  reduzirPano,
+  reduzirResposta,
+  registrarAuto,
+  registrarErroInterno,
+  registrarFrame,
+  registrarPin,
+  respostaAceitavel,
+  resumoAsar,
+  resumoVersoes,
+  salvarConfig,
+  sanitizarOnde,
+  sanitizarPalpite,
+  sanitizarPano,
+  sanitizarResposta,
+  sanitizarResumoAutoplay,
+  StoreCore,
+  teclaDoEvento,
+  textoDicaHud,
+  Historico,
+  type ConfigCore,
+  type DecisaoAuto,
+  type EntradaHistorico,
+  type EstadoCore,
+  type PedidoAutoPin,
+  type ResumoAutoplayCore,
+  type StorageLike,
+} from "./nucleo.js";
+import {
+  baixarTexto,
+  criarUi,
+  type AcoesUi,
+  type ExtrasUi,
+  type UiCore,
+} from "./ui.js";
+import {
+  extrairGameStateV2,
+  mesclarGameStateV2,
+  resumoGameStateV2,
+  type GameStateV2,
+  type ResumoGameStateV2,
+} from "./gamestate.js";
+import {
+  planejarOrcamentoTempo,
+  RESERVA_HOST_CORE_MS,
+  resolverPerfilHumano,
+  sortearAtrasoHumanoMs,
+  sortearPontoCedido,
+  sortearPontoHumano,
+  type PontoCedido,
+} from "./humanizer.js";
+import { lerTimerRodadaDom } from "./tela.js";
+
+export const VERSAO_API = VERSAO_CORE;
+const ID_HOST = "gg-core-root";
+
+export interface FrameRegistro {
+  ts: string;
+  tipo: string;
+  url: string | null;
+  status: number | null;
+}
+
+export interface ApiCore {
+  readonly versao: string;
+  readonly ativo: boolean;
+  readonly morto: boolean;
+  entregarPano(entrada: unknown): EstadoCore;
+  entregarResposta(entrada: unknown): EstadoCore;
+  entregarOnde(entrada: unknown): EstadoCore;
+  entregarPalpite(entrada: unknown, lng?: unknown): EstadoCore;
+  entregarFrame(evento: unknown): EstadoCore;
+  registrarFrame(evento: unknown): EstadoCore;
+  estado(): EstadoCore;
+  config(): ConfigCore;
+  setConfig(patch: unknown): ConfigCore;
+  abrirAba(id: string): void;
+  abrir(): void;
+  fechar(): void;
+  toggle(): void;
+  kill(): void;
+  readonly autoPins: PedidoAutoPin[];
+  consumirAutoPins(): PedidoAutoPin[];
+  readonly controles: readonly string[];
+  historico(): EntradaHistorico[];
+  entregarGameState(frame: unknown): ResumoGameStateV2 | null;
+  gamestate(): ResumoGameStateV2 | null;
+  entregarAutoplay(entrada: unknown): ResumoAutoplayCore | null;
+  pausadoAutoplay(): boolean;
+  alternarPausaAutoplay(): boolean;
+}
+
+interface AlvoGlobal {
+  __GG_CORE__?: ApiCore;
+  __ggAutoPin?: (pedido: PedidoAutoPin) => unknown;
+  document?: Document;
+  localStorage?: StorageLike;
+}
+
+export function iniciarCore(): ApiCore {
+  const alvo = globalThis as unknown as AlvoGlobal;
+  const existente = alvo.__GG_CORE__;
+  if (existente && existente.versao === VERSAO_CORE) return existente;
+  if (existente && typeof existente.kill === "function") {
+    try {
+      existente.kill();
+    } catch {
+      // instância anterior quebrada: segue e monta a nova
+    }
+  }
+
+  const doc: Document | null = alvo.document ?? null;
+  try {
+    const antigo = doc?.getElementById(ID_HOST);
+    if (antigo) antigo.remove();
+  } catch {
+    // host inacessível
+  }
+
+  let storage: StorageLike | null = null;
+  try {
+    const s = alvo.localStorage;
+    if (s && typeof s.getItem === "function" && typeof s.setItem === "function") storage = s;
+  } catch {
+    storage = null;
+  }
+  if (!storage) storage = new MemoryStorageCore();
+
+  let config: ConfigCore = carregarConfig(storage);
+  const store = new StoreCore(criarEstado());
+  const historico = new Historico();
+  const filaAuto: PedidoAutoPin[] = [];
+  const frames: FrameRegistro[] = [];
+  let ui: UiCore | null = null;
+  let listener: ((evento: Event) => void) | null = null;
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  let jogo: GameStateV2 | null = null;
+  let pausadoPlay = false;
+  let resumoAutoplayHost: ResumoAutoplayCore | null = null;
+  let dicaHudPendente = dicaPendente(storage);
+
+  function logar(mensagem: string, ...dados: unknown[]): void {
+    if (config.cfg.stealth) return;
+    try {
+      const c = (globalThis as { console?: { warn?: (...args: unknown[]) => void } }).console;
+      c?.warn?.(`[gg-core] ${mensagem}`, ...dados);
+    } catch {
+      // console indisponível
+    }
+  }
+
+  function render(): void {
+    try {
+      const resumoJogo: Record<string, unknown> | null = jogo
+        ? ({ ...resumoGameStateV2(jogo), pausadoAutoplay: pausadoPlay } as unknown as Record<string, unknown>)
+        : null;
+      const extras: ExtrasUi = {
+        frames: frames.length,
+        historico: historico.listar(),
+        jogo: resumoJogo,
+        pausadoAutoplay: pausadoPlay,
+        resumoAutoplay: resumoAutoplayHost,
+        dicaHud:
+          dicaHudPendente && store.estado.ativo && !store.estado.morto ? textoDicaHud(config) : null,
+      };
+      ui?.atualizar(store.estado, config, extras);
+    } catch (erro) {
+      logar("render falhou", erro);
+    }
+  }
+
+  function definir(novo: EstadoCore): void {
+    store.definir(novo);
+    render();
+  }
+
+  function contarErroInterno(origem: string, erro: unknown): EstadoCore {
+    logar(`${origem} falhou`, erro);
+    try {
+      const novo = registrarErroInterno(store.estado);
+      store.definir(novo);
+      render();
+      return novo;
+    } catch {
+      return store.estado;
+    }
+  }
+
+  function registrarHistorico(parcial: Partial<EntradaHistorico>): void {
+    try {
+      historico.adicionar(entradaHistorico(parcial));
+      render();
+    } catch (erro) {
+      logar("historico falhou", erro);
+    }
+  }
+
+  function cancelarAuto(): void {
+    if (timer !== null) {
+      try {
+        clearTimeout(timer);
+      } catch {
+        // timer já morto
+      }
+      timer = null;
+    }
+  }
+
+  function dispararAutoPin(
+    pedido: PedidoAutoPin,
+    rodada: number | null,
+    fonte: string | null,
+  ): void {
+    const fn = (globalThis as AlvoGlobal).__ggAutoPin;
+    let modo = "auto-pin";
+    let motivo = "chamado __ggAutoPin";
+    if (typeof fn === "function") {
+      try {
+        fn({ ...pedido });
+      } catch (erro) {
+        logar("__ggAutoPin lancou", erro);
+      }
+    } else {
+      filaAuto.push({ ...pedido });
+      if (filaAuto.length > 20) filaAuto.splice(0, filaAuto.length - 20);
+      modo = "auto-pin-queue";
+      motivo = "sem __ggAutoPin; fila local";
+    }
+    definir(registrarPin(store.estado));
+    registrarHistorico({
+      panoId: pedido.panoId,
+      rodada,
+      lat: pedido.lat,
+      lng: pedido.lng,
+      fonte,
+      auto: modo,
+      motivo,
+    });
+    logar(`auto-pin ${pedido.panoId ?? "—"}`, pedido);
+  }
+
+  function perfilHumanoEfetivo(): "move" | "nomove" | "nmpz" {
+    return resolverPerfilHumano(config.human.perfil, store.estado.pano?.modo ?? null, jogo?.movimento ?? null);
+  }
+
+  function agendarAuto(lat: number, lng: number, panoId: string | null): void {
+    cancelarAuto();
+    const humano = config.human.on === true;
+    const perfil = perfilHumanoEfetivo();
+    const atual = store.estado;
+    const rodada = atual.pano?.rodada ?? null;
+    const fonte = atual.resposta?.fonte ?? null;
+    const disparar = (): void => {
+      try {
+        const agora = store.estado;
+        if (agora.morto || !agora.ativo) return;
+        const decisao = podeDispararAuto(
+          {
+            modo: agora.pano?.modo ?? null,
+            temCoordenada: agora.resposta?.ok === true,
+            panoId: agora.pano?.panoId ?? null,
+          },
+          config,
+          panoId,
+        );
+        if (decisao.acao !== "auto-pin") {
+          definir(registrarAuto(agora, decisao.acao, decisao.motivo));
+          registrarHistorico({ panoId, rodada, lat, lng, fonte, auto: decisao.acao, motivo: decisao.motivo });
+          return;
+        }
+        // Modo legit: quando o host sinaliza que esta partida sera cedida, o
+        // alvo vira um ponto propositalmente errado (1500-4500 km). O restante
+        // (atraso humano, offset, mouse, GUESS) roda normal em cima dele.
+        const cederLegit =
+          config.play.legit === true &&
+          config.play.mode === "solo" &&
+          config.play.on === true &&
+          resumoAutoplayHost?.legitCedendo === true;
+        let latBase = lat;
+        let lngBase = lng;
+        let cedido: PontoCedido | null = null;
+        if (cederLegit) {
+          cedido = sortearPontoCedido(lat, lng);
+          latBase = cedido.lat;
+          lngBase = cedido.lng;
+          registrarHistorico({
+            panoId,
+            rodada,
+            lat: latBase,
+            lng: lngBase,
+            fonte,
+            auto: "auto-pin-legit-cede",
+            motivo: `palpite cedido a ${Math.round(cedido.offsetM / 1000)} km do alvo (modo legit)`,
+          });
+        }
+        let latFinal = latBase;
+        let lngFinal = lngBase;
+        let offsetM = 0;
+        if (humano && config.human.offset !== false) {
+          const ponto = sortearPontoHumano(latBase, lngBase, perfil);
+          latFinal = ponto.lat;
+          lngFinal = ponto.lng;
+          offsetM = ponto.offsetM;
+        }
+        const pedido = montarPedidoAuto(latFinal, lngFinal, panoId, config);
+        if (humano) {
+          registrarHistorico({
+            panoId,
+            rodada,
+            lat: latFinal,
+            lng: lngFinal,
+            fonte,
+            auto: "auto-pin-humano",
+            motivo: `perfil ${perfil} · offset ${offsetM} m`,
+          });
+        }
+        dispararAutoPin(pedido, rodada, fonte);
+      } catch (erro) {
+        contarErroInterno("auto-pin", erro);
+      }
+    };
+    if (!humano) {
+      const atraso = calcularAtrasoMs(config);
+      timer = setTimeout(() => {
+        timer = null;
+        disparar();
+      }, atraso);
+      registrarHistorico({
+        panoId,
+        rodada,
+        lat,
+        lng,
+        fonte,
+        auto: "auto-pin-agendado",
+        motivo: `delay ${atraso} ms`,
+      });
+      return;
+    }
+    // Humano com prazo: espera o atraso sorteado, mas reavalia o timer da
+    // rodada a cada <=250 ms. Se o oponente der insta guess (timer aparece ou
+    // aperta), antecipa o disparo para o host ainda ter reserva para alvo+GUESS.
+    const atraso = sortearAtrasoHumanoMs(perfil);
+    const inicioMs = Date.now();
+    let encurtado = false;
+    const agendarFatia = (): void => {
+      timer = null;
+      if (store.estado.morto || !store.estado.ativo) return;
+      const agoraMs = Date.now();
+      const restanteEsperaMs = atraso - (agoraMs - inicioMs);
+      if (restanteEsperaMs <= 0) {
+        disparar();
+        return;
+      }
+      let esperaFatiaMs = restanteEsperaMs;
+      let leitura: { texto: string; restanteS: number } | null = null;
+      try {
+        leitura = lerTimerRodadaDom(doc);
+      } catch {
+        leitura = null;
+      }
+      if (leitura !== null) {
+        const orcamento = planejarOrcamentoTempo({ restanteS: leitura.restanteS, agoraMs });
+        if (orcamento.prazoMs !== null) {
+          const alvoDisparoMs = orcamento.prazoMs - RESERVA_HOST_CORE_MS;
+          const paraAlvoMs = alvoDisparoMs - agoraMs;
+          if (paraAlvoMs <= 0) {
+            if (!encurtado) {
+              encurtado = true;
+              registrarHistorico({
+                panoId,
+                rodada,
+                lat,
+                lng,
+                fonte,
+                auto: "auto-pin-pressa",
+                motivo: `timer ${leitura.texto} (${orcamento.nivel}) · dispara ${Math.max(0, Math.round(restanteEsperaMs))} ms antes`,
+              });
+            }
+            disparar();
+            return;
+          }
+          if (paraAlvoMs < esperaFatiaMs) esperaFatiaMs = paraAlvoMs;
+        }
+      }
+      const fatiaMs = Math.max(20, Math.min(250, Math.round(esperaFatiaMs)));
+      timer = setTimeout(agendarFatia, fatiaMs);
+    };
+    agendarFatia();
+    registrarHistorico({
+      panoId,
+      rodada,
+      lat,
+      lng,
+      fonte,
+      auto: "auto-pin-agendado",
+      motivo: `humano ${perfil} · ${atraso} ms`,
+    });
+  }
+
+  function panoIdDe(entrada: unknown): string | null {
+    if (entrada === null || typeof entrada !== "object" || Array.isArray(entrada)) return null;
+    const v = (entrada as Record<string, unknown>).panoId;
+    if (typeof v !== "string" || v.trim() === "") return null;
+    return v.trim().slice(0, 256);
+  }
+
+  function definirConfig(patch: unknown): ConfigCore {
+    if (store.estado.morto) return clonarConfig(config);
+    try {
+      const antes = config;
+      config = aplicarPatch(config, patch);
+      salvarConfig(storage, config);
+      if (
+        config.loc.on !== true ||
+        config.auto.pin !== true ||
+        config.auto.delay !== antes.auto.delay ||
+        config.auto.jitter !== antes.auto.jitter ||
+        config.auto.only_move !== antes.auto.only_move ||
+        config.human.on !== antes.human.on ||
+        config.human.perfil !== antes.human.perfil ||
+        config.play.on !== antes.play.on ||
+        config.play.mode !== antes.play.mode ||
+        config.play.legit !== antes.play.legit ||
+        config.play.legit_mode !== antes.play.legit_mode ||
+        config.play.legit_cada !== antes.play.legit_cada
+      ) {
+        cancelarAuto();
+      }
+      render();
+    } catch (erro) {
+      contarErroInterno("setConfig", erro);
+    }
+    return clonarConfig(config);
+  }
+
+  function entregarPano(entrada: unknown): EstadoCore {
+    try {
+      const atual = store.estado;
+      if (!atual.ativo || atual.morto) return clonarEstado(atual);
+      const pano = sanitizarPano(entrada);
+      if (!pano) {
+        logar("entregarPano invalido", entrada);
+        return contarErroInterno("entregarPano", "pano invalido");
+      }
+      cancelarAuto();
+      definir(reduzirPano(atual, pano, config.loc.on === true));
+      registrarHistorico({
+        panoId: pano.panoId,
+        rodada: pano.rodada,
+        auto: "pano",
+        motivo: pano.modo ?? null,
+      });
+      return clonarEstado(store.estado);
+    } catch (erro) {
+      return contarErroInterno("entregarPano", erro);
+    }
+  }
+
+  function entregarResposta(entrada: unknown): EstadoCore {
+    try {
+      const atual = store.estado;
+      if (!atual.ativo || atual.morto) return clonarEstado(atual);
+      const informado = panoIdDe(entrada);
+      const panoId = informado ?? atual.pano?.panoId ?? null;
+      if (config.loc.on !== true) {
+        registrarHistorico({ panoId, auto: "resposta-ignorada", motivo: "loc.on desligado" });
+        return clonarEstado(atual);
+      }
+      const veredito = respostaAceitavel(atual, informado !== null ? { panoId: informado } : {});
+      if (veredito !== "aceitar") {
+        registrarHistorico({ panoId, auto: `resposta-${veredito}`, motivo: veredito });
+        return clonarEstado(atual);
+      }
+      const resposta = sanitizarResposta(entrada);
+      let novo = reduzirResposta(atual, resposta);
+      let decisao: DecisaoAuto | null = null;
+      if (config.loc.on === true) {
+        decisao = decidirAutoPano(
+          { modo: novo.pano?.modo ?? null, temCoordenada: resposta.ok },
+          config,
+        );
+        novo = registrarAuto(novo, decisao.acao, decisao.motivo);
+      }
+      definir(novo);
+      const palpite = novo.palpite ? { lat: novo.palpite.lat, lng: novo.palpite.lng } : null;
+      const distancia =
+        resposta.ok &&
+        resposta.lat !== null &&
+        resposta.lng !== null &&
+        palpite !== null
+          ? haversineM({ lat: resposta.lat, lng: resposta.lng }, palpite)
+          : null;
+      registrarHistorico({
+        panoId,
+        rodada: novo.pano?.rodada ?? null,
+        lat: resposta.lat,
+        lng: resposta.lng,
+        fonte: resposta.fonte,
+        confianca: resposta.confianca,
+        latencia_ms: resposta.latencia_ms,
+        erro: resposta.erro,
+        palpite,
+        distancia_m: distancia,
+        auto: decisao ? decisao.acao : null,
+        motivo: decisao ? decisao.motivo : null,
+      });
+      if (
+        decisao?.acao === "auto-pin" &&
+        resposta.ok &&
+        resposta.lat !== null &&
+        resposta.lng !== null
+      ) {
+        agendarAuto(resposta.lat, resposta.lng, panoId);
+      }
+      return clonarEstado(store.estado);
+    } catch (erro) {
+      return contarErroInterno("entregarResposta", erro);
+    }
+  }
+
+  function entregarOnde(entrada: unknown): EstadoCore {
+    try {
+      const atual = store.estado;
+      if (!atual.ativo || atual.morto) return clonarEstado(atual);
+      if (config.loc.on !== true) return clonarEstado(atual);
+      const e = (entrada !== null && typeof entrada === "object" && !Array.isArray(entrada)
+        ? entrada
+        : {}) as Record<string, unknown>;
+      const panoId = typeof e.panoId === "string" ? e.panoId.trim() : "";
+      if (panoId === "") return clonarEstado(atual);
+      const panoAtual = atual.pano?.panoId ?? null;
+      if (panoId !== panoAtual) {
+        registrarHistorico({ panoId, rodada: atual.pano?.rodada ?? null, auto: "onde-ignorada", motivo: "stale" });
+        return clonarEstado(atual);
+      }
+      if (atual.resposta === null || !atual.resposta.ok) {
+        registrarHistorico({ panoId, rodada: atual.pano?.rodada ?? null, auto: "onde-ignorada", motivo: "sem-resposta-ok" });
+        return clonarEstado(atual);
+      }
+      const texto = sanitizarOnde(e.texto);
+      if (texto === null) {
+        registrarHistorico({ panoId, rodada: atual.pano?.rodada ?? null, auto: "onde-ignorada", motivo: "texto-invalido" });
+        return clonarEstado(atual);
+      }
+      const novo = reduzirOnde(atual, panoId, texto);
+      if (novo === null) return clonarEstado(atual);
+      definir(novo);
+      registrarHistorico({
+        panoId,
+        rodada: novo.pano?.rodada ?? null,
+        lat: novo.resposta?.lat ?? null,
+        lng: novo.resposta?.lng ?? null,
+        fonte: novo.resposta?.fonte ?? null,
+        confianca: novo.resposta?.confianca ?? null,
+        latencia_ms: novo.resposta?.latencia_ms ?? null,
+        auto: "onde",
+        motivo: texto,
+      });
+      return clonarEstado(store.estado);
+    } catch (erro) {
+      return contarErroInterno("entregarOnde", erro);
+    }
+  }
+
+  function entregarPalpite(entrada: unknown, lng?: unknown): EstadoCore {
+    try {
+      const atual = store.estado;
+      if (!atual.ativo || atual.morto) return clonarEstado(atual);
+      const bruto =
+        entrada !== null && typeof entrada === "object" && !Array.isArray(entrada)
+          ? entrada
+          : { lat: entrada, lng };
+      const palpite = sanitizarPalpite(bruto);
+      if (!palpite) {
+        logar("entregarPalpite invalido", bruto);
+        return clonarEstado(atual);
+      }
+      const novo = reduzirPalpite(atual, palpite);
+      definir(novo);
+      registrarHistorico({
+        panoId: novo.pano?.panoId ?? null,
+        rodada: novo.pano?.rodada ?? null,
+        lat: novo.resposta?.lat ?? null,
+        lng: novo.resposta?.lng ?? null,
+        fonte: novo.resposta?.fonte ?? null,
+        confianca: novo.resposta?.confianca ?? null,
+        latencia_ms: novo.resposta?.latencia_ms ?? null,
+        palpite: { lat: palpite.lat, lng: palpite.lng },
+        distancia_m:
+          novo.resposta?.ok && novo.resposta.lat !== null && novo.resposta.lng !== null
+            ? haversineM(
+                { lat: novo.resposta.lat, lng: novo.resposta.lng },
+                { lat: palpite.lat, lng: palpite.lng },
+              )
+            : null,
+        auto: palpite.auto ? "palpite-auto" : "palpite",
+        motivo: null,
+      });
+      return clonarEstado(store.estado);
+    } catch (erro) {
+      return contarErroInterno("entregarPalpite", erro);
+    }
+  }
+
+  function sanitizarFrame(evento: unknown): FrameRegistro {
+    const e = (evento !== null && typeof evento === "object" && !Array.isArray(evento)
+      ? evento
+      : {}) as Record<string, unknown>;
+    return {
+      ts: typeof e.ts === "string" && e.ts !== "" ? e.ts : new Date().toISOString(),
+      tipo: typeof e.tipo === "string" && e.tipo !== "" ? e.tipo.slice(0, 40) : "desconhecido",
+      url: typeof e.url === "string" ? e.url.slice(0, 300) : null,
+      status: typeof e.status === "number" && Number.isFinite(e.status) ? e.status : null,
+    };
+  }
+
+  function entregarFrame(evento: unknown): EstadoCore {
+    try {
+      const atual = store.estado;
+      if (!atual.ativo || atual.morto) return clonarEstado(atual);
+      if (config.diag.frames !== true) return clonarEstado(atual);
+      frames.push(sanitizarFrame(evento));
+      if (frames.length > 60) frames.splice(0, frames.length - 60);
+      const novo = registrarFrame(atual);
+      definir(novo);
+      return clonarEstado(novo);
+    } catch (erro) {
+      return contarErroInterno("entregarFrame", erro);
+    }
+  }
+
+  function exportarLog(): void {
+    try {
+      const linhas = historico.exportarJsonl();
+      const texto =
+        linhas === ""
+          ? `${JSON.stringify({ ts: new Date().toISOString(), evento: "log-vazio" })}\n`
+          : linhas;
+      const baixou = doc ? baixarTexto(doc, "gg-core-log.jsonl", texto, "application/x-ndjson") : false;
+      if (baixou) {
+        registrarHistorico({ auto: "log-export", motivo: `${historico.tamanho} entradas` });
+        ui?.mostrarInspecao(`log exportado: ${historico.tamanho} entradas (download)`);
+        return;
+      }
+      let escreveu: Promise<void> | null = null;
+      try {
+        const nav = (globalThis as {
+          navigator?: { clipboard?: { writeText?: (t: string) => Promise<void> } };
+        }).navigator;
+        const w = nav?.clipboard?.writeText;
+        if (typeof w === "function") escreveu = w.call(nav?.clipboard, texto);
+      } catch {
+        escreveu = null;
+      }
+      if (escreveu !== null && typeof escreveu.then === "function") {
+        escreveu.then(
+          () => {
+            registrarHistorico({ auto: "log-export-clipboard", motivo: `${historico.tamanho} entradas` });
+            ui?.mostrarInspecao(`log exportado: ${historico.tamanho} entradas (clipboard)`);
+          },
+          () => {
+            ui?.mostrarInspecao("falha ao exportar log (sem download/clipboard)");
+          },
+        );
+        return;
+      }
+      logar("exportar log falhou: sem download/clipboard");
+      ui?.mostrarInspecao("falha ao exportar log (sem download/clipboard)");
+    } catch (erro) {
+      contarErroInterno("exportarLog", erro);
+    }
+  }
+
+  function inspecionarSeletores(): void {
+    try {
+      if (!doc) {
+        ui?.mostrarInspecao("inspecao: sem document");
+        return;
+      }
+      const nos = doc.querySelectorAll("button,canvas,[data-testid]");
+      const seletores: string[] = [];
+      nos.forEach((no) => {
+        if (seletores.length >= 80) return;
+        const el = no as Element;
+        const tag = el.tagName.toLowerCase();
+        const id = el.id !== "" ? `#${el.id}` : "";
+        const testid = el.getAttribute("data-testid");
+        const classe =
+          typeof el.className === "string" && el.className.trim() !== ""
+            ? `.${el.className.trim().split(/\s+/).slice(0, 2).join(".")}`
+            : "";
+        seletores.push(`${tag}${id}${testid !== null ? `[data-testid="${testid}"]` : ""}${classe}`);
+      });
+      const texto =
+        `seletores: ${nos.length} (button/canvas/[data-testid])` +
+        (seletores.length > 0 ? `\n${seletores.join("\n")}` : "");
+      ui?.mostrarInspecao(texto);
+      registrarHistorico({ auto: "diag-sel", motivo: `${nos.length} seletores` });
+      logar(`diag.sel: ${nos.length} seletores`);
+    } catch (erro) {
+      contarErroInterno("inspecionarSeletores", erro);
+    }
+  }
+
+  function mostrarVersao(): void {
+    try {
+      ui?.mostrarInspecao(`${resumoVersoes()}\n${resumoAsar()}\nSteam AppID ${STEAM_APPID}`);
+      registrarHistorico({ auto: "diag-version", motivo: "4 versoes + asar" });
+    } catch (erro) {
+      contarErroInterno("mostrarVersao", erro);
+    }
+  }
+
+  function entregarGameState(frame: unknown): ResumoGameStateV2 | null {
+    try {
+      const atual = store.estado;
+      if (!atual.ativo || atual.morto) return jogo ? resumoGameStateV2(jogo) : null;
+      const novo = extrairGameStateV2(frame);
+      if (novo === null) return jogo ? resumoGameStateV2(jogo) : null;
+      jogo = mesclarGameStateV2(jogo, novo);
+      render();
+      return resumoGameStateV2(jogo);
+    } catch (erro) {
+      contarErroInterno("entregarGameState", erro);
+      return jogo ? resumoGameStateV2(jogo) : null;
+    }
+  }
+
+  function alternarPausaAutoplay(): boolean {
+    pausadoPlay = !pausadoPlay;
+    try {
+      const motivo = pausadoPlay ? "F7: fila pausada" : "F7: fila retomada";
+      definir(registrarAuto(store.estado, pausadoPlay ? "autoplay-pausado" : "autoplay-retomado", motivo));
+      registrarHistorico({ auto: "autoplay-pausa", motivo });
+    } catch (erro) {
+      contarErroInterno("autoplay-pausa", erro);
+    }
+    return pausadoPlay;
+  }
+
+  function entregarAutoplay(entrada: unknown): ResumoAutoplayCore | null {
+    try {
+      const atual = store.estado;
+      if (!atual.ativo || atual.morto) return resumoAutoplayHost ? { ...resumoAutoplayHost } : null;
+      const resumo = sanitizarResumoAutoplay(entrada);
+      if (resumo === null) return resumoAutoplayHost ? { ...resumoAutoplayHost } : null;
+      resumoAutoplayHost = resumo;
+      render();
+      return { ...resumo };
+    } catch (erro) {
+      contarErroInterno("entregarAutoplay", erro);
+      return null;
+    }
+  }
+
+  function aplicarPresetNaConfig(id: string): void {
+    if (store.estado.morto) return;
+    try {
+      cancelarAuto();
+      config = aplicarPreset(config, id);
+      salvarConfig(storage, config);
+      render();
+    } catch (erro) {
+      contarErroInterno("aplicarPreset", erro);
+    }
+  }
+
+  function copiarDiagnostico(): void {
+    try {
+      const texto = montarDiagnostico({
+        estado: store.estado,
+        config,
+        autoplay: resumoAutoplayHost,
+        pausadoAutoplay: pausadoPlay,
+        historico: historico.listar(),
+      });
+      const falhou = (): void => {
+        const baixou = doc ? baixarTexto(doc, "gg-diagnostico.txt", texto, "text/plain") : false;
+        ui?.mostrarInspecao(
+          baixou
+            ? "diagnostico salvo em gg-diagnostico.txt (sem clipboard)"
+            : "falha ao copiar diagnostico (sem clipboard/download)",
+        );
+        if (baixou) registrarHistorico({ auto: "diag-copia", motivo: "diagnostico (download)" });
+      };
+      let escreveu: Promise<void> | null = null;
+      try {
+        const nav = (globalThis as {
+          navigator?: { clipboard?: { writeText?: (t: string) => Promise<void> } };
+        }).navigator;
+        const w = nav?.clipboard?.writeText;
+        if (typeof w === "function") escreveu = w.call(nav?.clipboard, texto);
+      } catch {
+        escreveu = null;
+      }
+      if (escreveu !== null && typeof escreveu.then === "function") {
+        escreveu.then(
+          () => {
+            ui?.mostrarInspecao("diagnostico copiado para a area de transferencia");
+            registrarHistorico({ auto: "diag-copia", motivo: "diagnostico (clipboard)" });
+          },
+          () => {
+            falhou();
+          },
+        );
+        return;
+      }
+      falhou();
+    } catch (erro) {
+      contarErroInterno("copiarDiagnostico", erro);
+    }
+  }
+
+  function matar(): void {
+    if (store.estado.morto) return;
+    cancelarAuto();
+    if (listener) {
+      try {
+        doc?.removeEventListener("keydown", listener, true);
+      } catch {
+        // listener já removido
+      }
+      listener = null;
+    }
+    try {
+      ui?.remover();
+    } catch {
+      // host já removido
+    }
+    ui = null;
+    definir(aplicarKill(store.estado));
+  }
+
+  const acoes: AcoesUi = {
+    setConfig(patch) {
+      definirConfig(patch);
+    },
+    exportarLog,
+    inspecionarSeletores,
+    mostrarVersao,
+    resetarConfig() {
+      cancelarAuto();
+      config = clonarConfig(CONFIG_PADRAO);
+      salvarConfig(storage, config);
+      render();
+    },
+    fecharPainel() {
+      ui?.fechar();
+    },
+    kill: matar,
+    capturarHotkey(id, tecla) {
+      definirConfig({ [id]: tecla });
+    },
+    aplicarPreset(id) {
+      aplicarPresetNaConfig(id);
+    },
+    alternarPausa() {
+      alternarPausaAutoplay();
+    },
+    copiarDiagnostico,
+    dicaExibida() {
+      dicaHudPendente = false;
+      marcarDicaVista(storage);
+    },
+  };
+
+  if (doc) {
+    try {
+      ui = criarUi(doc, acoes, config);
+      ui.atualizar(store.estado, config, {
+        frames: 0,
+        historico: [],
+        dicaHud: dicaHudPendente && store.estado.ativo && !store.estado.morto ? textoDicaHud(config) : null,
+      });
+      listener = (evento: Event): void => {
+        try {
+          if (store.estado.morto) return;
+          const ev = evento as KeyboardEvent;
+          // Tecla segurada (ex.: RShift) repete keydown; só a primeira pressionada vale.
+          if (ev.repeat) return;
+          const tecla = teclaDoEvento(ev);
+          if (tecla === null) return;
+          if (tecla === config.cfg.kill) {
+            ev.preventDefault();
+            ev.stopPropagation();
+            matar();
+            return;
+          }
+          if (tecla === config.cfg.hotkey) {
+            ev.preventDefault();
+            ev.stopPropagation();
+            ui?.alternar();
+            return;
+          }
+          if (ui?.estaCapturando()) return;
+          if (tecla === "F7") {
+            ev.preventDefault();
+            ev.stopPropagation();
+            alternarPausaAutoplay();
+            return;
+          }
+          if (tecla === "F3") {
+            ev.preventDefault();
+            ev.stopPropagation();
+            definirConfig({ "loc.on": config.loc.on !== true });
+            return;
+          }
+          if (tecla === "F4") {
+            ev.preventDefault();
+            ev.stopPropagation();
+            definirConfig({ "loc.hud": config.loc.hud !== true });
+          }
+        } catch (erro) {
+          contarErroInterno("hotkey", erro);
+        }
+      };
+      doc.addEventListener("keydown", listener, true);
+    } catch (erro) {
+      logar("falha ao montar UI", erro);
+      try {
+        ui?.remover();
+      } catch {
+        // UI parcial ja removida
+      }
+      ui = null;
+    }
+  }
+
+  const api: ApiCore = {
+    versao: VERSAO_CORE,
+    get ativo() {
+      return store.estado.ativo;
+    },
+    get morto() {
+      return store.estado.morto;
+    },
+    entregarPano,
+    entregarResposta,
+    entregarOnde,
+    entregarPalpite,
+    entregarFrame,
+    registrarFrame: entregarFrame,
+    estado() {
+      try {
+        return clonarEstado(store.estado);
+      } catch {
+        return store.estado;
+      }
+    },
+    config() {
+      return clonarConfig(config);
+    },
+    setConfig(patch) {
+      try {
+        return definirConfig(patch);
+      } catch (erro) {
+        contarErroInterno("setConfig", erro);
+        return clonarConfig(config);
+      }
+    },
+    abrirAba(id) {
+      try {
+        ui?.abrirAba(id);
+      } catch {
+        // UI removida
+      }
+    },
+    abrir() {
+      try {
+        ui?.abrir();
+      } catch {
+        // UI removida
+      }
+    },
+    fechar() {
+      try {
+        ui?.fechar();
+      } catch {
+        // UI removida
+      }
+    },
+    toggle() {
+      try {
+        ui?.alternar();
+      } catch {
+        // UI removida
+      }
+    },
+    kill: matar,
+    get autoPins() {
+      return filaAuto.map((p) => ({ ...p }));
+    },
+    consumirAutoPins() {
+      return filaAuto.splice(0, filaAuto.length);
+    },
+    controles: [...IDS_CONTROLES],
+    historico() {
+      return historico.listar();
+    },
+    entregarGameState,
+    gamestate() {
+      return jogo ? resumoGameStateV2(jogo) : null;
+    },
+    entregarAutoplay,
+    pausadoAutoplay() {
+      return pausadoPlay;
+    },
+    alternarPausaAutoplay,
+  };
+
+  alvo.__GG_CORE__ = api;
+  return api;
+}
+
+iniciarCore();

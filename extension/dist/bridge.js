@@ -1,0 +1,481 @@
+"use strict";
+(() => {
+  // src/resolver/pano.ts
+  var CANONICO = /^[A-Za-z0-9_-]{22}$/;
+  var HEX_ASCII = /^(?:[0-9a-fA-F]{2}){22}$/;
+  function decodificarHexAscii(hex) {
+    let saida = "";
+    for (let i = 0; i < hex.length; i += 2) {
+      saida += String.fromCharCode(parseInt(hex.slice(i, i + 2), 16));
+    }
+    return saida;
+  }
+  function normalizePanoId(input) {
+    if (typeof input !== "string" || input.length === 0) return null;
+    if (CANONICO.test(input)) return input;
+    if (!HEX_ASCII.test(input)) return null;
+    const decodificado = decodificarHexAscii(input);
+    return CANONICO.test(decodificado) ? decodificado : null;
+  }
+
+  // src/host/extension/bridge.ts
+  var CANAL = "gg-ext-v1";
+  var MARCA = "__ggExt";
+  var NOME_PORT = "gg-resolve";
+  var TIMEOUT_RESOLVE_MS = 12e3;
+  var MAX_TENTATIVAS_REENVIO = 2;
+  var VERSAO_BRIDGE = "gg-ext-1.2.0";
+  var diag = {
+    v: 1,
+    extensao: VERSAO_BRIDGE,
+    iniciadoEm: (/* @__PURE__ */ new Date()).toISOString(),
+    panoId: null,
+    panoEventos: 0,
+    origem: null,
+    reqId: null,
+    portConectado: false,
+    swPronto: false,
+    swVersao: null,
+    respostas: 0,
+    respostasOk: 0,
+    erros: 0,
+    ultimoErro: null,
+    ultimaResposta: null,
+    core: null,
+    unhandledRejection: 0,
+    windowErrors: 0,
+    ts: (/* @__PURE__ */ new Date()).toISOString()
+  };
+  try {
+    window.addEventListener("unhandledrejection", (ev) => {
+      try {
+        diag.unhandledRejection++;
+        diag.ultimoErro = `unhandledrejection: ${mensagemErro(ev.reason)}`;
+        postarDiag();
+      } catch {
+      }
+    });
+    window.addEventListener("error", (ev) => {
+      try {
+        if (ev.filename && ev.filename.startsWith("chrome-extension://")) {
+          diag.windowErrors++;
+          diag.ultimoErro = `error: ${String(ev.message).slice(0, 160)}`;
+          postarDiag();
+        }
+      } catch {
+      }
+    });
+  } catch {
+  }
+  var port = null;
+  var seq = 0;
+  var panoAtual = null;
+  var pendentes = /* @__PURE__ */ new Map();
+  var metaPorPano = /* @__PURE__ */ new Map();
+  var respostasPorPano = /* @__PURE__ */ new Map();
+  var vistos = /* @__PURE__ */ new Set();
+  var reentreguesComMeta = /* @__PURE__ */ new Set();
+  function mensagemErro(erro) {
+    const texto = erro instanceof Error ? erro.message : String(erro);
+    return texto.slice(0, 200);
+  }
+  function obterCore() {
+    try {
+      const bruto = globalThis.__GG_CORE__;
+      if (bruto === null || typeof bruto !== "object") return null;
+      return bruto;
+    } catch {
+      return null;
+    }
+  }
+  function snapshotCore() {
+    try {
+      const core = obterCore();
+      if (core === null) {
+        diag.core = null;
+        return;
+      }
+      const est = typeof core.estado === "function" ? core.estado() : null;
+      if (est === null || est === void 0) {
+        diag.core = null;
+        return;
+      }
+      const c = est.contadores ?? {};
+      const r = est.resposta ?? null;
+      diag.core = {
+        versao: typeof core.versao === "string" ? core.versao : null,
+        ativo: est.ativo === true,
+        morto: est.morto === true,
+        status: est.status ?? null,
+        panoId: est.pano?.panoId ?? null,
+        panoRodada: est.pano?.rodada ?? null,
+        panoTotal: est.pano?.total ?? null,
+        panoModo: est.pano?.modo ?? null,
+        respostaOk: r?.ok === true,
+        respostaErro: r?.erro ?? null,
+        respostaFonte: r?.fonte ?? null,
+        respostaPais: r?.pais ?? null,
+        respostaCoord: r?.ok === true && typeof r.lat === "number" && typeof r.lng === "number" ? { lat: r.lat, lng: r.lng } : null,
+        respostaOnde: r?.onde ?? null,
+        contadores: {
+          eventos: Number(c.eventos ?? 0),
+          panos: Number(c.panos ?? 0),
+          ok: Number(c.ok ?? 0),
+          erro: Number(c.erro ?? 0),
+          autoPins: Number(c.autoPins ?? 0),
+          errosInternos: Number(c.errosInternos ?? 0)
+        }
+      };
+    } catch {
+      diag.core = null;
+    }
+  }
+  function postarDiag() {
+    try {
+      diag.ts = (/* @__PURE__ */ new Date()).toISOString();
+      const el = document.documentElement;
+      if (el === null) return;
+      el.dataset.ggExt = JSON.stringify(diag);
+    } catch {
+    }
+  }
+  function registrarErro(onde, erro) {
+    diag.erros++;
+    diag.ultimoErro = `${onde}: ${mensagemErro(erro)}`;
+    try {
+      console.warn("[gg-ext] erro", onde, mensagemErro(erro));
+    } catch {
+    }
+    postarDiag();
+  }
+  function postarMainWorld(dados) {
+    try {
+      window.postMessage({ [MARCA]: CANAL, ...dados }, "*");
+    } catch {
+    }
+  }
+  function origemSegura() {
+    try {
+      return location.href.slice(0, 2048);
+    } catch {
+      return null;
+    }
+  }
+  function conectar() {
+    if (port !== null) return port;
+    try {
+      const p = chrome.runtime.connect({ name: NOME_PORT });
+      port = p;
+      diag.portConectado = true;
+      p.onMessage.addListener((msg) => {
+        try {
+          aoMensagemSw(p, msg);
+        } catch (erro) {
+          registrarErro("onMessage-sw", erro);
+        }
+      });
+      p.onDisconnect.addListener(() => {
+        try {
+          aoDesconectar(p);
+        } catch (erro) {
+          registrarErro("onDisconnect-sw", erro);
+        }
+      });
+      postarDiag();
+      return p;
+    } catch (erro) {
+      registrarErro("connect", erro);
+      return null;
+    }
+  }
+  function aoDesconectar(p) {
+    if (port !== p) return;
+    port = null;
+    diag.portConectado = false;
+    diag.swPronto = false;
+    postarDiag();
+    if (pendentes.size > 0) {
+      const novo = conectar();
+      if (novo !== null) {
+        for (const pend of pendentes.values()) {
+          if (pend.tentativas >= MAX_TENTATIVAS_REENVIO) continue;
+          pend.tentativas++;
+          enviarResolve(novo, pend.reqId, pend.panoId);
+        }
+      }
+    }
+  }
+  function enviarResolve(p, reqId, panoId) {
+    try {
+      p.postMessage({ v: 1, tipo: "resolve", panoId, reqId });
+    } catch (erro) {
+      registrarErro("postMessage-resolve", erro);
+    }
+  }
+  function respostaValida(bruta, reqId, panoId) {
+    if (bruta === null || typeof bruta !== "object" || Array.isArray(bruta)) return null;
+    const r = bruta;
+    if (r.v !== 1 || r.reqId !== reqId) return null;
+    if (typeof r.panoId === "string" && r.panoId !== panoId) return null;
+    if (r.ok === true) {
+      const lat = r.lat;
+      const lng = r.lng;
+      if (typeof lat !== "number" || !Number.isFinite(lat) || typeof lng !== "number" || !Number.isFinite(lng)) return null;
+      return {
+        v: 1,
+        reqId,
+        ok: true,
+        panoId,
+        lat,
+        lng,
+        pais: typeof r.pais === "string" ? r.pais : null,
+        fonte: r.fonte === "manual" ? "manual" : "keyless-rpc",
+        latencia_ms: typeof r.latencia_ms === "number" && Number.isFinite(r.latencia_ms) ? Math.max(0, Math.round(r.latencia_ms)) : 0,
+        cache: r.cache === "hit" ? "hit" : "miss",
+        confianca: typeof r.confianca === "number" && Number.isFinite(r.confianca) ? r.confianca : 0.9,
+        status: "OK",
+        ts: typeof r.ts === "string" && r.ts !== "" ? r.ts : (/* @__PURE__ */ new Date()).toISOString()
+      };
+    }
+    if (r.ok === false) {
+      const erro = typeof r.erro === "string" ? r.erro : "UPSTREAM";
+      const codigos = /* @__PURE__ */ new Set(["OVER_QUERY_LIMIT", "NOT_FOUND", "TIMEOUT", "BAD_PANOID", "UPSTREAM"]);
+      return {
+        v: 1,
+        reqId,
+        ok: false,
+        erro: codigos.has(erro) ? erro : "UPSTREAM",
+        latencia_ms: typeof r.latencia_ms === "number" && Number.isFinite(r.latencia_ms) ? Math.max(0, Math.round(r.latencia_ms)) : 0
+      };
+    }
+    return null;
+  }
+  function montarPayloadResposta(panoId, resposta) {
+    if (!resposta.ok) {
+      return { panoId, ok: false, erro: resposta.erro, latencia_ms: resposta.latencia_ms };
+    }
+    return {
+      panoId,
+      ok: true,
+      lat: resposta.lat,
+      lng: resposta.lng,
+      pais: resposta.pais,
+      fonte: resposta.fonte,
+      confianca: resposta.confianca,
+      latencia_ms: resposta.latencia_ms,
+      cache: resposta.cache,
+      status: resposta.status,
+      ts: resposta.ts
+    };
+  }
+  function entregarRespostaCore(panoId, resposta) {
+    const core = obterCore();
+    const payload = montarPayloadResposta(panoId, resposta);
+    diag.respostas++;
+    diag.ultimaResposta = payload;
+    if (resposta.ok) diag.respostasOk++;
+    if (core !== null) {
+      try {
+        core.entregarResposta(payload);
+      } catch (erro) {
+        registrarErro("entregarResposta", erro);
+      }
+    }
+    snapshotCore();
+    postarDiag();
+  }
+  function aoMensagemSw(p, bruto) {
+    if (port !== p) return;
+    if (bruto === null || typeof bruto !== "object" || Array.isArray(bruto)) return;
+    const msg = bruto;
+    if (msg.tipo === "sw-pronto") {
+      diag.swPronto = true;
+      diag.swVersao = typeof bruto.versao === "string" ? bruto.versao ?? null : null;
+      postarDiag();
+      return;
+    }
+    if (msg.tipo !== "resolve-resposta") return;
+    const reqId = typeof msg.reqId === "number" && Number.isFinite(msg.reqId) ? Math.trunc(msg.reqId) : null;
+    if (reqId === null) return;
+    const pend = pendentes.get(reqId);
+    if (pend === void 0) return;
+    const resposta = respostaValida(msg.resposta, reqId, pend.panoId);
+    if (resposta === null) {
+      registrarErro("resposta-invalida", `reqId=${reqId}`);
+      return;
+    }
+    clearTimeout(pend.timer);
+    pendentes.delete(reqId);
+    respostasPorPano.set(pend.panoId, resposta);
+    if (respostasPorPano.size > 64) {
+      for (const k of respostasPorPano.keys()) {
+        if (respostasPorPano.size <= 32) break;
+        respostasPorPano.delete(k);
+      }
+    }
+    if (pend.panoId === panoAtual) entregarRespostaCore(pend.panoId, resposta);
+  }
+  function aoTimeout(reqId) {
+    const pend = pendentes.get(reqId);
+    if (pend === void 0) return;
+    pendentes.delete(reqId);
+    const latencia = Math.max(0, Date.now() - pend.inicioMs);
+    registrarErro("timeout-resolve", `reqId=${reqId} pano=${pend.panoId}`);
+    if (pend.panoId === panoAtual) {
+      entregarRespostaCore(pend.panoId, { v: 1, reqId, ok: false, erro: "TIMEOUT", latencia_ms: latencia });
+    }
+  }
+  function solicitarResolve(panoId) {
+    const reqId = ++seq;
+    diag.reqId = reqId;
+    const p = conectar();
+    if (p === null) {
+      diag.erros++;
+      diag.ultimoErro = "connect: sem port para resolver";
+      respostasPorPano.set(panoId, { v: 1, reqId, ok: false, erro: "TIMEOUT", latencia_ms: 0 });
+      entregarRespostaCore(panoId, { v: 1, reqId, ok: false, erro: "TIMEOUT", latencia_ms: 0 });
+      return;
+    }
+    const pend = {
+      reqId,
+      panoId,
+      inicioMs: Date.now(),
+      tentativas: 0,
+      timer: setTimeout(() => {
+        try {
+          aoTimeout(reqId);
+        } catch (erro) {
+          registrarErro("timeout-cb", erro);
+        }
+      }, TIMEOUT_RESOLVE_MS)
+    };
+    pendentes.set(reqId, pend);
+    postarDiag();
+    enviarResolve(p, reqId, panoId);
+  }
+  function entregarPanoCore(panoId, core) {
+    const meta = metaPorPano.get(panoId) ?? {};
+    const entrada = { panoId };
+    if (meta.rodada !== void 0) entrada.rodada = meta.rodada;
+    if (meta.total !== void 0) entrada.total = meta.total;
+    if (meta.modo !== void 0) entrada.modo = meta.modo;
+    const url = origemSegura();
+    if (url !== null) entrada.url = url;
+    try {
+      core.entregarPano(entrada);
+    } catch (erro) {
+      registrarErro("entregarPano", erro);
+    }
+  }
+  function parseEvento(bruto) {
+    if (bruto === null || typeof bruto !== "object" || Array.isArray(bruto)) return null;
+    const e = bruto;
+    const panoId = normalizePanoId(typeof e.panoId === "string" ? e.panoId.trim() : "");
+    if (panoId === null) return null;
+    const saida = {
+      panoId,
+      origem: typeof e.origem === "string" && e.origem !== "" ? e.origem.slice(0, 24) : "?"
+    };
+    if (typeof e.rodada === "number" && Number.isFinite(e.rodada) && e.rodada >= 0) saida.rodada = Math.trunc(e.rodada);
+    if (typeof e.total === "number" && Number.isFinite(e.total) && e.total > 0) saida.total = Math.trunc(e.total);
+    if (typeof e.modo === "string" && e.modo !== "") saida.modo = e.modo.slice(0, 24);
+    return saida;
+  }
+  function mesclarMeta(atual, evento) {
+    const meta = { ...atual };
+    let mudou = false;
+    if (meta.rodada === void 0 && evento.rodada !== void 0) {
+      meta.rodada = evento.rodada;
+      mudou = true;
+    }
+    if (meta.total === void 0 && evento.total !== void 0) {
+      meta.total = evento.total;
+      mudou = true;
+    }
+    if (meta.modo === void 0 && evento.modo !== void 0) {
+      meta.modo = evento.modo;
+      mudou = true;
+    }
+    return { meta, mudou };
+  }
+  function tratarPano(evento) {
+    const core = obterCore();
+    if (core === null) return;
+    let estado = null;
+    try {
+      estado = core.estado();
+    } catch {
+      estado = null;
+    }
+    if (estado === null || estado === void 0 || estado.ativo !== true || estado.morto === true) return;
+    const metaAntes = metaPorPano.get(evento.panoId) ?? {};
+    const { meta, mudou } = mesclarMeta(metaAntes, evento);
+    if (mudou) metaPorPano.set(evento.panoId, meta);
+    const atual = typeof estado.pano?.panoId === "string" ? estado.pano.panoId : null;
+    if (evento.panoId === atual && evento.panoId === panoAtual) {
+      if (mudou && !reentreguesComMeta.has(evento.panoId)) {
+        reentreguesComMeta.add(evento.panoId);
+        entregarPanoCore(evento.panoId, core);
+        const conhecida = respostasPorPano.get(evento.panoId);
+        if (conhecida !== void 0) entregarRespostaCore(evento.panoId, conhecida);
+        else snapshotCore();
+        postarDiag();
+      }
+      return;
+    }
+    if (vistos.has(evento.panoId)) return;
+    vistos.add(evento.panoId);
+    if (vistos.size > 256) {
+      for (const k of vistos) {
+        if (vistos.size <= 128) break;
+        vistos.delete(k);
+      }
+    }
+    panoAtual = evento.panoId;
+    diag.panoId = evento.panoId;
+    diag.origem = evento.origem;
+    diag.panoEventos++;
+    entregarPanoCore(evento.panoId, core);
+    snapshotCore();
+    solicitarResolve(evento.panoId);
+    postarDiag();
+  }
+  function processarEventos(lista) {
+    if (!Array.isArray(lista)) return;
+    let n = 0;
+    for (const bruto of lista) {
+      if (n >= 8) break;
+      n++;
+      try {
+        const ev = parseEvento(bruto);
+        if (ev !== null) tratarPano(ev);
+      } catch (erro) {
+        registrarErro("evento-pano", erro);
+      }
+    }
+  }
+  try {
+    window.addEventListener("message", (ev) => {
+      try {
+        if (ev.source !== window) return;
+        const dados = ev.data;
+        if (dados === null || typeof dados !== "object" || dados[MARCA] !== CANAL) return;
+        if (dados.tipo === "pano") processarEventos(dados.eventos);
+      } catch (erro) {
+        registrarErro("message", erro);
+      }
+    });
+    conectar();
+    postarMainWorld({ tipo: "hello" });
+    snapshotCore();
+    postarDiag();
+    setTimeout(() => {
+      try {
+        postarMainWorld({ tipo: "hello" });
+      } catch {
+      }
+    }, 1500);
+  } catch (erro) {
+    registrarErro("boot", erro);
+  }
+})();

@@ -1,0 +1,42 @@
+# Changelog
+
+Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); versionamento [SemVer](https://semver.org/lang/pt-BR/).
+
+## [1.2.0] - 2026-12-24
+
+### Adicionado
+
+- **Modo Legit no Autoplay solo**: cede 1 partida por ciclo com palpites errados (1500-4500 km do alvo, `sortearPontoCedido`), mantendo humanizer, mouse e clique em GUESS normais; ciclo por `vitorias` (cede depois de N vitorias) ou `partidas` (cede na N-esima partida), configuravel de 1 a 20. Vale so no Quickplay solo; no modo team e ignorado. No host, o palpite cedido e marcado no historico como `auto-pin-legit-cede`.
+- **Team Duels, No Move e NMPZ**: `--autoplay-mode team` / `-Team`, `--human-profile nomove|nmpz` com `--no-auto-only-move` / `-NoMove` e `-NMPZ`; novos atalhos `iniciar-steam-auto-legit.bat`, `iniciar-steam-team.bat`, `iniciar-steam-nomove.bat` e `iniciar-steam-nmpz.bat`.
+- **Guarda de ranked/competitive**: `motivoModoNaoSuportado` bloqueia rotas `/competitive`, `/ranked`, `/battle-royale`, duelos ranqueados (`isRated`) e modos nao suportados com parada registrada (`modo-ranked` / `modo-nao-suportado`).
+- **i18n PT/EN no Core**: dicionario central em `src/core/i18n.ts`, seletor de idioma no painel (`cfg.lang`, default `pt`), rotulos, tooltips, HUD, presets e diagnostico traduzidos; `README.en.md` em ingles.
+- **Tier list de paises e pistas**: nova aba `META` no painel com tiers S/A/B/C, placas, lado de direcao, paisagem, bollards, linhas de estrada e busca local, sem rede.
+- **Hub local no dashboard**: o servidor local `:8765` (`--dashboard-port`) ganhou `POST /api/hub` (allow-list `status`, `logs`, `autoplay-on`, `autoplay-off`, `pausar`, `retomar`, `config`, `emoji`) e a central de controle no HTML para pausar/retomar, iniciar/parar a fila, trocar preset/modo/legit/emoji/idioma e enviar emojis; valida token/rate limit/corpo <= 4 KB, valida o patch de configuracao sem coercoes silenciosas, mostra status e logs recentes; continua restrito a `127.0.0.1`, sem nuvem e sem telemetria externa.
+- **Resiliencia do Resolver**: fallback para cache expirado com confianca reduzida (x0.5) quando a rota B falha, retentativas com backoff exponencial + jitter em `UPSTREAM`/`TIMEOUT`, diagnostico por tentativa, suporte a entradas legadas sem `pais` e **single-flight por panoId** (chamadas concorrentes do mesmo pano compartilham uma unica busca/cache/log).
+- **Repositorio**: `LICENSE` (MIT), `README.en.md`, `CHANGELOG.md`, `CONTRIBUTING.md`, templates de issue/PR, `.editorconfig` e workflow de CI (testes, builds, paridade `core.js`, guarda keyless e browser-safe).
+
+### Alterado
+
+- `encontrarBotao` espera em vez de clicar no primeiro candidato quando ha varios botoes com o mesmo texto e nenhum casa com o contexto.
+- README redesenhado (banner ASCII, diagramas, tabelas de guardrails e playtest, checklist de pos-instalacao) e atualizado para a v1.2.0 (9 abas, i18n, META, hub local).
+
+### Corrigido
+
+- Pausa/retomada e estado do autoplay sincronizados entre host, Core e ponte local.
+- Detalhes de robustez no cache/parse do panoId e validacao de argumentos dos iniciadores (1-20, modos validos, NoMove+NMPZ mutuamente exclusivos).
+
+## [1.1.0] - 2026-12-23
+
+### Adicionado
+
+- Presets na cara do painel: Legit, Auto-pin e Autoplay solo, com deteccao automatica e fallback "Personalizado".
+- Tier list completa, revisao de UI/UX do painel (abas, HUD, resumo, diagnostico copiavel, dica de primeira sessao).
+- Instalador `.exe` autoextraivel criptografado (AES-256-CBC + HMAC-SHA256) com Node portatil embutido no ZIP.
+- Modo streamer, kill switch, ponte local de automacao (`emoji`, `pausar`, `retomar`, `status`) e dashboard local em `127.0.0.1`.
+
+## [1.0.0] - 2026-12-16
+
+### Adicionado
+
+- Release inicial: overlay/HUD/painel em Shadow DOM fechado, AUTO-PIN e GUESS, Humanizer, Resolver keyless (rota B `GetMetadata`), host Steam via CDP puro e extensao MV3 keyless.
+- Iniciadores `.bat`/`.ps1`, `README.md` e primeiros instaladores.

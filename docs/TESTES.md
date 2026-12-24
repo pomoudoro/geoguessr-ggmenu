@@ -1,0 +1,402 @@
+# Registro de verificação - GeoGuessr Menu 1.0.0 → 1.2.0
+
+Este documento registra o que foi **realmente verificado** (e o que não foi) para o release 1.0.0 (seções 1–7), para o build da árvore em 23–24/12/2026 (seção 8), para o release 1.1.0 (seção 9) e para o release 1.2.0 (seção 10). Os logs brutos do playtest e do smoke ficam no workspace de desenvolvimento em `evidence/` (ignorado pelo Git e fora do ZIP); os números e hashes abaixo são o registro durável.
+
+## 1. Ambiente
+
+| Item | Valor |
+|---|---|
+| Data | 2026-12-17 (UTC) |
+| Windows | Windows 10/11 x64 (host de teste) |
+| Node.js / npm | v24.15.0 / 11.12.1 |
+| Navegador do smoke | Microsoft Edge 159.0.4402.55 (Chromium 159); Google Chrome 159.0.8154.59 instalado, não usado no smoke |
+| Jogo | GeoGuessr Duels (Steam app `3478870`), `C:\Program Files (x86)\Steam\steamapps\common\GeoGuessr Duels\GeoGuessr.exe` |
+| CDP | porta 9222 (jogo) e porta 9333 (Edge temporário do smoke) |
+
+## 2. Testes unitários e build
+
+| Verificação | Resultado |
+|---|---|
+| `npm run build` (`tsc -p tsconfig.build.json`) | OK (exit 0) |
+| `npm run build:core` (`esbuild src/core/main.ts` → `dist/core/core.js`) | OK (exit 0), 102,5 kb |
+| `npm run build:ext` (`node tools/build-extension.mjs`) | OK (exit 0), 5 arquivos + `build-manifest.json` |
+| `npm test` (`tsc` + `node --test "dist-test/**/*.test.mjs"`) | **189 testes, 189 pass, 0 fail, 0 skipped** (~1,9 s) |
+| `npm run validate:menu` (artefatos locais de auditoria, fora do pacote) | OK (exit 0); `menu.json` 8115 B sha256 `5A7A23FC…E24B6C8`; `config.example.json` 489 B sha256 `07974A8F…6275B777` |
+
+Cobertura relevante para este release (em `tests/features.test.mts` e `tests/host-cdp.test.mts`):
+
+- classificação de telas (`home` com botão Quickplay e rota fora de `/quickplay`, seleção de modo, lobby, matchmaking, resultado real com título espaçado `V I C T O R Y !`, botões-ícone via `_buttonText_`);
+- autoplay: cooldown armado antes da checagem do botão (teste “cooldown sem botão”), requeue com intervalo de 5 s no mesmo alvo, pausa/retomada F7, `limite-hora`, sequência de derrotas, `tela-desconhecida`, `rejoin-falhou`, `requeue-desligado`, modo `solo`/`team`;
+- Humanizer v1 (offsets por perfil, nunca 0 m, timing, mouse Bézier, ações pan/zoom/drag), keyless (`Fonte ∈ {keyless-rpc, manual}`), parser do probe/GameState v2, host CDP (flags, logs separados).
+
+### Hashes do build 1.0.0
+
+| Arquivo | Bytes | SHA-256 |
+|---|---|---|
+| `dist/core/core.js` = `extension/dist/core.js` | 104.980 | `E260891C079B95EB715D613FD3BFF37E5FAC5FACE0EC525BFDE0B480B1A0119B` |
+| `dist/core/autoplay.js` | 15.646 | `3AF29A4E16978C60D51300ACDEE118C2E4183363243A0C8F2C0DC7744BC667A8` |
+| `dist/core/tela.js` | 7.645 | `5886BDB2498054844C88A4F83A1E84A8CEE7CABC41BC0C48D51C3B495B7357CE` |
+| `extension/dist/manifest.json` | 811 | `E704FDC4D7096B3160C56F0D266A1002B1BF0CAD0BE223DBEC43C7A54ADDBFA6` |
+| `extension/dist/sw.js` | 20.951 | `8013159E6C99BBE4024CC71DB2BEB98AF594765DBCB7701B024DD2564C948B4F` |
+| `extension/dist/bridge.js` | 15.220 | `8045D3AA5163B4A7A095E77C6B0A105EE232ECF77EFF1345E81942C5E787D2B5` |
+| `extension/dist/main-hook.js` | 12.637 | `951C6E235CB638EA0A2B174DC5D4DDDDC0C6C4EF0A42AD1122A6D8D3934A8B37` |
+| `extension/dist/build-manifest.json` | 688 | `615DDA9B94ECE78D4FDFEABEAFF1A248A3548C185AFCCB45AA0CC7F290648A73` |
+| `dist/host/node-cdp/cli.js` | 14.525 | `FED088C18031D858334FB0D9BBFA38598A84FE688354297270603304AAD620B6` |
+| `dist/host/node-cdp/host.js` | 95.276 | `FCF01232B0C0D1AEE26C302D2BEB83E26EB8F72824C073C44640B5A5750E2193` |
+
+`extension/dist/build-manifest.json` confere com os 5 arquivos da extensão (checado também pelo `instalar.ps1`).
+
+## 3. Playtest ao vivo no app Steam
+
+Cinco execuções do bloco de autoplay/Humanizer no app real, via CDP (porta 9222), jogando Quickplay solo. Cada correção motivada por falha observada foi aplicada, re-testada por `npm test`/build e exercitada na execução seguinte.
+
+| Run | Janela (UTC) | Build usado | Partidas concluídas | Encerramento | O que exercitou |
+|---|---|---|---|---|---|
+| #1 | 13:37:04–13:38:52 | inicial (sem parser de resultado) | 1 vitória (não contabilizada pelo autoplay) | `parar [tela-desconhecida]` 13:38:52.315Z | overlay/HUD, 10/10 cliques humanizados OK, 3 auto-pins OK; a tela de resultado real não era reconhecida → originou o parser de resultado |
+| #2 | 13:47:20–13:53:56 | parser de resultado + requeue (sem intervalo de 5 s) | **5** (13:48:37, 13:49:39, 13:50:49, 13:52:34, 13:53:56) | `parar [limite-hora]` 13:53:56.684Z | 12 cliques “Play again” OK; 46/46 cliques humanizados OK; 30 `human-acao` (15 pan, 8 zoom, 7 drag); 15 auto-pins; screenshot da tela de resultado |
+| #3 | 13:57:34–14:04:30 | cooldown armado antes do botão + requeue 5 s (sem route guard) | **4** (13:59:41, 14:00:58, 14:02:13, 14:04:30) | `parar [limite-hora]` 14:04:30.990Z | 3 ciclos cooldown→requeue OK; F7 pausa 14:00:28.900 → retomada 14:00:55.910; sidebar “Quickplay” classificada como `home` durante carregamento → originou o route guard |
+| #4 | 14:05:27–14:12:2x | final (route guard + cooldown + requeue 5 s) | **1** (14:06:21) | stop flag (host `codigo:0`; panos 11, entregues 10) | fluxo de entrada limpo em ~6 s; cooldown 15 s; F7 pausou durante o cooldown (14:06:23.141 → 14:07:10.162) e segurou o requeue; 1ª tentativa de clique expirou por stall do CDP (`mouseReleased: timeout`), retries OK em 14:11:59.555 e 14:12:04.791 |
+| #5 | 14:17:03–14:20:29 | final (app relançado em 14:12:22Z) | **2** (14:18:14, 14:19:35) | `parar [limite-hora]` 14:19:36.138Z; stop flag → shutdown 14:20:29.229Z | fluxo home limpo (quickplay 128,710 → select 1029,828 → play 382,800 → rejoin → pano em 6 s); F7 na rodada 1 (pausa 14:17:40.100 → retomada 14:18:04.107); cooldown 10 s + requeue OK 14:18:25.637; screenshot `VICTORY! +8 Rating` |
+
+**Total**: 13 partidas Quickplay solo concluídas pelo autoplay nas runs #2–#5, **13 vitórias e 0 derrotas** (`p=13 v=13 d=0`), mais 1 vitória na run #1 antes do parser de resultado.
+
+### Correções feitas durante o playtest
+
+1. **Parser da tela de resultado real** (`src/core/tela.ts`, `src/host/node-cdp/parse.ts`): título `V I C T O R Y !` com letras espaçadas (`compactarTituloEspacado`), botões-ícone `_actionButton_*` rotulados pelo ancestral `_buttonText_` e clique no centro do botão (`x + largura/2, y + altura/2`).
+2. **Cooldown armado antes da checagem do botão** (`src/core/autoplay.ts`): ao detectar nova tela de resultado com `cooldown_s > 0`, entra em `fase="cooldown"`/`cooldownAteMs` antes de procurar o botão de requeue (um tick sem botão não pode consumir o cooldown). Coberto pelo teste “cooldown sem botão”.
+3. **`INTERVALO_REQUEUE_MS = 5000`** para repetir clique no mesmo alvo (“Play again”): re-cliques enquanto a tela de resultado persiste são inofensivos e o matchmaking continua.
+4. **Route guard de `home`** (`src/core/tela.ts`): `home` só é classificado quando existe botão `quickplay` **e** a rota não casa com `/quickplay(\/|$)/i`. Sem o guard, a sidebar “Quickplay” em x=0, y=733 durante carregamento em `/steam/quickplay/duels` gerou 3 cliques em quickplay, 2 em select e 10 em play com desvios para `/steam/home`. Com o guard, as runs #4 e #5 abriram de `/steam/home` em 1 quickplay + 1 select + 1 play, sem desvio.
+
+### Limitações e observações do playtest
+
+- `Network.enable: timeout` (4–6 por run) ao anexar CDP durante carregamento: não impediu probe/autoplay.
+- `auto-expandir-falha`/`rodada-pronta-falha` não bloqueantes em panos transitórios de revelação/resultado (“geometria desconhecida (N canvas)” ou “mini-mapa ausente”): o host seguiu para o próximo pano.
+- Stall do CDP na run #4: após ~1h45 de app aberto, `Input.dispatchMouseEvent` expirou e o endpoint HTTP do CDP ficou vários segundos sem responder; após ~4m45s o host retomou e os cliques funcionaram. O app foi reiniciado em 14:12:22Z e a run #5 rodou sem stall.
+- F7 pausa a **fila** do autoplay (não cancela o pino/GUESS já em execução na rodada corrente). Na run #4, a pausa durante o cooldown (expirado em 14:06:37) segurou o requeue até a retomada (14:07:10).
+- **Não exercitado ao vivo nesta run (2026-12-17)**: F9 (kill switch) e Team Duels 2v2 — ambos cobertos por testes unitários. O F9 foi exercitado ao vivo depois, em 24/12/2026 (ver §8); Team Duels 2v2 segue só com testes.
+- O wrapper PowerShell usado só no playtest saía com exit 1 cosmético (stderr `host-wrapper: stop flag detectado, abortando`) enquanto o stdout do host trazia `{"codigo":0,...}`. Esse wrapper não faz parte do pacote.
+
+## 4. Smoke test da extensão MV3 no navegador
+
+- Navegador: Edge 159.0.4402.55, perfil temporário, `--load-extension=extension\dist`, CDP em 127.0.0.1:9333, página `https://www.geoguessr.com/pt` (sem login).
+- 2026-12-17T14:40:55Z (após recarregar a página):
+  - `document.documentElement.dataset.ggExt` presente: `extensao: "gg-ext-1.0.0"`, `swVersao: "gg-ext-1.0.0"`, `portConectado: true`, `swPronto: true`, `core: { versao: "1.0.0", ativo: true, morto: false, status: "aguardando" }`, `unhandledRejection: 0`, `windowErrors: 0`.
+  - `#gg-core-root` presente no DOM (conteúdo em Shadow DOM fechado).
+- `RShift` (Input.dispatchKeyEvent com `code: ShiftRight`): painel abriu com as 7 abas (`LOCATOR`, `MAPA`, `AUTO`, `HUMAN`, `PLAY`, `DIAG`, `CFG`) e o HUD ficou visível; segundo `RShift` fechou o painel, mantendo o HUD. Screenshots: `evidence/2026-12-17/smoke-ext/edge-hud-painel-aberto.png` e `edge-hud-painel-fechado.png`.
+- Console: 0 exceções (`Runtime.exceptionThrown`), 0 erros `[gg-ext]`; apenas logs do próprio site (aviso de Tracking Prevention do Edge).
+- O service worker MV3 foi suspenso pelo navegador quando ocioso (~30 s), comportamento normal do MV3 (`swPronto` passou a `false`; `swVersao` permaneceu).
+- **Não verificado no navegador**: login, entrada em partida, detecção de pano real pelo `main-hook`, resolução keyless pelo service worker e palpite via extensão. O smoke cobre carregamento da extensão, content scripts, handshake com o SW, montagem do HUD/painel e atalho.
+
+## 5. Empacotamento e ZIP
+
+- `node tools/empacotar.mjs` → `release/geoguessr-menu-v1.0.0.zip` (48 arquivos) + `release/geoguessr-menu-v1.0.0.zip.sha256`.
+- Conteúdo do ZIP (allowlist): `README.md`, `docs/TESTES.md`, `docs/img/*.png` (3), `instalar.bat/.ps1`, `iniciar-steam.bat/.ps1`, `iniciar-steam-auto.bat`, `extensao.bat`, `package.json`, `package-lock.json`, `data/selectors.json`, `dist/**` (27 arquivos), `extension/dist/**` (6 arquivos), `ARQUIVOS.sha256`. Fora do ZIP: `src/`, `tests/`, `tools/`, `fixtures/`, `PLAN.md`, `evidence/`, `node_modules/`, `data/cache/`, `data/logs/`.
+- Determinismo: duas execuções consecutivas do empacotador com o mesmo conteúdo geraram ZIPs byte-idênticos (mesmo SHA-256). O SHA-256 da versão final fica em `release/geoguessr-menu-v1.0.0.zip.sha256` e na página de Releases.
+- Validação do ZIP extraído (`tar -xf` em pasta temporária nova):
+  - 48 arquivos extraídos; ausentes `node_modules/`, `src/`, `tests/`, `tools/`, `evidence/`, `PLAN.md`;
+  - `ARQUIVOS.sha256`: 47/47 arquivos conferem (o 48º é o próprio `ARQUIVOS.sha256`);
+  - varredura `AIza[0-9A-Za-z_-]{20,}` nos arquivos texto: 0 ocorrências;
+  - `instalar.bat -Verificar` dentro da pasta extraída: `RESULTADO: OK` (exit 0) — Node v24.15.0, arquivos essenciais presentes, `host CLI: --help ok`, `extensao MV3: build-manifest confere (5 arquivos)`, `varredura keyless: nenhuma API key em 36 arquivos js/json/ts`;
+  - `iniciar-steam.ps1 -DryRun` dentro da pasta extraída: exit 0, aponta para o `dist\host\node-cdp\cli.js` extraído.
+
+## 6. Launcher a partir do ZIP extraído
+
+- 2026-12-17T14:50:12Z: com o GeoGuessr fechado (porta 9222 livre), rodado `iniciar-steam.bat -DuracaoMs 40000` de dentro da pasta extraída do ZIP.
+- O launcher abriu o `GeoGuessr.exe` com `--remote-debugging-port=9222` (`SteamAppId`/`SteamGameId=3478870`), aguardou o CDP responder e iniciou o host do próprio pacote (`dist\host\node-cdp\cli.js`, perfil padrão: `--no-onde --auto-pin --auto-submit --human --human-profile auto --duration-ms 40000`).
+- Log do host (`evidence/2026-12-17/release-check/host-log-zip-extraido.jsonl`): `selectors ok`; `auto-config` efetivo `{pin:true, submit:true, only_move:true, delay:400, jitter:120}`; `human-config` efetivo `{on:true, perfil:"auto", offset:true, mouse:true, actions:true, max_daily:30}`; `core-injected` no iframe `https://www.geoguessr.com/steam`; `shutdown` em 14:50:55.684Z com `motivo:"duration-ms"`, `codigo:0`.
+- `iniciar-steam.bat` terminou com exit 0 em ~43 s; o jogo continuou aberto em `/steam/home` com o HUD visível no canto superior esquerdo (`evidence/2026-12-17/release-check/zip-launch-hud.png`). O jogo foi fechado em seguida via CDP.
+- O perfil `iniciar-steam-auto.bat` (autoplay) não foi re-executado a partir do ZIP; as flags equivalentes foram exercitadas ao vivo nas runs #2–#5 com o mesmo build (`--autoplay`, `--autoplay-mode solo`, `--autoplay-requeue`, cooldown, `--autoplay-max-hour`, `--autoplay-max-loss`).
+
+
+## 7. Validação UI/UX pós-1.0.0 (2026-12-17)
+
+Esta seção registra a verificação feita depois do release 1.0.0 (commit `f14c150`), com o plano de UI/UX: onboarding/descoberta, 3 presets com divulgação progressiva, 4 blocos com tooltips, cabeçalho com estado real + pausa/retomada e DIAG congelado com “Copiar diagnóstico”. O ZIP `release/geoguessr-menu-v1.0.0.zip` e a release v1.0.0 no GitHub **não foram alterados**; a versão em `package.json`/`manifest.json` continua 1.0.0 e as mudanças estão no build atual da árvore (sem novo empacotamento/release).
+
+### Build e testes (árvore atual)
+
+| Verificação | Resultado |
+|---|---|
+| `npm run build` / `build:core` / `build:ext` | OK (exit 0); `dist/core/core.js` 128.329 B |
+| `npm test` | **194 testes, 194 pass, 0 fail, 0 skipped** |
+| `npm run validate:menu` | OK: `menu.json` 8115 B sha256 `5A7A23FC…E24B6C8`; `config.example.json` 489 B sha256 `07974A8F…6275B777`; `menu.md` não validado (pendência do redteam-infra) |
+| `instalar.bat -Verificar` | `RESULTADO: OK`; `host CLI: --help ok`; `build-manifest.json` confere com os 5 arquivos da extensão; varredura keyless sem `AIza…` em 199 arquivos js/json/ts |
+| Varredura keyless própria | 224 arquivos de texto, 0 ocorrências do padrão de API key |
+| `iniciar-steam.ps1 -Help` / `-Auto -DryRun` | OK (exit 0); o DryRun mostra `--autoplay-cooldown-s 10 --autoplay-max-hour 6 --autoplay-max-loss 3` |
+| `iniciar-steam.ps1` | ASCII puro (0 bytes >127) e 168 CRLF; demais `.bat`/`.ps1` não foram alterados |
+
+Novos testes em `tests/core.test.mts` e `tests/host-cdp.test.mts`: `PRESETS`/`aplicarPreset`/`detectarPreset`/`rotuloPreset`, `BLOCOS_PAINEL`/tooltips/modo básico-Avançado, `sanitizarResumoAutoplay`, `estadoCabecalho`, `montarDiagnostico` e `montarExpressaoEntregarAutoplay` (com e sem Core).
+
+### Hashes do build atual (não são os do ZIP v1.0.0)
+
+| Arquivo | Bytes | SHA-256 |
+|---|---|---|
+| `dist/core/core.js` = `extension/dist/core.js` | 128.329 | `D04E7DC87F06911B2F28C347A08DB46CC99591BEE94F5BA3B59C04C6F0A88DB6` |
+| `dist/core/autoplay.js` | 15.646 | `3AF29A4E16978C60D51300ACDEE118C2E4183363243A0C8F2C0DC7744BC667A8` |
+| `dist/core/tela.js` | 7.645 | `5886BDB2498054844C88A4F83A1E84A8CEE7CABC41BC0C48D51C3B495B7357CE` |
+| `extension/dist/manifest.json` | 811 | `E704FDC4D7096B3160C56F0D266A1002B1BF0CAD0BE223DBEC43C7A54ADDBFA6` |
+| `extension/dist/build-manifest.json` | 688 | `6ED1C8C7AE6F3956631EC6B8B38CCF00CFC95380450B4B27B7DDA639FAE286E2` |
+| `dist/host/node-cdp/host.js` | 95.829 | `AF3793EDC81A2A0C805827D87BA3047EF9F6269439D0872848AF2301377668D1` |
+| `dist/host/node-cdp/parse.js` | 21.031 | `DBDD2987B91CFF68EF0E37FA0CBB29AEF4F484BBCC157A3797CFB91D1522C7CD` |
+
+O build v1.0.0 original do ZIP tem `dist/core/core.js` = `E260891C…A0119B` (104.980 B).
+
+### Validação ao vivo no app Steam (CDP 9222)
+
+Scripts auxiliares e evidências brutas ficam em `evidence/2026-12-17/ui-ux/` (fora do Git): `ui.mjs` (cliques/teclas reais e leitura do shadow root fechado via `DOM.getDocument pierce`), `shot.mjs` (screenshots), `watch.mjs` (amostras de UI + Core), `hint-timer.mjs`, `inspect.mjs`, `host-wrapper.mjs`.
+
+- **Run A — painel, presets, blocos, pausa e DIAG** (`runA/`): `RShift` abriu o painel com **8 controles básicos visíveis e 26 ocultos**, abas DIAG/CFG ocultas e preset **Recomendado** ativo. Clique em **Manual** gravou `auto.pin=false, auto.submit=false, human.on=false` em `gg_core_cfg_v1`. Ligar **Avançado** revelou os 34 controles e as 7 abas. Na aba DIAG, **Copiar diagnóstico** foi clicado: `navigator.clipboard.writeText` foi rejeitado no app Steam e o fallback baixou `gg-diagnostico.txt` (1.469 B; conferido com versão, versões do app, estado/contadores, config efetiva e blocos de autoplay/erros), com `data-inspecao` = “diagnostico salvo em gg-diagnostico.txt (sem clipboard)” e registro `auto: "diag-copia"`, motivo `diagnostico (download)`. O botão **Pausar** levou o cabeçalho a “Pausado (F7)” (variante `pausa`, botão “Retomar” com `aria-pressed=true`, `pausadoAutoplay()=true`) e **Retomar** normalizou o estado. Um resumo sintético via `entregarAutoplay({fase:"parado", motivoParada:"limite-hora", partidas:6, vitorias:4, derrotas:2, …})` levou o cabeçalho a “Parado: limite-hora” (variante `parado`); entrada inválida manteve o resumo anterior. O preset **Autoplay solo** gravou `play.on=true, mode=solo, max_hour=6, cooldown_s=10, max_loss=3`; F7 alternou pausa/retomada. Por fim, **Recomendado** restaurado e **Avançado** desligado voltaram a 8/26 controles e à aba LOCATOR.
+
+- **Runs B/B2 — dica de primeira sessão** (`runB/`, `runB2/`): com `gg_core_dica_v1` removido do `localStorage` e a página recarregada, a dica “RShift painel · F7 pausa · F9 desliga” apareceu em ~1,1 s após a injeção do Core, permaneceu visível e sumiu em ~10,85 s (amostras de 350 ms em `hint-timer.txt`); `gg_core_dica_v1="1"` persistiu e a dica não reapareceu nas sessões seguintes.
+
+- **Run C — descartada** (`runC/`): o host foi lançado por um shell que terminou ~4 s depois; fez 3 cliques humanizados (Quickplay → SELECT → PLAY) e morreu junto com o shell que o lançou (log sem `shutdown`, stdout/stderr do wrapper vazios; não foi falha do produto). O jogo terminou sozinho a partida em `DEFEAT`. A run não conta como verificação do host.
+
+- **Run D — ciclo real de autoplay + resumo do host no Core** (`runD/`): host iniciado em shell de fundo persistente com `--port 9222 --no-onde --auto-pin --auto-submit --human --human-profile auto --probe --autoplay --autoplay-mode solo --autoplay-requeue --autoplay-cooldown-s 10 --autoplay-max-hour 2 --autoplay-max-loss 3`. Partindo da tela real de `DEFEAT`, às 15:57:20Z classificou `resultado`/`derrota` (partida 1), cumpriu o cooldown de 10 s, clicou **Play again** às 15:57:30Z (`ok=true`) e entrou na partida seguinte (`pano`/`em-partida`) às 15:57:32Z. O Core resolveu panos e marcou palpites humanizados (amostras do `watch`: 4 panos ok, 3 auto-pins, 0 erros internos; sem `--onde`). Às 15:58:47Z leu a tela real `VICTORY!` como `vitoria` (partida 2, 1V/1D) e parou por `limite-hora`. O painel mostrou “Parado: limite-hora” (variante `parado`) e a nota do host “autoplay: solo · requeue on · max 2/h · cooldown 10s · para apos 3 derrotas · host: abortado (limite-hora) · 2 partidas (1V/1D)”. Encerrado por stop flag: stdout `{"codigo":0,"motivo":null,"panos":3,"entregues":3,"ondes":0,"autoPins":3,…}` e log `shutdown` com `motivo:"sinal"`, `codigo:0`.
+
+### Limitações e observações
+
+- No app Steam, a API de clipboard foi rejeitada; o caminho de cópia para a área de transferência não foi verificado ao vivo, apenas o fallback de download. O arquivo do fallback foi parar no diretório de trabalho do app.
+- `entregarAutoplay`/status foram exercitados ao vivo tanto com resumo sintético (run A) quanto com o host real (run D); a dica de primeira sessão foi exercitada ao vivo (runs B/B2).
+- Na validação de 17/12, F9 (kill switch) e Team Duels 2v2 ficaram só com cobertura unitária; o F9 foi exercitado ao vivo em 24/12/2026 (ver §8), Team Duels 2v2 continua só com testes.
+- A imagem `docs/img/steam-hud-painel.png` foi atualizada com `runD/shot-04-painel-parado-limite-hora.png` (painel novo sobre a tela de resultado real).
+
+## 8. Sessão 23–24/12/2026 — tierlist completa, correções ao vivo e limitações
+
+Esta seção cobre o build atual da árvore (mudanças locais ainda sem commit e sem
+novo ZIP/release). O release v1.0.0 original permanece inalterado.
+
+### Build e testes
+
+| Verificação | Resultado |
+|---|---|
+| `npm test` | **247 testes, 247 pass, 0 fail, 0 skipped** (~10,7 s) |
+| `npm run build` | OK (exit 0) |
+| `npm run build:core` | OK, `dist/core/core.js` 171.313 B |
+| `npm run build:ext` | OK, `extension/dist/core.js` idêntico ao `dist/core/core.js`; `build-manifest.json` confere com os 5 arquivos |
+| `npm run validate:menu` | OK (exit 0) |
+
+Novos módulos do host cobertos por `tests/host-modulos.test.mts` e afins:
+`emoji.ts`, `telemetry.ts`, `dashboard.ts`, `webhook.ts`, `bridge.ts`,
+`snapshots.ts`, `png.ts`; no Core: assertivas CUSTOM/emoji, sessão humanizada,
+persistência do autoplay, `emFila`, `resultado-antigo-boot`, streamer,
+`TEXTO_FALHA_FILA` (novo teste: `Failed to join the matchmaking` não é `fila`).
+No host: retry/fallback de clique, snapshot de rodada, dashboard, ponte, telemetria,
+pré-aquecimento e projeção transformada do mini-mapa; no resolver: retry
+`UPSTREAM`/`TIMEOUT` com backoff+jitter e diagnóstico de status/motivo.
+Testes novos de regressão (24/12): `estadoMapaCalibracao` + mapa vivo deslocado
+da calibração (desafio diário) usando `geoParaPixelMiniMapaTransformado`/
+`pixelParaGeoMiniMapaTransformado`, cursor igual ao alvo e restauração de gesto
+para o estado vivo inicial em vez da calibração; arredondamento de `pixelCliqueEfetivo`
+para o inteiro que o Chromium entrega em `clientX/clientY` (`tests/dom.test.mts`).
+Presets **Legit**/**Auto-pin**/**Autoplay solo** cobertos em `tests/core.test.mts`
+(ordem, rótulos, subtítulos, aliases `manual`/`recomendado`, preservação de
+keybinds/streamer, detecção por patch completo e “Personalizado”).
+
+### Hashes do build atual (árvore local, não é o ZIP v1.0.0)
+
+| Arquivo | Bytes | SHA-256 |
+|---|---|---|
+| `dist/core/core.js` = `extension/dist/core.js` | 171.313 | `9492B8CBC0235DFCD8AC4DFADD62F5629E2D4954C32B45506F26A59605264ADA` |
+| `dist/core/autoplay.js` | 23.681 | `09507C138A0C88C48A5D376F3037B157E71F2810E39835790A9D47F50272E3F1` |
+| `dist/core/tela.js` | 10.411 | `A7002E0AE45F6D4A7F4D3C4E9D5F83C87566710700C4C46CCD39599455625DEE` |
+| `dist/core/humanizer.js` | 34.885 | `88ED4F69EAB893A972BB132B717BB2C87E6C3670414B839F06E7320B285CF7AA` |
+| `extension/dist/build-manifest.json` | 688 | `C8FF93D20B6B4AAABE1779F3F7E0A4C17FAB53CB699F1AE1A7D35E867CEACC37` |
+| `dist/host/node-cdp/host.js` | 178.730 | `20157AA8FF672E1AEB7F54B74EF0D722EE218390620AF076B30DEF299C5755CB` |
+| `dist/host/node-cdp/dom.js` | 58.754 | `BF7809E0A15865E0A2A2ACB86CE1F33FE3873D25FDBF992FFF453285BEC88B2C` |
+| `dist/host/node-cdp/cli.js` | 20.917 | `2994CF884AA7CF196CE34053AC5E8D0C21AEDCAA0C47C839EAF880210BA2F3CB` |
+| `dist/host/node-cdp/dashboard.js` | 33.184 | `B333B0D32B0DE085A23B09B17DCFD017D2CD358D7127F515F7AE007BCADC2185` |
+
+### Playtest ao vivo (Quickplay solo, 2026-12-24 UTC)
+
+| Partida | Janela (UTC) | Build | Rodadas / resultado | Destaques |
+|---|---|---|---|---|
+| 1–4 | 05:57–06:12 | builds da sessão | 4 vitórias | partidas 2 e 3 revelaram o bug de snap na máscara de água (Guam 1.854 km, Creta 431 km), corrigido depois; partida 4 venceu oponente que palpitava em ~9–10 s (telemetria `oponentePalpitouMs`; humanizer `pressa`) |
+| 5 | 06:12:52–06:13:23 | atual (host `06-12-35`) | 2 rodadas, vitória | estado restaurado do disco (`autoplay-restore ok` 4/4, `sessao-restore ok`); AU 23,0 m 5000 pts (`pressa`, dur 13643 ms, opon 6349 ms), CA 2.841,5 m 4992 pts (`pressa`, dur 13886 ms, opon 6200 ms); `sessao-resultado` 5/5; pausa humanizada `pausaMs=169797` |
+| 6 | 06:17:15–06:21:50 | atual (mesmo host) | 7 rodadas, vitória | BD 45,2 m 5000 (`pressa`, opon 10600 ms), LA 66,2 m 5000, KR 71,1 m 5000, DK 29,8 m 5000, BO 2.855,8 m 4992, SN 71,1 m 5000, US 56,2 m 5000; `sessao-resultado` 6/6; parada `limite-hora`; webhook `autoplay-parada` 06:21:50.837 |
+
+- Total: **6 partidas, 6 vitórias, 0 derrotas**; `data/logs/telemetria.jsonl`
+  com **23 rodadas**, todas `vitoria`.
+- **Bug da máscara de água:** no host novo, 9 cliques finais (`tipo:"alvo"`) e
+  **0 `ajustado:true`**; cursor igual ao alvo nos logs conferidos. Testes de
+  regressão (Guam + máscara) passando.
+- **Persistência:** `data/autoplay-state.json` ao final
+  `fase:"abortado", partidas:6, vitorias:6, motivoParada:"limite-hora"`;
+  `data/sessao-humana.json` `dia:"2026-12-24", partidas:6, vitorias:6`.
+- **Fila/resultado:** `emFila` → `decisao acao:"nada" motivo:"aguardando
+  matchmaking" tela:"fila"` (06:22:24, 06:24:24); `resultado-antigo-boot` em
+  06:22:23.299 não contabilizou resultado antigo.
+- **Observabilidade:** dashboard `/` e `/api/dados` 200; snapshots podados para
+  30 pares (60 arquivos); `mapa-heatmap.json` com 131 cliques e 34
+  `totalAguaEvitada`; webhook local recebeu `erros-repetidos` (timeout
+  `Network.enable` no boot) e `autoplay-parada`; ponte `status`/`pausar`/
+  `retomar` OK.
+- **Modo streamer** (host `06-27-24`, `--streamer --no-autoplay
+  --duration-ms 16000`, `--data-dir`/`--log-dir` separados): log
+  `streamer-config` com `efetivo:{hotkey:"RSHIFT",kill:"F9",stealth:true,
+  streamer:true}`; `gg_core_cfg_v1.cfg.streamer === true`; inspeção CDP com
+  `DOM.getDocument({pierce:true})` no shadow root fechado: `.gg-hud[data-hud]`
+  `display: none;`, `.gg-dica` `display:none`, `.gg-panel` `display:none`.
+
+### Singleplayer / desafio diário e F9 ao vivo (24/12/2026 UTC)
+
+- **Cenário:** desafio diário grátis `https://www.geoguessr.com/challenge/1qz2a8IqcE1DbuJf`
+  (5 rodadas, timer 3:00), host isolado com `--no-autoplay --probe --no-auto-only-move
+  --auto-pin --auto-submit --human --human-profile auto --snapshots` e
+  `--data-dir`/`--log-dir`/`--cache-dir` separados (`single-data`/`single-logs`/`single-cache`).
+  O modo `WORLD` do singleplayer exige assinatura; só o Daily Challenge grátis foi validado.
+- **Bug encontrado (pré-correção):** o mini-mapa do desafio diário inicia com centro
+  deslocado da calibração estática (`zoom:1, lat:11.9011825, lng:9.336029720214839`
+  contra `lat:11.8144268, lng:0.5744444` da calibração). `executarAutoPinNoDom` lia
+  esse estado como `estadoBase` e o usava também como base do transform, então o
+  deslocamento se cancelava; o pino caía centenas de km fora (rodada AU
+  `STE9BaTGGF0Zag4Xq4A9MA`: alvo `-26.6808125,153.1208496`, pino em `-26.47654,157.165943`
+  no Mar de Coral, 806 km/2.912 pts; rodada PS `GTyvHyP2abVBXuyb5iFKfQ`:
+  199 km/4.377 pts; rodadas anteriores da mesma sessão: 718 km/3.089 pts).
+  Além disso, `auto-expandir` falhava após 12 s com
+  `"mini-mapa colapsado sem GUESS visivel"` porque o botão GUESS só aparece
+  depois do clique que expande o mapa.
+- **Correção:** `estadoMapaCalibracao` fixa a base calibrada; `executarAutoPinNoDom`
+  projeta/inverte usando o estado vivo atual contra essa base fixa e restaura gestos
+  para o estado vivo inicial. No host, o gate de `#prepararRodadaAuto` aceita
+  mini-mapa colapsado sem GUESS visível, `#registrarPreparoAuto` virou assíncrono
+  e usa a projeção transformada no preparo rápido (pixel/cursor), com `estadoMapa`
+  exposto em `#depsAutoPin()`. Coberto por 2 testes novos (mapa deslocado e
+  restauração de gesto), total **246/246** antes do teste de arredondamento de clique.
+- **Pós-correção ao vivo (host `host-2026-12-24T06-50-50-462Z.jsonl`):** rodada 5,
+  pano `HeN5PZhQASWcGiH5x45PYw` resolvido EC `-2.9014229,-79.0046890` (`keyless-rpc`,
+  212 ms); `auto-expandir` expandiu em 759 ms (sem falha de 12 s); `auto-mapa-pronto`
+  às 06:51:07.023 (`jaExpandido:false`, `expandiu:true`, pixel `1474.359,832.547`);
+  humanizer `move` executou câmera (`pan,zoom,pan,drag`), gestos no mini-mapa
+  (`zoom` -240: 1→3, `arrasto` dx -37/dy -29), máscara, 2 intermediários, alvo e
+  GUESS. `auto-mapa-clique` do alvo (`geo:-2.913864,-79.013359`, `ajustado:false`)
+  bateu com `alvo`/`cursor` de `auto-pin-clique`; resultado exibido: **18 km,
+  4.941 pts** (total 15.319). O resíduo de 18 km fica na ordem de 1 px do
+  mini-mapa no zoom 3 (1 px ≈ 19,5 km), sem o deslocamento de centenas de km de antes.
+  **Causa raiz do resíduo:** `Input.dispatchMouseEvent` com `x/y` fracionários chega
+  ao evento como inteiro em `clientX/clientY` (o Chromium trunca), deslocando o clique
+  em até 1 px. **Correção:** `pixelCliqueEfetivo` arredonda a coordenada antes do
+  envio em `src/host/node-cdp/dom.ts` e `host.ts`, com regressão em
+  `tests/dom.test.mts`; uma nova rodada singleplayer ao vivo após a correção não foi
+  repetida (Daily já concluído, `WORLD` exige assinatura e a conta segue restrita no
+  multiplayer). Observabilidade isolada gerada no build anterior ao redesenho:
+  `single-data/dashboard.html` e `single-logs/mapa-heatmap.json` (11 cliques,
+  1 `totalAguaEvitada`).
+
+### UI/UX, dashboard e arredondamento de clique (24/12/2026, árvore atual)
+
+- **Painel/HUD (`src/core/ui.ts`):** redesenho “slate glass” com tokens de cor,
+  cartões de preset (subtítulo, descrição e check do ativo), switches, grupos
+  básico/Avançado, resumo da resolução em grade, cartões de estatísticas do
+  Autoplay, HUD/dica refinados, canvas do mapa com
+  legenda, abas com rolagem/wrap e botão de kill switch em ícone de power. Os
+  controles do mapa (`map.marker`, `map.line`, `map.dist`, `map.zoom`,
+  `map.style`) passaram para `resolver.basicos` em `nucleo.ts`: modo básico com
+  **15 controles visíveis e 28 ocultos**, 6 abas básicas; “Avançado” revela os
+  **43 controles e 8 abas**. Presets, keybinds, tooltips, `data-*` e persistência
+  em `gg_core_cfg_v1` preservados (`tests/core.test.mts` verde).
+- **Verificação visual em harness Edge headless** (página fake + `dist/core/core.js`
+  via CDP): screenshots do HUD+dica, painel nas abas LOCATOR/MAPA/AUTO/HUMAN/PLAY,
+  CUSTOM/DIAG/CFG com “Avançado”, preset Manual ativo (antes do rename para Legit), estado parado
+  (`Parado: limite-hora`), erro de pano (`TIMEOUT`), modo streamer (HUD, dica e
+  painel ocultos) e viewport 540 px; todos os estados renderizaram sem overflow
+  ou corte relevantes.
+- **Interação via CDP no harness (antes do rename):** clicar em preset **Manual** gravou
+  `play.on=false, auto.pin=false, auto.submit=false, human.on=false,
+  custom.on=false`; **Autoplay solo** restaurou todos para `true`; 
+  `setConfig({"map.zoom":4})` aplicou e persistiu; “Avançado” + abas DIAG/CFG
+  abriram; estado pausado/off e resposta de erro apareceram no cabeçalho/HUD;
+  viewport 540 px carregou com `root-ok`; `EVENTS: none` (sem exceções no console).
+- **Presets Legit / Auto-pin (24/12/2026):** `PRESETS` agora tem `legit`
+  (“Legit” / “Jogo normal”), `auto-pin` (“Auto-pin” / “Marca + GUESS”) e
+  `autoplay-solo` (“Autoplay solo” / “Fila Quickplay”); `CONFIG_PADRAO` é
+  detectado como `legit`; `aplicarPreset` aceita os aliases legados
+  `manual` → `legit` e `recomendado` → `auto-pin`; `detectarPreset` compara o
+  patch completo de automação/emoji/diag (mapa, exibição e atalhos não
+  descaracterizam) e devolve `null` (Personalizado) quando diverge. No painel,
+  os 3 cards renderizam nome/subtítulo/descrição e o ativo recebe check; clique
+  em **Legit** gravou `auto.pin=false, auto.submit=false, human.on=false,
+  play.on=false, custom.on=false`; **Auto-pin** gravou `auto.pin=true,
+  auto.submit=true, human.on=true, play.on=false, custom.on=false` (persistido
+  em `gg_core_cfg_v1`); **Autoplay solo** gravou `play.on=true, mode=solo,
+  max_hour=6, cooldown_s=10` + `custom.on=true`; `setConfig({"custom.on":true})`
+  fora do preset exibiu “Personalizado” sem card ativo; `EVENTS: none`
+  (screenshots `ui5-01-auto-pin.png`, `ui5-02-autoplay.png`,
+  `ui5-04-personalizado.png`). Launcher: dry-run verificou padrão **Legit**
+  (`--port 9222 --no-onde`, sem flags de automação), `-AutoPin` (soma
+  `--auto-pin --auto-submit --human --human-profile auto`), `-Auto` (inalterado
+  com fila solo/emojis) e `-SomenteOverlay` (alias do Legit); `iniciar-steam.ps1`
+  e `instalar.ps1` atualizados.
+- **Dashboard (`src/host/node-cdp/dashboard.ts`):** HTML/CSS/JS inline reescrito
+  (sem `<script src>`/`<link href>`/dependências), com 8 KPIs, heatmap 36×26
+  Web Mercator com legenda, tabela de desempenho por país, barras de urgência e
+  tempo de palpite, autoplay (V/D/E, winrate, partidas, paradas recentes),
+  cliques no mapa (total/água/ajustados e últimos cliques com hora e
+  coordenadas) e tabela de rodadas com badges; SSR e atualização ao vivo (`render()`)
+  preservando todos os IDs (`gerado`, `modo`, `cards`, `heat`, `heatInfo`,
+  `paises`, `urgencia`, `tempos`, `autoplay`, `paradas`, `rodadas`, `cliques*`).
+  Preview gerado a partir de `data/logs` (23 rodadas, 20 países, 131 cliques,
+  autoplay 6/6 = 100%, parada `limite-hora`) renderizou 8 KPIs, 20 linhas de
+  país, 20 linhas de rodada, 6 cliques recentes e heatInfo
+  `cliques no mapa: 131 · máximo por célula: 4`; `tests/host-modulos.test.mts`
+  cobre agregadores, HTML e servidor.
+- **Screenshot do README:** `docs/img/steam-hud-painel.png` atualizado com o
+  painel novo sobre o app Steam vivo (captura CDP 9222 em 24/12/2026).
+- **F9 (kill switch) ao vivo:** com o jogo em foreground (pid 35080), `F9`
+  enviado via CDP `Input.dispatchKeyEvent` (`keyDown`/`keyUp`, vk 120) ao iframe:
+  antes `#gg-core-root` presente (`root:true`), depois `root:false` e `outerHTML`
+  vazio; o host seguiu sem erro no log até ser encerrado. O overlay/Core foi
+  removido pelo kill switch.
+
+### Limitações e não verificado ao vivo
+
+- **Restrição da conta no multiplayer:** ao tentar reentrar na fila para testar
+  emoji ao vivo, `/steam/quickplay/duels` exibiu “Your account has been
+  restricted from Multiplayer until December 31 2026 due to indications of a
+  breach of our community guidelines.” e o WS devolveu `MatchmakingFailed`
+  imediatamente (06:22:25 e 06:24:58; cliente reiniciado às 06:26 e o aviso
+  persistiu). Bloqueou teste ao vivo de emoji real, Team Duels e novas partidas.
+- **Emoji real:** a ponte chamou `emoji` com a guarda ativa e recebeu HTTP 200
+  `resultado.ok:false` (`ocupado` em 06:18:45/06:19:23; `sem-tempo` em
+  06:19:41); nenhum `ponte-emoji ok:true` foi observado — envio real no chat não
+  confirmado ao vivo.
+- **Pré-aquecimento:** log `pre-aquecimento` não apareceu em host ao vivo (clique
+  em `play` do lobby não exercitado nestas runs); coberto por testes.
+- **Content protection:** `setContentProtection(true)` é do processo principal
+  Electron e não pode ser ativado via CDP; o modo streamer limpa HUD/painel.
+- **Team Duels 2v2** e o fluxo de partida no navegador continuam sem exercício
+  ao vivo (apenas testes unitários/smoke anterior). O **F9 (kill switch)** foi
+  exercitado ao vivo em 24/12/2026 (ver acima).
+- **UI/UX e arredondamento pós-correção:** o painel/HUD redesenhados e os presets
+  **Legit/Auto-pin** foram verificados em harness Edge headless e dry-run do
+  launcher, e capturados no app Steam vivo (home), sem novo ciclo de partida ao
+  vivo; o arredondamento de clique tem teste unitário e causa raiz confirmada em
+  logs, sem nova rodada singleplayer ao vivo após o patch.
+
+## 9. Release 1.1.0 — distribuição (24/12/2026)
+
+- **Versão:** 1.1.0 em `package.json`, `package-lock.json`, `VERSAO_CORE`, `src/host/extension/manifest.json` (`extension/dist/manifest.json`) e `VERSAO_SW`/`VERSAO_BRIDGE` = `gg-ext-1.1.0`.
+- **Build/testes:** `npm run build`, `npm run build:core` (`dist/core/core.js` 171.313 B, SHA-256 `9492B8CBC0235DFCD8AC4DFADD62F5629E2D4954C32B45506F26A59605264ADA`), `npm run build:ext` (`extension/dist/build-manifest.json` `C8FF93D20B6B4AAABE1779F3F7E0A4C17FAB53CB699F1AE1A7D35E867CEACC37`, 5 arquivos), `npm run validate:menu` OK; `npm test` **247/247** (0 fail).
+- **Novos arquivos/scripts:** `iniciar-steam-autopin.bat` (atalho direto do perfil Auto-pin); `instalar.ps1 -Atalhos` cria 4 atalhos (Steam/Legit, Auto-pin, Autoplay, Extensão); `iniciar-steam.ps1` e `instalar.ps1` preferem `node\node.exe` embutido (fallback Node ≥ 24 do PATH); `tools/node-portatil.mjs` baixa o ZIP oficial do Node 24.15.0, confere o SHA-256 fixado (`cc5149eabd53779ce1e7bdc5401643622d0c7e6800ade18928a767e940bb0e62`) e extrai `node/node.exe` (91.694.408 B, SHA-256 `3331E1FFE19874215472217C5E94F5A0C6D8E18C4AC7111D3937AA0AD5E9B4A5`); `tools/empacotar.mjs` inclui `node/node.exe` e `docs/MELHORIAS.md` no pacote.
+- **Empacotamento:** `npm run empacotar` gerou `release/geoguessr-menu-v1.1.0.zip` determinístico (58 arquivos, ~36,4 MB, `ARQUIVOS.sha256` com 57 hashes, 0 ocorrências de `AIza...`).
+- **Instalador `.exe`:** `npm run build:installer` compila `tools/installer/Instalador.cs` (csc do .NET Framework 4.x) com o payload cifrado em AES-256-CBC + HMAC-SHA256 (PBKDF2-HMAC-SHA256 100.000 iterações; cabeçalho `GGM1` + salt/IV + HMAC + ciphertext) como recurso embutido `payload.enc`. Verificações executadas:
+  - `/help`: ajuda exibida, exit 0.
+  - `/silent /dir <nova pasta> /no-shortcuts` com `PATH` sem Node.js: payload decifrado/autenticado, 58 arquivos extraídos, 57 hashes de `ARQUIVOS.sha256` conferidos, `instalar.ps1 -Verificar` retornou `RESULTADO: OK` com `Node.js v24.15.0 (embutido)`, `host CLI: --help ok`, `build-manifest` 5 arquivos e varredura keyless em 43 arquivos js/json/ts; exit 0.
+  - Execução interativa (respostas padrão via stdin): extraiu, verificou e concluiu com exit 0, pausando no final.
+  - Payload adulterado (1 byte alterado no ciphertext de uma cópia do `.exe`): `payload corrompido ou adulterado (HMAC invalido)`, exit 1, sem extração.
+  - `iniciar-steam.ps1 -DryRun` no pacote instalado, com `PATH` sem `nodejs`: Node embutido v24.15.0 usado; Legit = `--port 9222 --no-onde`; Auto-pin (`-AutoPin` e `iniciar-steam-autopin.bat -DryRun`) soma `--auto-pin --auto-submit --human --human-profile auto`; `-Auto` soma fila solo + emojis (inalterado).
+  - `instalar.ps1 -Atalhos -SemPausa`: 4 atalhos criados com alvos corretos (`iniciar-steam.bat`, `iniciar-steam-autopin.bat`, `iniciar-steam-auto.bat`, `extensao.bat`); atalhos de teste removidos da Área de Trabalho em seguida.
+  - Limitação: `.exe` sem assinatura comercial (SmartScreen pode avisar); a instalação foi testada nesta máquina Windows 10 com `PATH` sem Node, não em uma VM limpa. Os hashes do ZIP e do `.exe` ficam nos anexos `.sha256` da release v1.1.0 no GitHub.
+
+## 10. Release 1.2.0 — verificação (24/12/2026)
+
+- **Versão:** 1.2.0 em `package.json`, `package-lock.json` (root + pacote), `VERSAO_CORE`, `src/host/extension/manifest.json` (`extension/dist/manifest.json`), `VERSAO_SW`/`VERSAO_BRIDGE` = `gg-ext-1.2.0`, `tools/installer/Instalador.cs` e banner do `instalar.ps1`.
+- **Testes/build:** `npm test` **262/262** (0 fail, 0 skipped); `npm run build`, `npm run build:core`, `npm run build:ext` OK; paridade `dist/core/core.js` == `extension/dist/core.js` (SHA-256 `660ACC612EB279EEE00424EC32ED09386C44CD473593977DE02BCD504F175C93`, 253.302 B); guarda browser-safe em 16 arquivos (`src/core/*.ts` + `src/resolver/*.ts` exceto `cli.ts`/`cli-lib.ts`/`cache-file.ts`); varredura `AIza...` sem ocorrências.
+- **Launcher `-DryRun` (PowerShell 5.1):** default Legit, `-AutoLegit -AutoLegitMode partidas -AutoLegitCada 5`, `-Team`, `-NoMove`, `-NMPZ` conferidos; `-NoMove -NMPZ` rejeitado (`use -NoMove ou -NMPZ, nao os dois`); `-AutoLegitCada 99` rejeitado (`deve estar entre 1 e 20`).
+- **Ao vivo via CDP (jogo Steam aberto na home, `127.0.0.1:9222`, iframe `geoguessr.com/steam/home`):** Core 1.2.0 injetado no iframe; `controles=46`; dica do HUD em PT; painel PT/EN com abas incluindo **META**; `setConfig({cfg:{lang:"en"}})` e volta para `pt`; META EN (Japan/Brazil/Netherlands) e META PT (Japão/Brasil/Holanda); HUD EN após pano/resposta sintéticos (`ROUND 3/5`, `COUNTRY BR`, `conf 0.90`). Ao final o Core foi restaurado para PT (custom/human/play desligados).
+- **Hub local ao vivo (host em `:9222`, dashboard `127.0.0.1:18765`, `--bridge-token livetok`, data/cache/log em pasta temporária):**
+  - `GET /` 200 com `id="hub"` e `/api/hub`; `GET /api/hub` 405 `{"ok":false,"erro":"metodo nao permitido"}`.
+  - Sem token 401 `token invalido`; ação desconhecida 400 `acao nao permitida`; corpo > 4 KB 413; 95 chamadas seguidas → 67×200 e 28×429 (rate limit).
+  - Patch inválido recusado com motivo em `resultado`: `play.max_hour: 999` (`play.max_hour deve ser inteiro entre 1 e 60`), `play.legit_cada: "3"` (sem coerção), `cfg.lang: "fr"` (`cfg.lang invalido`), `preset: "hack"`.
+  - Config válida aplicada (`cfg.lang=en`, `custom={on:true,mode:"gg",chance:100,cooldown_s:5}`, `human={on:true,perfil:"nomove"}`, `auto.only_move=false`); preset `legit` aplicado (auto/human/emoji desligados, play solo); preset `autoplay-solo` aplicado (pin/submit/human/emoji/play on, cooldown 10, max_hour 6); `autoplay-off` ok.
+  - `pausar`/`retomar` com autoplay desligado devolveram `{ok:false,motivo:"autoplay-desligado"}`; `emoji :gg:` devolveu `{ok:false,motivo:"picker-botao-ausente"}` (sem partida ativa); `logs` ok (último evento `hub-acao`); `status` devolve config efetiva, contadores e logs.
+- **Empacotamento:** `npm run empacotar` → `release/geoguessr-menu-v1.2.0.zip` determinístico (68 arquivos extraídos / 67 hashes em `ARQUIVOS.sha256`, 0 ocorrências de `AIza...`), incluindo `README.en.md`, `CHANGELOG.md`, `CONTRIBUTING.md`, `LICENSE` e os 4 novos `.bat` (Legit, Team, NoMove, NMPZ). `npm run build:installer` → `release/geoguessr-menu-v1.2.0-setup.exe`. Hashes do ZIP e do `.exe` nos anexos `.sha256` da release v1.2.0; artefatos v1.0.0/v1.1.0 preservados em `release/`.
+- **Não verificado ao vivo:** ciclo real de partida (Legit, Team Duels, No Move, NMPZ), envio de emoji em partida e guarda ranked/competitive — conta restrita em Multiplayer até 31/12/2026 e Quickplay/Competitive exigem assinatura; cobertos por testes unitários e `-DryRun`. Instalador continua sem assinatura comercial (SmartScreen pode avisar).

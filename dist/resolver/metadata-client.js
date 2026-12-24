@@ -1,0 +1,141 @@
+/**
+ * Cliente da rota B do Resolver: `GetMetadata` keyless
+ * (RPC interno do Maps; shape medido na Fase 0,
+ * `evidence/2026-12-16/fase0-anexos.txt` §3). Única fonte de rede: sem key.
+ *
+ * Mapeamento de erros para `ErroCodigo` (contract.ts):
+ *  - timeout (AbortController, default 10 s) ou erro de rede -> TIMEOUT.
+ *  - HTTP 429 -> OVER_QUERY_LIMIT.
+ *  - qualquer outro HTTP != 200 (403, 5xx, etc.) -> UPSTREAM.
+ *  - HTTP 200: o prefixo anti-XSSI `)]}'` é removido antes do JSON.parse.
+ *  - JSON inválido, shape ausente (`[1][0][5][0][1][0]` = `[_,_,lat,lng]`
+ *    com números finitos) ou coordenadas não finitas -> UPSTREAM.
+ *  - país = `[1][0][5][0][1][4]` se string `/^[A-Z]{2}$/`, senão null (panos
+ *    sem token de país, ex.: 1B5eQeo_WrfGr4lLaZpoug, são válidos).
+ *
+ * Probe único de 2026-12-17 com panoId inexistente `AAAAAAAAAAAAAAAAAAAAAA`
+ * (`evidence/2026-12-16/fase1/probe-pano-desconhecido.txt`): HTTP 200 com
+ * corpo `[[0],[[[2],[2,"AAAA…"],null,…,["<jwt>"]]]]` — sem coordenadas e sem
+ * marcador textual de "não encontrado". O corpo não indica claramente
+ * NOT_FOUND, então shape ausente continua mapeado para UPSTREAM (não há
+ * distinção confiável entre pano inexistente e resposta degradada).
+ *
+ * `latencia_ms` é medido internamente (performance.now) como inteiro >= 0.
+ */
+export const URL_ROTA_B = "https://maps.googleapis.com/$rpc/google.internal.maps.mapsjs.v1.MapsJsInternalService/GetMetadata";
+const TIMEOUT_PADRAO_MS = 10_000;
+function medirMs(inicio) {
+    return Math.max(0, Math.round(performance.now() - inicio));
+}
+async function requisitar(url, init, fetchImpl, timeoutMs) {
+    const controlador = new AbortController();
+    let timer;
+    const timeout = new Promise((resolve) => {
+        timer = setTimeout(() => {
+            controlador.abort();
+            resolve({ tipo: "timeout" });
+        }, timeoutMs);
+    });
+    const pedido = (async () => {
+        try {
+            const resp = await fetchImpl(url, { ...init, signal: controlador.signal });
+            const texto = await resp.text();
+            return { tipo: "resposta", status: resp.status, texto };
+        }
+        catch {
+            return { tipo: "rede" };
+        }
+    })();
+    try {
+        return await Promise.race([pedido, timeout]);
+    }
+    finally {
+        clearTimeout(timer);
+    }
+}
+function parseJson(texto) {
+    try {
+        return JSON.parse(texto);
+    }
+    catch {
+        return undefined;
+    }
+}
+function removerPrefixoXssi(texto) {
+    const t = texto.trimStart();
+    if (!t.startsWith(")]}'"))
+        return texto;
+    const quebra = t.indexOf("\n");
+    if (quebra !== -1)
+        return t.slice(quebra + 1);
+    return t.slice(4).replace(/^,\s*/, "");
+}
+function pegarIndice(valor, indices) {
+    let atual = valor;
+    for (const i of indices) {
+        if (!Array.isArray(atual))
+            return undefined;
+        atual = atual[i];
+    }
+    return atual;
+}
+/**
+ * Extrai `{lat, lng, pais}` do corpo cru da rota B (com ou sem prefixo
+ * anti-XSSI). Devolve `null` para JSON inválido, shape ausente, coordenadas
+ * não finitas ou raiz que não seja array.
+ */
+export function extrairCoordenadasRotaB(texto) {
+    const json = parseJson(removerPrefixoXssi(texto));
+    if (!Array.isArray(json))
+        return null;
+    const coord = pegarIndice(json, [1, 0, 5, 0, 1, 0]);
+    if (!Array.isArray(coord))
+        return null;
+    const lat = coord[2];
+    const lng = coord[3];
+    if (typeof lat !== "number" ||
+        !Number.isFinite(lat) ||
+        typeof lng !== "number" ||
+        !Number.isFinite(lng)) {
+        return null;
+    }
+    const tokenPais = pegarIndice(json, [1, 0, 5, 0, 1, 4]);
+    const pais = typeof tokenPais === "string" && /^[A-Z]{2}$/.test(tokenPais) ? tokenPais : null;
+    return { lat, lng, pais };
+}
+export async function fetchRotaB(opts) {
+    const inicio = performance.now();
+    const body = `[["apiv3",null,null,null,"US",null,null,null,null,null,[[0]]],["en","US"],` +
+        `[[[2,${JSON.stringify(opts.panoId)}]]],[6]]`;
+    const saida = await requisitar(URL_ROTA_B, {
+        method: "POST",
+        headers: {
+            "content-type": "application/json+protobuf",
+            "x-user-agent": "grpc-web-javascript/0.1",
+            Referer: "https://www.google.com/maps/",
+        },
+        body,
+    }, opts.fetchImpl ?? fetch, opts.timeoutMs ?? TIMEOUT_PADRAO_MS);
+    const latencia_ms = medirMs(inicio);
+    if (saida.tipo !== "resposta")
+        return { ok: false, erro: "TIMEOUT", latencia_ms, motivo: "rede" };
+    if (saida.status === 429) {
+        return { ok: false, erro: "OVER_QUERY_LIMIT", latencia_ms, status: saida.status, motivo: "quota" };
+    }
+    if (saida.status !== 200) {
+        return { ok: false, erro: "UPSTREAM", latencia_ms, status: saida.status, motivo: "http" };
+    }
+    const dados = extrairCoordenadasRotaB(saida.texto);
+    if (dados === null) {
+        return { ok: false, erro: "UPSTREAM", latencia_ms, status: saida.status, motivo: "shape" };
+    }
+    return {
+        ok: true,
+        lat: dados.lat,
+        lng: dados.lng,
+        status: "OK",
+        fonte: "keyless-rpc",
+        pais: dados.pais,
+        latencia_ms,
+    };
+}

@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Documentacao (PT-BR)
+    url: https://github.com/pomoudoro/geoguessr-ggmenu#readme
+    about: Instalacao, controles, atalhos e solucao de problemas
+  - name: Documentation (EN)
+    url: https://github.com/pomoudoro/geoguessr-ggmenu/blob/main/README.en.md
+    about: Setup, controls, shortcuts and troubleshooting in English

@@ -1,0 +1,66 @@
+name: Bug report
+description: Reportar um problema reproduzivel no GeoGuessr Menu
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        O projeto e keyless: **nao** cole tokens, webhooks, chaves `AIza...`, dados de conta ou prints com informacao pessoal.
+  - type: dropdown
+    id: superficie
+    attributes:
+      label: Onde acontece?
+      options:
+        - Host Steam via CDP (iniciar-steam)
+        - Extensao MV3 no navegador
+        - Painel/HUD no jogo
+        - Dashboard/Hub local
+        - Resolver keyless
+        - Instalador/empacotamento
+        - Outro
+    validations:
+      required: true
+  - type: input
+    id: versao
+    attributes:
+      label: Versao
+      description: Versao do pacote (DIAG, package.json ou nome do ZIP)
+      placeholder: "1.2.0"
+    validations:
+      required: true
+  - type: textarea
+    id: passos
+    attributes:
+      label: Passos para reproduzir
+      placeholder: |
+        1. Rodei `iniciar-steam.ps1 -DryRun ...`
+        2. ...
+    validations:
+      required: true
+  - type: textarea
+    id: esperado
+    attributes:
+      label: O que esperava acontecer
+    validations:
+      required: true
+  - type: textarea
+    id: real
+    attributes:
+      label: O que aconteceu
+      description: Inclua mensagens de erro, motivo de parada do autoplay e trechos relevantes de data/logs (sem dados sensiveis).
+    validations:
+      required: true
+  - type: input
+    id: ambiente
+    attributes:
+      label: Ambiente
+      placeholder: "Windows 11, Node 24.15.0, Chrome 146"
+  - type: checkboxes
+    id: checagens
+    attributes:
+      label: Antes de enviar
+      options:
+        - label: Rodei `npm test` (ou conferi a versao mais recente) e o problema persiste.
+          required: true
+        - label: Removi tokens, webhooks, chaves e dados pessoais do texto.
+          required: true

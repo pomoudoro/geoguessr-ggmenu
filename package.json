@@ -1,0 +1,27 @@
+{
+  "name": "geoguessr-menu",
+  "version": "1.2.0",
+  "private": true,
+  "type": "module",
+  "description": "Overlay, painel, AUTO-PIN/GUESS, Humanizer e Autoplay para GeoGuessr Duels (Steam via CDP e extensao MV3 keyless no navegador)",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "build:core": "esbuild src/core/main.ts --bundle --format=iife --target=es2020 --outfile=dist/core/core.js",
+    "build:ext": "node tools/build-extension.mjs",
+    "build:test": "tsc -p tsconfig.json",
+    "test": "npm run build:test && node --test \"dist-test/**/*.test.mjs\"",
+    "test:resolver": "tsc -p tsconfig.build.json && node dist/resolver/cli.js",
+    "host:steam": "tsc -p tsconfig.build.json && node dist/host/node-cdp/cli.js",
+    "validate:menu": "node tools/validate-menu.ts",
+    "empacotar": "node tools/empacotar.mjs",
+    "build:installer": "node tools/build-installer.mjs"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "esbuild": "^0.28.2",
+    "typescript": "^7.0.2"
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "v": 1,
+  "arquivos": {
+    "manifest.json": {
+      "bytes": 811,
+      "sha256": "B3447F97C14AD56D6B63249A9EDA16128DFB53E516A090FEE97F3749271947D1"
+    },
+    "sw.js": {
+      "bytes": 24473,
+      "sha256": "1F301DA23178683E68189C928DBDAAEE63041C4CC4DCBBEAA36A36AB566CA333"
+    },
+    "main-hook.js": {
+      "bytes": 12637,
+      "sha256": "951C6E235CB638EA0A2B174DC5D4DDDDC0C6C4EF0A42AD1122A6D8D3934A8B37"
+    },
+    "bridge.js": {
+      "bytes": 15220,
+      "sha256": "B1A2F9A42371B5659B927DF1D46B10E4B26BC56370F01E32B57E27085CC6E5F6"
+    },
+    "core.js": {
+      "bytes": 253302,
+      "sha256": "660ACC612EB279EEE00424EC32ED09386C44CD473593977DE02BCD504F175C93"
+    }
+  }
+}

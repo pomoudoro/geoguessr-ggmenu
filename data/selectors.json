@@ -1,0 +1,28 @@
+{
+  "versao": 1,
+  "viewport": { "width": 1920, "height": 1080 },
+  "miniMapa": {
+    "seletorGmStyle": "div.gm-style",
+    "seletorCanvas": "canvas",
+    "classeExcluida": "widget-scene-canvas",
+    "colapsado": { "x": 1580.8125, "y": 818.25, "width": 307, "height": 201 },
+    "expandido": { "x": 1312, "y": 603.203125, "width": 576, "height": 416 },
+    "toleranciaPx": 2,
+    "tempoEsperaExpandirMs": 1500,
+    "tempoAssentarMs": 0,
+    "intervaloEsperaMs": 15
+  },
+  "guess": {
+    "seletor": "button",
+    "texto": "GUESS",
+    "classe": "_variantPrimary_11ms3_136",
+    "esperaHabilitarMs": 3000,
+    "intervaloMs": 50
+  },
+  "calibracao": {
+    "larguraMundoPx": 512,
+    "x0Rel": 31.18301247483737,
+    "y0Rel": -31.07690632193669,
+    "margemCliquePx": 2
+  }
+}

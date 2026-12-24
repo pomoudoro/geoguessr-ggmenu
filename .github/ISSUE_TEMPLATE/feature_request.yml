@@ -1,0 +1,40 @@
+name: Feature request
+description: Sugerir melhoria ou nova funcao
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problema
+    attributes:
+      label: Qual problema isso resolve?
+    validations:
+      required: true
+  - type: textarea
+    id: proposta
+    attributes:
+      label: Proposta
+      description: Descreva o comportamento desejado, controles/atalhos afetados e se funciona no modo Legit manual.
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Core (HUD/painel/mapa)
+        - Humanizer
+        - Autoplay / Legit
+        - Emojis / CUSTOM
+        - Resolver keyless
+        - Extensao MV3
+        - Dashboard / Hub local
+        - Tier list / conteudo
+        - Documentacao / empacotamento
+  - type: checkboxes
+    id: principio
+    attributes:
+      label: Principios do projeto
+      options:
+        - label: A proposta mantem o projeto keyless (sem API key) e sem telemetria externa.
+          required: true
+        - label: Nao depende de injecao em DLL/processo nem de overlay externo.
+          required: true

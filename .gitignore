@@ -1,0 +1,25 @@
+# Dependencias e artefatos de teste
+node_modules/
+dist-test/
+
+# Dados gerados em runtime (caches e logs do Resolver/Host)
+data/cache/
+data/logs/
+data/autoplay-state.json
+data/sessao-humana.json
+data/dashboard.html
+data/snapshots/
+
+# Notas internas e evidencias de playtest/auditoria (fora do repo)
+PLAN.md
+evidence/
+
+# Artefatos de empacotamento/distribuicao (ZIP, instalador .exe, Node portatil)
+release/
+node/
+*.zip
+*.exe
+
+# Logs e temporarios
+*.log
+*.tmp

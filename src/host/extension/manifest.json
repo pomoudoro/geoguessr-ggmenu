@@ -1,0 +1,29 @@
+{
+  "manifest_version": 3,
+  "name": "GG Locator keyless (MV3)",
+  "short_name": "GG Locator",
+  "version": "1.2.0",
+  "description": "Core overlay + Resolver keyless (rota B GetMetadata) no service worker; sem API key.",
+  "minimum_chrome_version": "116",
+  "permissions": ["storage"],
+  "host_permissions": ["https://www.geoguessr.com/*", "https://maps.googleapis.com/*"],
+  "background": {
+    "service_worker": "sw.js",
+    "type": "module"
+  },
+  "content_scripts": [
+    {
+      "matches": ["https://www.geoguessr.com/*"],
+      "all_frames": true,
+      "run_at": "document_start",
+      "world": "MAIN",
+      "js": ["main-hook.js"]
+    },
+    {
+      "matches": ["https://www.geoguessr.com/*"],
+      "all_frames": true,
+      "run_at": "document_end",
+      "js": ["core.js", "bridge.js"]
+    }
+  ]
+}

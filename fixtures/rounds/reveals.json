@@ -1,0 +1,15 @@
+{
+  "v": 1,
+  "fonte": "evidence/2026-12-16/cdp-net.jsonl; evidence/2026-12-16/fase1-match/cdp-net.jsonl",
+  "reveals": [
+    {"panoId":"8gzc_5BP-ACBDvCSGoGFkw","lat":-2.450901652750299,"lng":29.091013290829228,"pais":"RW","origem":"evidence/2026-12-16/cdp-net.jsonl","ts":"2026-12-16T22:43:05.651Z"},
+    {"panoId":"myc6ix0aHYUxNnSZ-JaUlg","lat":-26.59231375341509,"lng":16.009767626339805,"pais":"NA","origem":"evidence/2026-12-16/cdp-net.jsonl","ts":"2026-12-16T22:45:53.851Z"},
+    {"panoId":"SF1cVhVKo5f-o3a_sWom-Q","lat":32.790286324358334,"lng":35.02703474970865,"pais":"IL","origem":"evidence/2026-12-16/cdp-net.jsonl","ts":"2026-12-16T22:46:40.903Z"},
+    {"panoId":"O8F_OdsR8yQPk3JYt9oWig","lat":44.084609403752125,"lng":17.944137050999725,"pais":"BA","origem":"evidence/2026-12-16/cdp-net.jsonl","ts":"2026-12-16T22:47:13.452Z"},
+    {"panoId":"x0SP_GrtKheXn29y7330oA","lat":47.180294204543195,"lng":2.53385014447785,"pais":"FR","origem":"evidence/2026-12-16/cdp-net.jsonl","ts":"2026-12-16T22:51:10.099Z"},
+    {"panoId":"8ffk9Zo99niFbIS7goAkXw","lat":-32.98696419504377,"lng":27.928151870491494,"pais":"ZA","origem":"evidence/2026-12-16/cdp-net.jsonl","ts":"2026-12-16T22:51:52.650Z"},
+    {"panoId":"Vkx3LULrc_zFYhlV1ryeyQ","lat":-26.936126698939237,"lng":27.057222394608534,"pais":"ZA","origem":"evidence/2026-12-16/cdp-net.jsonl","ts":"2026-12-16T22:52:29.800Z"},
+    {"panoId":"89Rx3YPWEB165oa70HFBJA","lat":-43.52660974119024,"lng":172.6347653901446,"pais":"NZ","origem":"evidence/2026-12-16/cdp-net.jsonl","ts":"2026-12-16T22:53:43.698Z"},
+    {"panoId":"l094sjYOl4p0RWQCFQUkAA","lat":-30.15896216831832,"lng":-68.05126192683525,"pais":"AR","origem":"evidence/2026-12-16/fase1-match/cdp-net.jsonl","ts":"2026-12-17T02:02:20.661Z"}
+  ]
+}

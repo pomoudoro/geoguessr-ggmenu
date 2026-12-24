@@ -1,0 +1,283 @@
+# GeoGuessr Menu
+
+```text
+  ____  _____   ___    ____  _   _  _____  ____   ____   ____      __  __  _____  _   _  _   _ 
+ / ___|| ____| / _ \  / ___|| | | || ____|/ ___| / ___| |  _ \    |  \/  || ____|| \ | || | | |
+| |  _ |  _|  | | | || |  _ | | | ||  _|  \___ \ \___ \ | |_) |   | |\/| ||  _|  |  \| || | | |
+| |_| || |___ | |_| || |_| || |_| || |___  ___) | ___) ||  _ <    | |  | || |___ | |\  || |_| |
+ \____||_____| \___/  \____| \___/ |_____||____/ |____/ |_| \_\   |_|  |_||_____||_| \_| \___/ 
+```
+
+**Overlay (HUD + panel) + keyless resolver + local minimap + AUTO-PIN/GUESS with humanized mouse + Humanizer + Quickplay Autoplay** for **GeoGuessr Duels** — both in the Steam app (via CDP, no injection) and as an MV3 extension for Chromium browsers (Chrome/Edge).
+
+> **100% keyless** · no API key · no injection · no telemetry · no admin · **PT/EN** · [README em português](README.md)
+
+| `262` unit tests | `Node 24.15.0` portable runtime bundled | `Steam` app 3478870 | `Chrome/Edge` ≥ 116 |
+|---|---|---|---|
+| `node:test`, 0 fail | `node\node.exe` SHA-256 verified | CDP host + Core | MV3 extension |
+
+---
+
+## Contents
+
+- [Download and run (2 minutes)](#download-and-run-2-minutes)
+- [What it does](#what-it-does)
+- [Requirements](#requirements)
+- [Using it on Steam (GeoGuessr Duels)](#using-it-on-steam-geoguessr-duels)
+- [Using it in the browser (MV3 extension)](#using-it-in-the-browser-mv3-extension)
+- [Panel, HUD and shortcuts](#panel-hud-and-shortcuts)
+- [Local dashboard and hub](#local-dashboard-and-hub)
+- [AUTO-PIN, GUESS and Humanizer](#auto-pin-guess-and-humanizer)
+- [Quickplay Autoplay and Legit mode](#quickplay-autoplay-and-legit-mode)
+- [Host flags (advanced)](#host-flags-advanced)
+- [Testing status](#testing-status)
+- [Development](#development)
+- [Privacy and keyless mode](#privacy-and-keyless-mode)
+- [Version and integrity](#version-and-integrity)
+
+---
+
+## Download and run (2 minutes)
+
+**Option A — `.exe` installer (recommended; no admin, no Node install):**
+
+1. Download `geoguessr-menu-v1.2.0-setup.exe` from Releases and double-click it. (An unsigned binary may trigger SmartScreen: "More info" → "Run anyway".)
+2. The installer asks for a folder (default `%LOCALAPPDATA%\GeoGuessrMenu`), decrypts the payload in memory, extracts the files, verifies `ARQUIVOS.sha256`, creates Desktop shortcuts (**Steam/Legit**, **Auto-pin**, **Autoplay**, **Autoplay legit**, **Extension**) and runs the verification with the bundled Node 24.
+3. With Steam open and logged in, launch the game through **GeoGuessr Menu (Steam)** (profile **Legit**) or pick another shortcut. In-game, `RShift` opens the panel.
+
+Silent install: `geoguessr-menu-v1.2.0-setup.exe /silent /dir "C:\GeoGuessrMenu" /no-shortcuts` (see `/help`).
+
+**Option B — portable ZIP (no installer):**
+
+1. Download `geoguessr-menu-v1.2.0.zip`, extract it (e.g. `C:\GeoGuessrMenu`) and run `instalar.bat` (or `instalar.bat -Verificar`). The portable Node 24 is included as `node\node.exe`.
+2. Open the game through one of the launchers (`iniciar-steam.bat`, `iniciar-steam-autopin.bat`, `iniciar-steam-auto.bat`, `iniciar-steam-auto-legit.bat`, `iniciar-steam-team.bat`, `iniciar-steam-nomove.bat` or `iniciar-steam-nmpz.bat`).
+
+In either option, the first-session tip shows in the HUD for ~10 s (`RShift painel · F7 pausa · F9 desliga`). Press `RShift` to open the panel and choose a preset (**Legit** / **Auto-pin** / **Autoplay solo**), the language (**PT/EN** in the header), the **META** tab (42-country tier list and clues) or enable "Avançado" for DIAG/CFG.
+
+> Building from source: `npm ci && npm run build && npm run build:core && npm run build:ext && npm run empacotar && npm run build:installer` produces the ZIP and `.exe` in `release/`.
+
+### Quick checklist
+
+- [ ] The folder contains `iniciar-steam.bat`, `instalar.ps1` and `dist\host\node-cdp\cli.js`.
+- [ ] `iniciar-steam.bat -DryRun` prints the `GeoGuessr.exe` path and host command with no errors.
+- [ ] With Steam open and logged in, `iniciar-steam.bat` connects and the HUD appears in the top-left corner.
+- [ ] `RShift` opens the panel, `F3`/`F4` toggle resolver/HUD and `F9` is the kill switch.
+- [ ] Pick a profile: **Legit** (manual), **Auto-pin** (`-AutoPin`), **Autoplay solo** (`-Auto`), **Autoplay legit** (`-AutoLegit`), **Team** (`-Team`) or **No Move/NMPZ** (`-NoMove`/`-NMPZ`).
+
+---
+
+## What it does
+
+- **Pano HUD**: pano ID, round, country, coordinates, distance to guess, source and resolution latency (2 lines, top-left).
+- **GG panel (`RShift`)**: dark "slate glass" UI with preset cards (**Legit**, **Auto-pin**, **Autoplay solo**), a **PT/EN** language selector in the header, live status + **Pause/Resume** + kill switch, 5 blocks (Resolver / AUTO / Humanizer / Autoplay / CUSTOM) and basic/Advanced grouping. Without "Advanced" you get 15 essential controls and 7 tabs (including **META**); "Advanced" reveals all 46 controls (42 editable + 4 buttons) and 9 tabs (`DIAG`/`CFG`). Preferences live in `localStorage` (`gg_core_cfg_v1`).
+- **PT/EN i18n**: panel, HUD, presets, tooltips and diagnostics are translated through a central dictionary (`src/core/i18n.ts`); `cfg.lang` defaults to `pt` and English is selected in the header. Data and existing IDs never change.
+- **META tier list**: a **META** tab with 42 countries in tiers **S/A/B/C**, plates, driving side, landscape, bollards, road lines and a clue; local search in PT or EN (accent-insensitive, any field) and tier filter, no network.
+- **Keyless resolver**: resolves country and approximate coordinates for the current pano through the public `GetMetadata` route (no API key). Single network source: `keyless-rpc`; `manual` is also supported. Local cache per `panoId` with TTL, expired-cache fallback at ×0.5 confidence, retry with backoff+jitter for `UPSTREAM`/`TIMEOUT`, **single-flight per `panoId`** (concurrent calls for the same pano share one fetch/cache/log) and status/reason diagnostics.
+- **Local minimap**: Web Mercator projection, pano/guess markers, guess line, haversine distance, zoom and styles — no external tiles; land/water mask that never shifts the final guess click.
+- **AUTO-PIN + GUESS**: places the resolved guess on the map and optionally clicks GUESS; by default only on Move rounds (`auto.only_move`). Retries and DOM fallback when CDP times out.
+- **Humanizer**: per-profile spatial offset (never 0 m; rare 0.5–3 km tail), lognormal delay (1.5–6 s), Bezier mouse with overshoot/micro-pauses, 60–140 ms press time, Street View camera actions (`zoom`, `drag`, `scan360`, `andar`) and minimap gestures.
+- **Quickplay Autoplay**: full solo/team queue flow (Quickplay → mode → lobby → PLAY → ready/rejoin → match → result → cooldown → Play again), state and humanized session persistence, hourly cap, loss streak stop, F7 pause/resume, safe abort on unknown/ranked screens, **deterministic Legit mode** (cedes 1 match per cycle) and profiles for Team Duels 2v2, No Move and NMPZ.
+- **CUSTOM / chat emojis**: reacts to opponent chat emojis (mirror, GG or random) with cooldown and safety guard; off by default, enabled by the Autoplay solo preset and `-Auto`.
+- **Local dashboard and hub**: dark dashboard at `http://127.0.0.1:8765/` (KPIs, heatmap, country performance, urgency/time, autoplay, map clicks and rounds) plus a **Control Center** card (autoplay on/off, pause/resume, preset/mode/legit/emoji/language, status and recent logs) backed by `POST /api/hub`. Telemetry JSONL, PNG+JSON snapshots, optional webhook and a local HTTP bridge (`127.0.0.1:8787`).
+- **Streamer mode and kill switch**: `--streamer` hides HUD/panel/tip; `F9` tears down the overlay and stops work immediately.
+- **Verifiable distribution**: deterministic ZIP with `ARQUIVOS.sha256` and an `.exe` installer whose payload is encrypted with **AES-256-CBC + HMAC-SHA256** (PBKDF2-HMAC-SHA256, 100k iterations), decrypted only in memory after HMAC validation; ZIP and `.exe` hashes ship as release assets.
+- **Quality**: 262 unit tests (`node:test`), TypeScript/esbuild builds, GitHub Actions CI (tests, builds, `core.js` parity, keyless/browser-safe guards) and recorded live verification in [docs/TESTES.md](docs/TESTES.md).
+- **MV3 browser extension**: ships the same Core bundle plus a keyless service worker resolver and a bridge that detects the page `panoId`.
+
+---
+
+## Requirements
+
+- Windows 10/11 (x64) for the launchers/installers.
+- **GeoGuessr Duels** installed through Steam (default path `C:\Program Files (x86)\Steam\steamapps\common\GeoGuessr Duels\GeoGuessr.exe`; use `-Jogo` for another path).
+- **Steam** open and logged in to the game account.
+- Chrome, Edge or another Chromium browser ≥ 116 for the extension.
+- **End users do not need Node.js**: the package bundles `node\node.exe` (Node 24.15.0, SHA-256 verified). Node 24 on `PATH` is only a fallback and is required for development/tests.
+
+The release package needs **no `npm install`**: `dist/`, `extension/dist/` and `node/node.exe` ship ready. The `.exe` installer uses only .NET Framework 4.x and Windows PowerShell.
+
+---
+
+## Using it on Steam (GeoGuessr Duels)
+
+| Script | Profile |
+|---|---|
+| `iniciar-steam.bat` | **Default / Legit**: overlay + HUD + panel + keyless resolver + minimap (`--port 9222 --no-onde`). You play normally and mark/confirm the guess — no auto-pin, humanizer, autoplay or emojis. |
+| `iniciar-steam-autopin.bat` | **Auto-pin**: same as `iniciar-steam.bat -AutoPin` + `--auto-pin --auto-submit --human --human-profile auto` (no autoplay/emojis). |
+| `iniciar-steam.bat -AutoPin` | Same **Auto-pin** profile via the main launcher. |
+| `iniciar-steam-auto.bat` | **Autoplay solo**: Auto-pin + solo Quickplay queue + CUSTOM emojis (`--autoplay --autoplay-mode solo --autoplay-requeue --autoplay-cooldown-s 10 --autoplay-max-hour 6 --autoplay-max-loss 3 --emoji-react ...`). |
+| `iniciar-steam-auto-legit.bat` | **Autoplay solo + Legit mode**: `-Auto` plus `--autoplay-legit --autoplay-legit-mode vitorias --autoplay-legit-cada 3` (or `-AutoLegit -AutoLegitMode partidas -AutoLegitCada 5`). Cedes 1 match per cycle with guesses 1,500–4,500 km away; humanizer/mouse/GUESS stay normal. |
+| `iniciar-steam-team.bat` | **Team Duels 2v2 Autoplay**: `-Auto` with `--autoplay-mode team` (Legit mode does not apply to Team; CUSTOM emojis on). |
+| `iniciar-steam-nomove.bat` | **Auto-pin No Move**: `--human-profile nomove --no-auto-only-move`; add `-Auto`, `-AutoLegit` or `-Team` to include the queue. |
+| `iniciar-steam-nmpz.bat` | **Auto-pin NMPZ**: `--human-profile nmpz --no-auto-only-move`; add `-Auto`, `-AutoLegit` or `-Team` to include the queue. |
+| `iniciar-steam.bat -SomenteOverlay` | Compatibility alias for the default **Legit** profile. |
+| `iniciar-steam.bat -Auto` / `-AutoLegit` / `-Team` | Same as the matching shortcut (`-AutoLegitMode vitorias\|partidas`, `-AutoLegitCada 1..20`). |
+| `iniciar-steam.bat -NoMove` / `-NMPZ` | Same as the adapted Auto-pin profiles (mutually exclusive). |
+| `iniciar-steam.bat -DryRun` | Prints the plan and exact host command without opening the game. |
+| `iniciar-steam.bat -Help` | Help. |
+
+Other launcher options: `-Jogo <exe>`, `-Porta <n>` (CDP, default 9222), `-DuracaoMs <n>`, and extra flags forwarded to the host after the options (e.g. `iniciar-steam.bat -Auto --autoplay-cooldown-s 20 --autoplay-max-hour 10`). `Ctrl+C` stops the host; the game stays open.
+
+**Logs and cache** live under `data/` (Git-ignored, not in the ZIP):
+
+```text
+  data/
+  ├─ logs/host-*.jsonl        host driver: clicks, pins, deliveries, errors, telemetry
+  ├─ logs/probe-*.jsonl       mode probe (when --probe)
+  ├─ logs/autoplay-*.jsonl    autoplay decisions (when --autoplay)
+  ├─ logs/telemetria.jsonl    one line per round (distance, score, urgency, result)
+  ├─ logs/mapa-cliques.jsonl  minimap clicks + mapa-heatmap.json
+  ├─ autoplay-state.json      autoplay persistence (includes Legit cycle counters)
+  ├─ sessao-humana.json       humanized session persistence
+  ├─ dashboard.html           local dashboard + snapshots/ (PNG+JSON)
+  └─ cache/                   resolver cache per panoId
+```
+
+---
+
+## Using it in the browser (MV3 extension)
+
+The extension is ready in `extension/dist/` (also included in the ZIP):
+
+1. Run `extensao.bat` or open `edge://extensions` / `chrome://extensions`.
+2. Enable **Developer mode**.
+3. Click **Load unpacked** and select `extension/dist`.
+4. Open `https://www.geoguessr.com/`, sign in, and use the HUD and panel (`RShift`) as in the Steam app.
+
+```text
+  geoguessr.com page
+  main-hook.js (MAIN, document_start)   observes WebSocket/fetch/XHR -> panoId
+        | window.postMessage gg-ext-v1
+        v
+  bridge.js (ISOLATED) ---- validates channel, delivers to Core
+        |                                |
+        v                                v
+  Core (__GG_CORE__)              sw.js (MV3 service worker)
+  HUD + panel + auto-pin          port gg-resolve -> GetMetadata (keyless)
+```
+
+`core.js` is the **same bundle validated in the Steam host** (same SHA-256). The MV3 service worker may be suspended by the browser when idle; `swPronto` in `data-gg-ext` reflects that.
+
+---
+
+## Panel, HUD and shortcuts
+
+| Key | Action |
+|---|---|
+| `RShift` (right) | Open/close the panel (configurable in `cfg.hotkey`) |
+| `F9` | Kill switch: `matar()` in Core — removes the overlay and stops work (configurable in `cfg.kill`) |
+| `F7` | Pause/resume the **autoplay queue**; does not cancel an in-progress pin/guess |
+| `F3` | Toggle "Resolve pano" (`loc.on`) |
+| `F4` | Toggle the pano HUD (`loc.hud`) |
+
+Held keys do not repeat; invalid or reserved keybinds (`F3`, `F4`, `F7`) are rejected. Preferences live in `localStorage` (`gg_core_cfg_v1`); "Reset preferences" in CFG restores defaults.
+
+### HUD
+
+```text
+  +-------------------------------------------------------------------------------+
+  | PANO abc123...  ·  ROUND 2/5  ·  COUNTRY BR                                   |
+  | -15.793889, -47.882778  ·  keyless  ·  42 ms  ·  conf 0.90  ·  18 km           |
+  +-------------------------------------------------------------------------------+
+```
+
+### Panel tabs (9 tabs, 46 controls)
+
+| Tab | Contents |
+|---|---|
+| **LOCATOR** | Resolve pano (F3), Source (`keyless-rpc`), Cache by panoId, TTL (1–168 h), Confirm pano, Pano HUD (F4), Decimals (4/5/6), Country; last-resolution summary with panoId, coordinates, country, where, confidence, latency and guess/distance. |
+| **MAP** | Marker, Guess line, Distance, Zoom (1–6), Style — all 5 visible in basic mode too. |
+| **AUTO** | Mark guess, Send guess, Move only, Delay (50–3000 ms), Jitter (0–500 ms). |
+| **HUMAN** | Humanizer on/off, Profile (`auto`/`move`/`nomove`/`nmpz`), Spatial offset, Bezier mouse, Pan/zoom/drag, Max matches/day. |
+| **PLAY** | Autoplay Quickplay on/off, Mode (`solo`/`team`), Requeue after match, Max matches/hour (1–60), Cooldown (0–900 s), Stop after losses (0–10; 0 disables), Legit mode, Legit by (`vitorias`/`partidas`), Cede every (1–20); stats cards and current match. |
+| **CUSTOM** | React in chat (emojis), Mode (`espelhar`/`gg`/`aleatorio`), Chance (0–100%) and Cooldown (5–120 s). |
+| **META** | 42-country tier list (S/A/B/C) with plates, driving side, landscape, bollards, road lines and clue; local PT/EN search and tier filter. |
+| **DIAG** | Copy diagnostics (version, effective config, autoplay, latest errors); network frames, export log, inspect selectors and app version (Advanced). |
+| **CFG** | Menu hotkey, Kill switch hotkey, Suppress exceptions, Reset preferences. Language lives in the header selector (`cfg.lang`). |
+
+### Local dashboard and hub
+
+With `--dashboard-port 8765`, `http://127.0.0.1:8765/` (and `/api/dados`) renders an inline-HTML dashboard (no external dependencies): 8 KPIs, Web Mercator click heatmap, country performance, urgency distribution, guess timing, autoplay summary, map clicks, round table, and the **Control Center** card (hub). The page is also written to `data/dashboard.html`.
+
+`POST /api/hub` accepts JSON `{"acao": "...", ...}` (≤ 4 KB), with the optional token from `--bridge-token` (`x-bridge-token` or `Authorization: Bearer`), a rate limit of ~90 req/min, and the allow-list `status`, `logs`, `autoplay-on`, `autoplay-off`, `pausar`, `retomar`, `config`, `emoji`. Responses are `200 {"ok":true,"acao":"...","resultado":...}` or `4xx/5xx {"ok":false,"erro":"..."}`. `config` validates types/ranges strictly (no silent coercion; invalid fields return `{ok:false, motivo}` inside `resultado`), applies the patch and reapplies the effective config to Core. Without `aoAcao` (standalone server), `POST /api/hub` returns `503 hub indisponivel`. Everything stays bound to `127.0.0.1`.
+
+---
+
+## AUTO-PIN, GUESS and Humanizer
+
+- `--auto-pin` / **Mark guess** (`auto.pin`): places the marker with the resolved coordinates.
+- `--auto-submit` / **Send guess** (`auto.submit`): clicks GUESS after the pin.
+- **Move only** (`auto.only_move`, default on): only acts on Move rounds; disable it for No Move/NMPZ.
+- `--auto-delay` (default 400 ms) and `--auto-jitter` (default 120 ms) control timing.
+- Humanizer v1 (`--human`, `--human-profile auto|move|nomove|nmpz`): spatial offset per profile (never 0 m), lognormal 1.5–6 s timing, Bezier mouse with overshoot, 60–140 ms press, Street View camera actions (Move 1–3, No Move pan/zoom only, NMPZ none), minimap gestures and an exact final click. `human.max_daily` caps matches per day.
+
+---
+
+## Quickplay Autoplay and Legit mode
+
+Enabled by `--autoplay` (or `-Auto` / the **Autoplay solo** preset / `play.on`). Flow: home → Quickplay → select mode (`solo`/`team`) → lobby → PLAY → matchmaking/rejoin → match → real result screen (`VICTORY!`/defeat/draw) → cooldown → "Play again".
+
+Guardrails: `limite-hora` (`max_hour`), `sequencia-derrotas` (`max_loss`, 0 disables), `requeue-desligado`, `tela-desconhecida` (aborts instead of blind clicks), `modo-ranked` (routes `/competitive`, `/ranked`, `/battle-royale`, `isRated: true`, or ranked-only lobby text), `modo-nao-suportado` (WS mode `outro`), `rejoin-falhou`. Pause/resume with `F7`; states and decisions are logged to `data/logs/autoplay-*.jsonl`.
+
+**Legit mode (solo only)** — `play.legit` / `--autoplay-legit` / `-AutoLegit`:
+
+```text
+  vitorias (legit_cada = 3):  V V V -> [CEDED] -> V V V -> [CEDED]
+                              (natural loss does not reset the cycle)
+  partidas (legit_cada = 5):  P P P P [CEDED] -> P P P P [CEDED]
+```
+
+On the ceded match the guess target is replaced by a random point 1,500–4,500 km from the real location (`sortearPontoCedido`), while humanizer, mouse, gestures and the final GUESS click stay normal. Counters (`legitVitoriasCiclo`, `legitPartidasCiclo`, `legitCedidas`, `legitCedendo`) persist in `data/autoplay-state.json` and show in the PLAY tab and logs. Legit mode is ignored in Team mode. `encontrarBotao` waits instead of clicking when multiple buttons match without context (e.g. Team mode selection).
+
+---
+
+## Host flags (advanced)
+
+`node dist\host\node-cdp\cli.js --help` lists everything, including: `--port`, `--core`, `--cache-dir`, `--log-dir`, `--selectors`, `--duration-ms`, `--connect-timeout-ms`, `--once`, `--onde/--no-onde`, `--auto-pin/--no-auto-pin`, `--auto-submit/--no-auto-submit`, `--auto-only-move/--no-auto-only-move`, `--auto-delay`, `--auto-jitter`, `--human/--no-human`, `--human-profile`, `--probe/--no-probe`, `--autoplay/--no-autoplay`, `--autoplay-mode`, `--autoplay-requeue/--no-autoplay-requeue`, `--autoplay-max-hour`, `--autoplay-cooldown-s`, `--autoplay-max-loss`, `--autoplay-legit/--no-autoplay-legit`, `--autoplay-legit-mode`, `--autoplay-legit-cada`, `--emoji-react/--no-emoji-react`, `--emoji-mode`, `--emoji-chance`, `--emoji-cooldown-s`, `--player-id`, `--streamer/--no-streamer`, `--webhook-url`, `--bridge-port`, `--bridge-token`, `--dashboard-port`, `--snapshots/--no-snapshots`, `--data-dir`.
+
+Exit codes: `0` graceful shutdown, `1` invalid arguments, `2` CDP unreachable or preparation failure.
+
+---
+
+## Testing status
+
+- **Unit tests**: `npm test` → **262 tests, 262 pass, 0 fail** (`core`, `features`, `i18n-meta`, `host-cdp`, `host-modulos`, `resolver`).
+- **v1.2.0 features**: PT/EN i18n, META tier list, dashboard hub (`POST /api/hub`) and resolver single-flight are unit/HTTP tested (token, rate limit, body limit, allow-list, strict config patch, HTML card).
+- **Legit mode, Team, No Move/NMPZ**: implemented and covered by unit tests and launcher `-DryRun`; live multiplayer verification is blocked by the account restriction until 2026-12-31 (Quickplay/Competitive need a cleared account/subscription), so the real match cycle has not been observed yet.
+- **Live STEAM playtests** (2026-12-17 and 2026-12-24) and full limitations are recorded in [docs/TESTES.md](docs/TESTES.md). Kill switch `F9` was exercised live on 2026-12-24 on the singleplayer daily challenge. The installer has no commercial code-signing certificate, so SmartScreen may warn; verify the release hashes instead.
+
+---
+
+## Development
+
+```bash
+npm ci                                # devDependencies (esbuild, typescript, @types/node)
+npm run build                         # tsc -> dist/host, dist/resolver, dist/core
+npm run build:core                    # esbuild -> dist/core/core.js (IIFE bundle)
+npm run build:ext                     # esbuild -> extension/dist/* + build-manifest.json
+npm test                              # build:test + node --test (262 tests)
+npm run empacotar                     # portable Node + clean staging + deterministic release ZIP
+npm run build:installer               # packs again + builds encrypted release .exe
+```
+
+CI (`.github/workflows/ci.yml`) runs tests, builds, checks `dist/core/core.js` == `extension/dist/core.js` and version coherence across `package.json`/`package-lock.json`/manifest, blocks Node APIs in `src/core`/`src/resolver`, and scans artifacts for `AIza...` API keys. `npm run validate:menu` validates local audit artifacts outside the repository and is not part of CI.
+
+`tools/empacotar.mjs` uses an explicit allowlist, writes `ARQUIVOS.sha256`, rejects API-key patterns and produces deterministic ZIPs. `tools/build-installer.mjs` compiles `tools/installer/Instalador.cs` with the encrypted payload as a resource (`GGM1` + salt + IV + HMAC-SHA256 + AES-256-CBC ciphertext, encrypt-then-MAC, constant-time HMAC verification, path-traversal protection, hash validation).
+
+---
+
+## Privacy and keyless mode
+
+- **No API key** in code, bundles or extension; the installer and packager fail if `AIza...` appears.
+- **Single network source**: `keyless-rpc` — the public `GetMetadata` route (no key) used to discover pano country/coordinates; `manual` is a local alternative.
+- **No telemetry**: nothing is sent to project servers. Cache (`data/cache/`) and logs (`data/logs/`) are local and Git-ignored.
+- The host uses only the game's local CDP (`127.0.0.1:9222`); the extension requests only `storage` and host permissions for `geoguessr.com` and `maps.googleapis.com`.
+- The panel map is drawn locally (Web Mercator + haversine), with no external tiles.
+
+---
+
+## Version and integrity
+
+- Version: **1.2.0** (`package.json`, `package-lock.json`, `src/core/nucleo.ts`, `src/host/extension/manifest.json`, `extension/dist/manifest.json`, `extension/dist/build-manifest.json`, `tools/installer/Instalador.cs`). Release **v1.2.0** includes Legit mode, Team/No Move/NMPZ profiles, ranked guard, PT/EN i18n, META tier list, local hub, resolver single-flight, repo hygiene/CI and updated docs.
+- Artifacts: ZIP (`geoguessr-menu-v1.2.0.zip`), installer (`geoguessr-menu-v1.2.0-setup.exe`) and their `.sha256` files are attached to the GitHub release; hashes of individual files are in `ARQUIVOS.sha256` inside the ZIP and in [docs/TESTES.md](docs/TESTES.md). Previous release v1.1.0 artifacts remain untouched in its own release.
+- Verify downloads with `certutil -hashfile <file> SHA256` or `sha256sum -c`.
