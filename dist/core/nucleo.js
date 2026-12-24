@@ -21,7 +21,7 @@ export const DICA_MS = 10_000;
 export const FONTES_UI = ["keyless-rpc", "manual", "cache"];
 export const ESTILOS_MAPA = ["pin", "circle", "crosshair"];
 export const PERFIS_HUMANO = ["auto", "move", "nomove", "nmpz"];
-export const MODOS_AUTOPLAY_CORE = ["solo", "team"];
+export const MODOS_AUTOPLAY_CORE = ["solo", "team", "daily", "competitive"];
 export const MODOS_LEGIT_CORE = ["vitorias", "partidas"];
 export const MODOS_CUSTOM = ["espelhar", "gg", "aleatorio"];
 export const CONFIG_PADRAO = {
@@ -166,7 +166,7 @@ export const NOTAS_ABA = {
     mapa: "projecao Web Mercator local; distancia haversine; sem tiles/rede",
     auto: "defaults desligados; only_move exige modo move; validacao no servidor",
     human: "perfis move/nomove/nmpz: offset 20-400 m + cauda rara, timing 1.5-6 s, mouse Bezier, pan/zoom/drag",
-    play: "Quickplay solo/team: fila, ready-check, requeue com cooldown, teto por hora e parada por derrotas; modo legit cede 1 partida por ciclo (N vitorias ou N partidas); F7 pausa",
+    play: "Quickplay solo/team + Daily Challenge: fila, ready-check, requeue com cooldown, teto por hora e parada por derrotas; recupera falha de fila, timeout e tela travada; modo legit cede 1 partida por ciclo (N vitorias ou N partidas); F7 pausa",
     custom: "emojis no chat da partida: espelhar o oponente, mandar GG ou aleatorio; nunca durante pressa/emergencia",
     meta: "dados locais de estudo (sem rede); tiers S/A/B/C sao referencia rapida, nao regra absoluta",
     diag: "4 versoes medidas; asar sha256; export JSONL do historico",
@@ -1459,7 +1459,7 @@ export const TOOLTIPS_CONTROLES = {
     "human.actions": "Faz pan/zoom/drag no street view conforme o tipo de rodada.",
     "human.max_daily": "Limite de partidas por dia com o humanizer ligado (1–200).",
     "play.on": "Liga o Autoplay Quickplay no Core; o host precisa ser iniciado com --autoplay (-Auto) para a fila rodar.",
-    "play.mode": "Modo da fila: solo (Quickplay solo) ou team (Team Duels 2v2).",
+    "play.mode": "Modo da fila: solo (Quickplay solo), team (Team Duels 2v2), daily (Daily Challenge gratis, uma vez por dia) ou competitive (Duels ranqueados, opt-in, 3 duelos com PLAY NEXT DUEL).",
     "play.requeue": "Após a tela de resultado, espera o cooldown e clica em Play again.",
     "play.max_hour": "Teto de partidas concluídas na última hora; ao atingir, para com limite-hora.",
     "play.cooldown_s": "Espera em segundos após uma nova tela de resultado antes do requeue.",

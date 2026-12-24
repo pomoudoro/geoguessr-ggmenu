@@ -47,6 +47,7 @@ const ARQUIVOS_RAIZ = [
   "iniciar-steam-auto.bat",
   "iniciar-steam-auto-legit.bat",
   "iniciar-steam-team.bat",
+  "iniciar-steam-daily.bat",
   "iniciar-steam-nomove.bat",
   "iniciar-steam-nmpz.bat",
   "extensao.bat",

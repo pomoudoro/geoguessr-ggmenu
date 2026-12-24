@@ -7,8 +7,8 @@
  * O host executa as acoes decididas aqui (clique/navegacao) e registra os
  * eventos em log separado do log de teste do driver. Nada aqui toca DOM/rede.
  */
-import { classificarTela, detectarResultado, encontrarBotao, } from "./tela.js";
-export const MODOS_AUTOPLAY = ["solo", "team"];
+import { classificarTela, dailyConcluido, dailyResumo, detectarResultado, encontrarBotao, encontrarBotaoHref, encontrarLinkDaily, } from "./tela.js";
+export const MODOS_AUTOPLAY = ["solo", "team", "daily", "competitive"];
 export const MODOS_LEGIT = ["vitorias", "partidas"];
 export const AUTOPLAY_PADRAO = {
     on: false,
@@ -21,6 +21,14 @@ export const AUTOPLAY_PADRAO = {
     legit_mode: "vitorias",
     legit_cada: 3,
 };
+/** Timeout maximo na fila antes de recarregar/desistir (A1). */
+export const FILA_TIMEOUT_MS = 180_000;
+/** Tempo maximo parado em home/lobby/selecao/ready/daily antes de recarregar (A1). */
+export const TELA_TRAVADA_MS = 45_000;
+/** Tentativas maximas de recuperacao em "Failed to join the matchmaking". */
+export const MAX_FALHA_FILA = 5;
+/** Recargas de pagina maximas por recuperacao (rejoin/fila/tela travada). */
+export const MAX_RECARGAS = 2;
 /** Passos de aquecimento de sessao antes de enfileirar a primeira partida. */
 export const PASSOS_PRE_AQUECIMENTO = ["home", "perfil", "daily"];
 /**
@@ -75,12 +83,23 @@ export function estadoAutoplayInicial() {
         legitCedidas: 0,
         legitPartidaCedida: false,
         legitPartidaChave: null,
+        falhaFilaTentativas: 0,
+        filaDesdeMs: null,
+        telaAtual: null,
+        telaDesdeMs: null,
+        recargasTentativas: 0,
+        teamEsperaDesdeMs: null,
+        teamTroca: false,
     };
 }
 const INTERVALO_MESMO_ALVO_MS = 1500;
 /** Janela maior no requeue: o jogo ja entrou na fila e a tela de resultado demora a sair. */
 const INTERVALO_REQUEUE_MS = 5000;
 const INTERVALO_REJOIN_MS = 2200;
+/** Intervalo entre cliques em FIND TEAMMATE enquanto nao ha companheiro na party. */
+const INTERVALO_BUSCAR_TEAMMATE_MS = 3000;
+/** Tempo maximo no overlay "Waiting for teammate" antes de voltar, sair do time e procurar outro. */
+export const TEAMMATE_ESPERA_TIMEOUT_MS = 20_000;
 const MAX_REJOIN = 3;
 const MAX_TELAS_DESCONHECIDAS = 3;
 /** Tempo minimo na tela de resultado antes de clicar PLAY AGAIN (nunca no mesmo tick). */
@@ -103,7 +122,13 @@ export function normalizarConfigAutoplay(bruto) {
     const b = bruto ?? {};
     return {
         on: b.on === true,
-        mode: b.mode === "team" ? "team" : "solo",
+        mode: b.mode === "team"
+            ? "team"
+            : b.mode === "daily"
+                ? "daily"
+                : b.mode === "competitive"
+                    ? "competitive"
+                    : "solo",
         requeue: b.requeue !== false,
         max_hour: limitarInteiro(b.max_hour, AUTOPLAY_PADRAO.max_hour, 1, 60),
         cooldown_s: limitarInteiro(b.cooldown_s, AUTOPLAY_PADRAO.cooldown_s, 0, 900),
@@ -129,25 +154,66 @@ export function deveCederPartida(configBruta, estado) {
     return estado.legitVitoriasCiclo >= cfg.legit_cada;
 }
 const ROTA_MODO_NAO_SUPORTADO = /\/(competitive|ranked|battle-royale)(\/|$|\?)/i;
-const TEXTO_MODO_RANKED = /\b(RANKED|COMPETITIVE|BATTLE ROYALE)\b/i;
-const TEXTO_QUICKPLAY = /\b(QUICKPLAY|UNRANKED|SOLO DUELS|TEAM DUELS)\b/i;
+/** Rotas do Quickplay (solo/team): nunca caem na guarda por isRated/texto. */
+const ROTA_QUICKPLAY = /\/quickplay(\/|$|\?)/i;
+/** Rotas do Daily Challenge (pagina /daily-challenges e /challenge/<id>). */
+const ROTA_DAILY = /\/(daily-challenges?|challenge)(\/|$|\?)/i;
 /**
- * Guarda de modos fora do Quickplay (Competitive/Ranked, Battle Royale e
- * estados de duelo nao suportados): melhor parar com motivo claro do que
- * clicar as cegas. `competitiveGameMode` sozinho NAO indica ranked — o
- * Quickplay normal tambem chega como `StandardDuels`; o sinal confiavel e
- * `isRated` (`ranqueado`), a rota e, em telas desconhecidas/lobby, o texto.
+ * Texto de modo ranqueado no conteudo principal. "COMPETITIVE" sozinho NAO
+ * conta: a sidebar do Steam mostra "Competitive" em toda pagina, o que gerava
+ * falso positivo em telas desconhecidas (ao vivo 24/12/2026).
  */
-function motivoModoNaoSuportado(estado, tela, snapshot, gameState) {
+const TEXTO_MODO_RANKED = /\b(RANKED|BATTLE ROYALE|COMPETITIVE (?:SOLO |TEAM )?DUELS|COMPETITIVE (?:SOLO|TEAM|1V1))\b/i;
+/**
+ * Dentro de /quickplay/* e /daily* o texto da pagina convive com a sidebar
+ * ("Competitive GET RANKED SUBSCRIBERS ONLY" em toda tela Steam), entao so
+ * texto explicito de duelo ranqueado conta — "GET RANKED" da sidebar nao.
+ */
+const TEXTO_MODO_RANKED_ROTA_LIVRE = /\b(RANKED (?:SOLO |TEAM )?DUELS?|BATTLE ROYALE|COMPETITIVE (?:SOLO |TEAM )?DUELS|COMPETITIVE (?:SOLO|TEAM|1V1))\b/i;
+const TEXTO_QUICKPLAY = /\b(UNRANKED|QUICKPLAY DUELS|SOLO DUELS|TEAM DUELS)\b/i;
+/**
+ * Guarda de modos fora do Quickplay/Daily (Competitive/Ranked, Battle Royale e
+ * estados de duelo nao suportados): melhor parar com motivo claro do que
+ * clicar as cegas.
+ *
+ * `isRated` (`ranqueado`) NAO basta dentro de /quickplay: ao vivo (24/12/2026)
+ * o Quickplay Solo Duels vem com `isRated: true` e `competitiveGameMode:
+ * "StandardDuels"` (rating proprio de Quickplay), na mesma rota
+ * `/steam/quickplay/duels`; por isso a rota explicita manda. Fora do Quickplay
+ * e do Daily, `isRated` e a rota ranked continuam bloqueando.
+ */
+function motivoModoNaoSuportado(cfg, estado, tela, snapshot, gameState) {
     const rota = typeof snapshot.rota === "string" ? snapshot.rota : "";
-    if (ROTA_MODO_NAO_SUPORTADO.test(rota))
+    if (cfg.mode === "competitive") {
+        // Competitive opt-in: /multiplayer/duels (rota real do Steam, ao vivo
+        // 24/12) e a home para chegar la sao permitidos, mesmo com isRated e
+        // texto "RANKED"; Quickplay/Daily e Battle Royale continuam fora.
+        if (/\/battle-royale(\/|$|\?)/i.test(rota))
+            return "modo-ranked";
+        if (ROTA_QUICKPLAY.test(rota) || ROTA_DAILY.test(rota))
+            return "modo-nao-suportado";
+        if (gameState !== null && typeof gameState.modo === "string" && gameState.modo.trim().toLowerCase() === "outro") {
+            return "modo-nao-suportado";
+        }
+        return null;
+    }
+    if (ROTA_MODO_NAO_SUPORTADO.test(rota) || /\/multiplayer(\/|$|\?)/i.test(rota))
         return "modo-ranked";
-    if (gameState !== null && gameState.ranqueado === true)
+    const rotaLivre = ROTA_QUICKPLAY.test(rota) || ROTA_DAILY.test(rota);
+    if (!rotaLivre && gameState !== null && gameState.ranqueado === true)
         return "modo-ranked";
     if (gameState !== null && typeof gameState.modo === "string" && gameState.modo.trim().toLowerCase() === "outro") {
         return "modo-nao-suportado";
     }
     const texto = typeof snapshot.texto === "string" ? snapshot.texto : "";
+    // Dentro de /quickplay/* e /daily-challenges|/challenge/* o isRated do
+    // Quickplay Solo nao bloqueia, mas texto explicito de ranked (ex.: "RANKED
+    // SOLO DUELS") continua parando; o "GET RANKED" da sidebar e ignorado.
+    if (rotaLivre) {
+        if (texto !== "" && TEXTO_MODO_RANKED_ROTA_LIVRE.test(texto))
+            return "modo-ranked";
+        return null;
+    }
     if (!estado.viuTelaConhecida || texto === "")
         return null;
     const rotaHome = /^\/steam(\/home)?\/?(\?|$)/i.test(rota);
@@ -189,7 +255,19 @@ function chaveResultado(snapshot) {
     return `${snapshot.rota}|${snapshot.titulo}|${botoes}|${snapshot.texto.slice(0, 80)}`;
 }
 function contextoModo(modo) {
-    return modo === "team" ? /TEAM|DUOS/i : /SOLO/i;
+    if (modo === "team")
+        return /TEAM|DUOS/i;
+    if (modo === "daily")
+        return /DAILY/i;
+    if (modo === "competitive")
+        return null;
+    return /SOLO/i;
+}
+/** Overlay "Waiting for teammate" visivel (usa a flag de oclusao do probe quando presente). */
+function esperaTeammateVisivel(snapshot) {
+    if (typeof snapshot.esperaTeammate === "boolean")
+        return snapshot.esperaTeammate;
+    return /\bWAITING FOR TEAMMATE\b/i.test(snapshot.texto);
 }
 function decidirClicar(estado, alvo, botao, motivo, agoraMs, intervaloMs) {
     const mesmoAlvo = estado.ultimoAlvo === alvo && estado.ultimaAcaoEm !== null;
@@ -235,6 +313,54 @@ function parar(estado, motivo, agoraMs, tela) {
         },
     };
 }
+/** Telas em que ficar parado tempo demais indica travamento (recarrega). */
+const TELAS_TRAVADAS = new Set(["home", "lobby", "selecao-modo", "ready-check", "daily"]);
+function decisaoRecarregar(estado, motivo, tela) {
+    return {
+        estado,
+        decisao: {
+            acao: "recarregar",
+            alvo: null,
+            motivo,
+            tela,
+            ponto: null,
+            esperaMs: 0,
+            resultadoRegistrado: null,
+        },
+    };
+}
+/** Acompanha a tela atual e desde quando ela esta estavel (deteccao de travamento). */
+function acompanharTela(estado, tela, agoraMs) {
+    if (tela === "desconhecida")
+        return;
+    if (estado.telaAtual !== tela) {
+        estado.telaAtual = tela;
+        estado.telaDesdeMs = agoraMs;
+    }
+    else if (estado.telaDesdeMs === null) {
+        estado.telaDesdeMs = agoraMs;
+    }
+}
+/** Timeout de matchmaking: recarrega ate MAX_RECARGAS e depois para com fila-timeout. */
+function lidarFila(estado, agoraMs) {
+    if (estado.filaDesdeMs === null) {
+        estado.filaDesdeMs = agoraMs;
+        return null;
+    }
+    if (agoraMs - estado.filaDesdeMs < FILA_TIMEOUT_MS)
+        return null;
+    if (estado.recargasTentativas < MAX_RECARGAS) {
+        estado.recargasTentativas++;
+        estado.filaDesdeMs = null;
+        estado.telaAtual = null;
+        estado.telaDesdeMs = null;
+        estado.ultimoAlvo = null;
+        estado.ultimaAcaoEm = null;
+        estado.fase = "na-fila";
+        return decisaoRecarregar(estado, "fila-timeout", "fila");
+    }
+    return parar(estado, "fila-timeout", agoraMs, "fila");
+}
 /**
  * Avalia um snapshot de tela e devolve a proxima acao + estado atualizado.
  * Funcao pura: nao muta `estado` nem `config`.
@@ -277,12 +403,15 @@ export function decidirAutoplay(estadoAtual, configBruta, entrada) {
             decisao: { acao: "parar", alvo: null, motivo: estado.motivoParada, tela, ponto: null, esperaMs: 0, resultadoRegistrado: null },
         };
     }
-    const motivoGuarda = motivoModoNaoSuportado(estado, tela, snapshot, entrada.gameState ?? null);
+    const motivoGuarda = motivoModoNaoSuportado(cfg, estado, tela, snapshot, entrada.gameState ?? null);
     if (motivoGuarda !== null) {
         return parar(estado, motivoGuarda, agoraMs, tela);
     }
     if (tela !== "desconhecida")
         estado.viuTelaConhecida = true;
+    acompanharTela(estado, tela, agoraMs);
+    if (tela !== "desconhecida" && tela !== "falha-fila")
+        estado.falhaFilaTentativas = 0;
     // Janela movel de 1 hora para o teto de partidas/hora.
     estado.finsMs = estado.finsMs.filter((ms) => agoraMs - ms < 3_600_000);
     if (tela === "pano") {
@@ -290,6 +419,12 @@ export function decidirAutoplay(estadoAtual, configBruta, entrada) {
         estado.rejoinTentativas = 0;
         estado.fase = "em-partida";
         estado.cooldownAteMs = 0;
+        // Partida em andamento: recuperacao zerada (progresso real).
+        estado.falhaFilaTentativas = 0;
+        estado.filaDesdeMs = null;
+        estado.recargasTentativas = 0;
+        estado.teamEsperaDesdeMs = null;
+        estado.teamTroca = false;
         // Nova partida em andamento: o proximo resultado sera contado de novo.
         estado.ultimoResultadoChave = null;
         // Modo legit: decide uma unica vez por partida (gameId ou rota como chave)
@@ -308,12 +443,23 @@ export function decidirAutoplay(estadoAtual, configBruta, entrada) {
     // Fila confirmada pelo WS (MatchmakingJoined): a tela de resultado antiga
     // pode continuar visivel por baixo do overlay de matchmaking; nao clicar
     // PLAY AGAIN de novo enquanto o jogo ja esta procurando partida.
-    if (entrada.gameState?.emFila === true) {
+    // Excecoes: overlay "Waiting for teammate" e lobby do Team Duels (o FIND
+    // TEAMMATE e o PLAY marcam emFila no WS, mas depois do Go back o WS continua
+    // emFila=true enquanto a tela ja mostra o lobby com REMOVE/FIND TEAMMATE;
+    // ali quem manda sao os botoes da tela). Depois de desistir do teammate
+    // (teamTroca) o emFila residual tambem nao pode travar a saida do time.
+    if (entrada.gameState?.emFila === true &&
+        !(cfg.mode === "team" && (tela === "lobby" || estado.teamTroca))) {
         estado.viuTelaConhecida = true;
         estado.telasDesconhecidasSeguidas = 0;
         estado.rejoinTentativas = 0;
         estado.fase = "na-fila";
         estado.cooldownAteMs = 0;
+        estado.falhaFilaTentativas = 0;
+        acompanharTela(estado, "fila", agoraMs);
+        const recarga = lidarFila(estado, agoraMs);
+        if (recarga !== null)
+            return recarga;
         return {
             estado,
             decisao: {
@@ -333,10 +479,102 @@ export function decidirAutoplay(estadoAtual, configBruta, entrada) {
     if (estado.fase === "cooldown" && agoraMs < estado.cooldownAteMs) {
         return resultadoBase("cooldown entre partidas", estado.cooldownAteMs - agoraMs);
     }
+    // Tela travada (home/lobby/selecao/ready/daily parados demais): recarrega
+    // ate MAX_RECARGAS e depois desiste com tela-travada.
+    // No Team Duels o lobby fica na mesma tela durante FIND TEAMMATE, espera do
+    // teammate e troca de time; quem controla o tempo ali e o timeout proprio.
+    if (!(cfg.mode === "team" && tela === "lobby") &&
+        TELAS_TRAVADAS.has(tela) &&
+        estado.telaAtual === tela &&
+        estado.telaDesdeMs !== null &&
+        agoraMs - estado.telaDesdeMs >= TELA_TRAVADA_MS) {
+        if (estado.recargasTentativas < MAX_RECARGAS) {
+            estado.recargasTentativas++;
+            estado.telaAtual = null;
+            estado.telaDesdeMs = null;
+            estado.ultimoAlvo = null;
+            estado.ultimaAcaoEm = null;
+            return decisaoRecarregar(estado, "tela-travada", tela);
+        }
+        return parar(estado, "tela-travada", agoraMs, tela);
+    }
     switch (tela) {
+        case "falha-fila": {
+            estado.telasDesconhecidasSeguidas = 0;
+            estado.rejoinTentativas = 0;
+            estado.fase = "aguardando";
+            if (estado.falhaFilaTentativas >= MAX_FALHA_FILA) {
+                return parar(estado, "falha-fila", agoraMs, tela);
+            }
+            for (const alvo of ["retry", "back"]) {
+                const botao = encontrarBotao(snapshot, alvo);
+                if (botao === null)
+                    continue;
+                if (estado.ultimoAlvo === alvo && estado.ultimaAcaoEm !== null && agoraMs - estado.ultimaAcaoEm < INTERVALO_MESMO_ALVO_MS) {
+                    return resultadoBase("aguardando para repetir recuperacao de fila", INTERVALO_MESMO_ALVO_MS - (agoraMs - estado.ultimaAcaoEm));
+                }
+                estado.falhaFilaTentativas++;
+                const d = decidirClicar(estado, alvo, botao, `recuperar falha de fila (${estado.falhaFilaTentativas}/${MAX_FALHA_FILA})`, agoraMs, 0);
+                return { estado, decisao: { ...d, tela, resultadoRegistrado: null } };
+            }
+            if (estado.recargasTentativas < MAX_RECARGAS) {
+                estado.recargasTentativas++;
+                estado.falhaFilaTentativas++;
+                estado.ultimoAlvo = null;
+                estado.ultimaAcaoEm = null;
+                estado.filaDesdeMs = null;
+                estado.telaAtual = null;
+                estado.telaDesdeMs = null;
+                return decisaoRecarregar(estado, "falha-fila", tela);
+            }
+            return parar(estado, "falha-fila", agoraMs, tela);
+        }
+        case "daily": {
+            estado.telasDesconhecidasSeguidas = 0;
+            estado.rejoinTentativas = 0;
+            estado.fase = "aguardando";
+            if (cfg.mode !== "daily")
+                return parar(estado, "modo-nao-suportado", agoraMs, tela);
+            if (/\/challenge(\/|$|\?)/i.test(snapshot.rota)) {
+                if (dailyResumo(snapshot)) {
+                    const chave = `daily|${chaveResultado(snapshot)}`;
+                    if (estado.ultimoResultadoChave !== chave) {
+                        estado.ultimoResultadoChave = chave;
+                        estado.partidas++;
+                        estado.finsMs.push(agoraMs);
+                        estado.legitPartidaChave = null;
+                        estado.legitPartidaCedida = false;
+                    }
+                    return parar(estado, "daily-concluido", agoraMs, tela);
+                }
+                const alvo = encontrarBotao(snapshot, "view-results") !== null
+                    ? "view-results"
+                    : encontrarBotao(snapshot, "next") !== null
+                        ? "next"
+                        : null;
+                if (alvo !== null) {
+                    const botao = encontrarBotao(snapshot, alvo);
+                    if (botao === null)
+                        return resultadoBase(`daily sem botao ${alvo}`);
+                    const d = decidirClicar(estado, alvo, botao, alvo === "view-results" ? "ver resultado do daily" : "proxima rodada do daily", agoraMs, INTERVALO_MESMO_ALVO_MS);
+                    return { estado, decisao: { ...d, tela, resultadoRegistrado: null } };
+                }
+                return resultadoBase("daily aguardando rodada");
+            }
+            const link = encontrarLinkDaily(snapshot);
+            if (link !== null) {
+                const d = decidirClicar(estado, "play", link, "iniciar daily challenge", agoraMs, INTERVALO_MESMO_ALVO_MS);
+                return { estado, decisao: { ...d, tela, resultadoRegistrado: null } };
+            }
+            if (dailyConcluido(snapshot)) {
+                return parar(estado, "daily-concluido", agoraMs, tela);
+            }
+            return resultadoBase("daily sem link de challenge (aguardando carregar)");
+        }
         case "ready-check": {
             estado.telasDesconhecidasSeguidas = 0;
             estado.rejoinTentativas = 0;
+            estado.filaDesdeMs = null;
             estado.fase = "aguardando";
             const botao = encontrarBotao(snapshot, "ready");
             if (botao === null)
@@ -364,6 +602,22 @@ export function decidirAutoplay(estadoAtual, configBruta, entrada) {
         case "resultado": {
             estado.telasDesconhecidasSeguidas = 0;
             estado.rejoinTentativas = 0;
+            estado.falhaFilaTentativas = 0;
+            estado.filaDesdeMs = null;
+            estado.recargasTentativas = 0;
+            estado.teamEsperaDesdeMs = null;
+            // Depois de desistir do teammate que demorou (ex.: Play again caiu no
+            // overlay "Waiting for teammate" sobre o resultado e voltou para o
+            // resultado), o GO BACK do resultado sai da party -> selecao de modo ->
+            // Team Duels -> FIND TEAMMATE de novo. Nao clicar Play again no mesmo time.
+            if (cfg.mode === "team" && estado.teamTroca) {
+                const voltar = encontrarBotao(snapshot, "back");
+                if (voltar === null)
+                    return resultadoBase("resultado sem botao de voltar para trocar de teammate");
+                const d = decidirClicar(estado, "back", voltar, "sair do time que demorou", agoraMs, INTERVALO_MESMO_ALVO_MS);
+                return { estado, decisao: { ...d, tela, resultadoRegistrado: null } };
+            }
+            estado.teamTroca = false;
             const chave = chaveResultado(snapshot);
             const novoResultado = estado.ultimoResultadoChave !== chave;
             let resultadoRegistrado = null;
@@ -449,10 +703,46 @@ export function decidirAutoplay(estadoAtual, configBruta, entrada) {
             const d = decidirClicar(estado, "select", botao, `selecionar quickplay ${cfg.mode}`, agoraMs, INTERVALO_MESMO_ALVO_MS);
             return { estado, decisao: { ...d, tela, resultadoRegistrado: null } };
         }
+        case "liga": {
+            estado.telasDesconhecidasSeguidas = 0;
+            estado.rejoinTentativas = 0;
+            estado.fase = "aguardando";
+            if (cfg.mode !== "competitive")
+                return parar(estado, "modo-nao-suportado", agoraMs, tela);
+            const entrar = encontrarBotao(snapshot, "join-division");
+            if (entrar !== null) {
+                const d = decidirClicar(estado, "join-division", entrar, "entrar na divisao competitive", agoraMs, INTERVALO_MESMO_ALVO_MS);
+                return { estado, decisao: { ...d, tela, resultadoRegistrado: null } };
+            }
+            const continuar = encontrarBotao(snapshot, "continue");
+            if (continuar !== null) {
+                const d = decidirClicar(estado, "continue", continuar, "fechar pos-jogo da liga competitive", agoraMs, INTERVALO_MESMO_ALVO_MS);
+                return { estado, decisao: { ...d, tela, resultadoRegistrado: null } };
+            }
+            // Pagina da liga (qualified + Leaderboard + SUBSCRIBE TO PLAY): a conta
+            // free concluiu o placement e nao tem mais duelos liberados; para com
+            // motivo claro em vez de alternar home <-> liga para sempre.
+            return parar(estado, "competitive-liga", agoraMs, tela);
+        }
         case "home": {
             estado.telasDesconhecidasSeguidas = 0;
             estado.rejoinTentativas = 0;
             estado.fase = "aguardando";
+            if (cfg.mode === "daily") {
+                const botao = encontrarBotaoHref(snapshot, "daily", /\/daily-challenges?(\/|$|\?)/i) ?? encontrarBotao(snapshot, "daily");
+                if (botao === null)
+                    return resultadoBase("home sem card Daily Challenge");
+                const d = decidirClicar(estado, "daily", botao, "abrir daily challenge", agoraMs, INTERVALO_MESMO_ALVO_MS);
+                return { estado, decisao: { ...d, tela, resultadoRegistrado: null } };
+            }
+            if (cfg.mode === "competitive") {
+                const botao = encontrarBotaoHref(snapshot, "competitive", /\/multiplayer\/duels?(\/|$|\?)/i) ??
+                    encontrarBotao(snapshot, "competitive");
+                if (botao === null)
+                    return resultadoBase("home sem card Competitive");
+                const d = decidirClicar(estado, "competitive", botao, "abrir competitive", agoraMs, INTERVALO_MESMO_ALVO_MS);
+                return { estado, decisao: { ...d, tela, resultadoRegistrado: null } };
+            }
             const botao = encontrarBotao(snapshot, "quickplay");
             if (botao === null)
                 return resultadoBase("home sem card Quickplay");
@@ -464,6 +754,65 @@ export function decidirAutoplay(estadoAtual, configBruta, entrada) {
             estado.rejoinTentativas = 0;
             estado.fase = "aguardando";
             estado.ultimoResultadoChave = null;
+            // Lobby nao e fila: zera o relogio de timeout de matchmaking (no Team
+            // Duels o FIND TEAMMATE chega a marcar emFila no WS antes do PLAY).
+            estado.filaDesdeMs = null;
+            if (cfg.mode === "team") {
+                const aguardandoTeammate = esperaTeammateVisivel(snapshot);
+                if (aguardandoTeammate && !estado.teamTroca) {
+                    // Overlay "Waiting for teammate" (party em formacao depois do PLAY):
+                    // aguarda o companheiro aceitar; se demorar demais, volta (Go back),
+                    // sai daquele time (REMOVE) e procura outro.
+                    if (estado.teamEsperaDesdeMs === null)
+                        estado.teamEsperaDesdeMs = agoraMs;
+                    const esperandoMs = Math.max(0, agoraMs - estado.teamEsperaDesdeMs);
+                    if (esperandoMs < TEAMMATE_ESPERA_TIMEOUT_MS) {
+                        return resultadoBase("aguardando companheiro de time", TEAMMATE_ESPERA_TIMEOUT_MS - esperandoMs);
+                    }
+                    estado.teamEsperaDesdeMs = null;
+                    const voltar = encontrarBotao(snapshot, "back");
+                    if (voltar === null)
+                        return resultadoBase("aguardando botao de voltar para trocar de teammate");
+                    estado.teamTroca = true;
+                    const d = decidirClicar(estado, "back", voltar, "teammate demorou; voltar e trocar de time", agoraMs, 0);
+                    return { estado, decisao: { ...d, tela, resultadoRegistrado: null } };
+                }
+                if (aguardandoTeammate && estado.teamTroca) {
+                    // Overlay ainda visivel depois do Go back: tenta voltar de novo.
+                    const voltar = encontrarBotao(snapshot, "back");
+                    if (voltar !== null) {
+                        const d = decidirClicar(estado, "back", voltar, "saindo da espera do teammate", agoraMs, INTERVALO_MESMO_ALVO_MS);
+                        return { estado, decisao: { ...d, tela, resultadoRegistrado: null } };
+                    }
+                    return resultadoBase("aguardando sair da espera do teammate");
+                }
+                estado.teamEsperaDesdeMs = null;
+                if (estado.teamTroca) {
+                    const remover = encontrarBotao(snapshot, "remove");
+                    if (remover !== null) {
+                        const d = decidirClicar(estado, "remove", remover, "sair do time que demorou", agoraMs, INTERVALO_MESMO_ALVO_MS);
+                        return { estado, decisao: { ...d, tela, resultadoRegistrado: null } };
+                    }
+                    // Sem REMOVE: teammate ja saiu, volta a procurar outro.
+                    estado.teamTroca = false;
+                }
+                // Sem companheiro na party (sem botao REMOVE): clicar FIND TEAMMATE
+                // primeiro; o PLAY so entra na fila depois que o companheiro aparece.
+                if (encontrarBotao(snapshot, "remove") === null) {
+                    const procurar = encontrarBotao(snapshot, "find-teammate");
+                    if (procurar !== null) {
+                        const d = decidirClicar(estado, "find-teammate", procurar, "procurar companheiro de time", agoraMs, INTERVALO_BUSCAR_TEAMMATE_MS);
+                        return { estado, decisao: { ...d, tela, resultadoRegistrado: null } };
+                    }
+                }
+                // PLAY ja clicado e o WS confirma matchmaking: aguardar o inicio da
+                // partida. A tela do lobby demora alguns segundos para trocar (ou para
+                // mostrar o overlay "Waiting for teammate"); sem isso o PLAY era
+                // clicado de novo a cada 1.5 s.
+                if (entrada.gameState?.emFila === true && estado.ultimoAlvo === "play") {
+                    return resultadoBase("aguardando inicio da partida em equipe");
+                }
+            }
             const botao = encontrarBotao(snapshot, "play", contextoModo(cfg.mode));
             if (botao === null)
                 return resultadoBase("lobby sem botao PLAY");
@@ -474,6 +823,10 @@ export function decidirAutoplay(estadoAtual, configBruta, entrada) {
             estado.telasDesconhecidasSeguidas = 0;
             estado.rejoinTentativas = 0;
             estado.fase = "na-fila";
+            estado.falhaFilaTentativas = 0;
+            const recarga = lidarFila(estado, agoraMs);
+            if (recarga !== null)
+                return recarga;
             return {
                 estado,
                 decisao: { acao: "nada", alvo: null, motivo: "aguardando matchmaking", tela, ponto: null, esperaMs: 0, resultadoRegistrado: null },
@@ -547,6 +900,13 @@ export function resumoAutoplay(estado, configBruta) {
         legitPartidasCiclo: estado.legitPartidasCiclo,
         legitCedidas: estado.legitCedidas,
         legitCedendo,
+        falhaFilaTentativas: estado.falhaFilaTentativas,
+        filaDesdeMs: estado.filaDesdeMs,
+        telaAtual: estado.telaAtual,
+        telaDesdeMs: estado.telaDesdeMs,
+        recargasTentativas: estado.recargasTentativas,
+        teamEsperaDesdeMs: estado.teamEsperaDesdeMs,
+        teamTroca: estado.teamTroca,
     };
 }
 /**
@@ -658,5 +1018,12 @@ export function restaurarEstadoAutoplay(bruto, agoraMs = Date.now(), opcoes = {}
         // Decisao de partida e transitoria: o primeiro pano recalcula pelo ciclo.
         legitPartidaCedida: false,
         legitPartidaChave: null,
+        falhaFilaTentativas: 0,
+        filaDesdeMs: null,
+        telaAtual: null,
+        telaDesdeMs: null,
+        recargasTentativas: 0,
+        teamEsperaDesdeMs: null,
+        teamTroca: false,
     };
 }

@@ -11,12 +11,17 @@ import {
 import {
   classificarTela,
   compactarTituloEspacado,
+  dailyConcluido,
+  dailyResumo,
   detectarResultado,
   encontrarBotao,
+  encontrarBotaoHref,
+  encontrarLinkDaily,
   lerTimerRodadaDom,
   normalizarSnapshotTela,
   rotaDeHref,
   snapshotVazio,
+  telaLigaCompetitive,
   type BotaoDom,
   type DocumentoTimerLike,
   type SnapshotTelaDom,
@@ -52,6 +57,11 @@ import {
 import {
   AUTOPLAY_PADRAO,
   DWELL_RESULTADO_MS,
+  FILA_TIMEOUT_MS,
+  MAX_FALHA_FILA,
+  MAX_RECARGAS,
+  TEAMMATE_ESPERA_TIMEOUT_MS,
+  TELA_TRAVADA_MS,
   decidirAutoplay,
   deveCederPartida,
   estadoAutoplayInicial,
@@ -569,6 +579,11 @@ test("tela: classificarTela, encontrarBotao com contexto e detectarResultado", (
   assert.equal(classificarTela(snapTela({ miniMapaPresente: true })), "pano");
   assert.equal(
     classificarTela(snapTela({ guessPresente: true, botoes: [botaoTela("REJOIN", 1, 1)] })),
+    "pano",
+    "partida em andamento vence o REJOIN do lobby montado por baixo (Team Duels ao vivo)",
+  );
+  assert.equal(
+    classificarTela(snapTela({ rota: "/steam/quickplay/duels", botoes: [botaoTela("REJOIN", 1, 1)] })),
     "rejoin",
   );
   assert.equal(
@@ -639,23 +654,34 @@ test("tela: overlay de matchmaking sobre resultado antigo classifica fila", () =
   assert.equal(r.estado.partidas, 0, "nao conta o resultado antigo sob o overlay");
 });
 
-test("tela: falha ao entrar na fila (Failed to join the matchmaking) nao vira fila", () => {
+test("tela: falha ao entrar na fila (Failed to join the matchmaking) nao vira fila e recupera", () => {
   const falha = snapTela({
     rota: "/steam/quickplay/duels",
     texto: "POST-GAME Failed to join the matchmaking GO BACK TO TRY AGAIN GO BACK",
     botoes: [botaoTela("Go back", 960, 531)],
   });
-  assert.equal(classificarTela(falha), "desconhecida");
+  assert.equal(classificarTela(falha), "falha-fila");
+  assert.notEqual(classificarTela(falha), "fila");
   let estado: EstadoAutoplay = { ...estadoAutoplayInicial(), viuTelaConhecida: true };
   let r = decidirAutoplay(estado, { ...CFG_AUTO, cooldown_s: 10 }, { snapshot: falha, agoraMs: 1000 });
-  assert.equal(r.decisao.tela, "desconhecida");
-  assert.notEqual(r.decisao.acao, "clicar");
+  assert.equal(r.decisao.tela, "falha-fila");
+  assert.equal(r.decisao.acao, "clicar");
+  assert.equal(r.decisao.alvo, "back");
+  assert.equal(r.estado.falhaFilaTentativas, 1);
   estado = r.estado;
-  r = decidirAutoplay(estado, { ...CFG_AUTO, cooldown_s: 10 }, { snapshot: falha, agoraMs: 2000 });
+  r = decidirAutoplay(estado, { ...CFG_AUTO, cooldown_s: 10 }, { snapshot: falha, agoraMs: 1500 });
+  assert.equal(r.decisao.acao, "esperar");
+  assert.equal(r.estado.falhaFilaTentativas, 1);
   estado = r.estado;
-  r = decidirAutoplay(estado, { ...CFG_AUTO, cooldown_s: 10 }, { snapshot: falha, agoraMs: 3000 });
+  for (let i = 2; i <= MAX_FALHA_FILA; i++) {
+    r = decidirAutoplay(estado, { ...CFG_AUTO, cooldown_s: 10 }, { snapshot: falha, agoraMs: 1000 + i * 2000 });
+    assert.equal(r.decisao.acao, "clicar");
+    assert.equal(r.estado.falhaFilaTentativas, i);
+    estado = r.estado;
+  }
+  r = decidirAutoplay(estado, { ...CFG_AUTO, cooldown_s: 10 }, { snapshot: falha, agoraMs: 1000 + (MAX_FALHA_FILA + 1) * 2000 });
   assert.equal(r.decisao.acao, "parar");
-  assert.equal(r.estado.motivoParada, "tela-desconhecida");
+  assert.equal(r.estado.motivoParada, "falha-fila");
 });
 
 test("tela/Autoplay: home -> quickplay e selecao de modo (SELECT solo/team)", () => {
@@ -2129,7 +2155,7 @@ test("Autoplay: guarda para ranked/competitive/battle royale e modo nao suportad
   assert.equal(rankedRota.estado.fase, "abortado");
 
   const rankedWs = decidirAutoplay(estadoAutoplayInicial(), cfg, {
-    snapshot: snapResultado("VICTORY"),
+    snapshot: snapTela({ rota: "/steam/lobby", texto: "VICTORY", botoes: [botaoTela("PLAY AGAIN", 400, 300)] }),
     gameState: { ranqueado: true, modo: "solo-duel", gameId: "r1" },
     agoraMs: 1_000,
   });
@@ -2202,6 +2228,1032 @@ test("Autoplay: guarda para ranked/competitive/battle royale e modo nao suportad
   });
   assert.equal(lobbyQuick.decisao.acao, "clicar");
   assert.equal(lobbyQuick.decisao.alvo, "play");
+});
+
+test("Autoplay: Quickplay em /steam/quickplay/* nao e confundido com Competitive da sidebar (ao vivo 24/12)", () => {
+  const cfg = { ...CFG_AUTO, cooldown_s: 0 };
+  const selecao = decidirAutoplay(estadoAutoplayInicial(), cfg, {
+    snapshot: snapTela({
+      rota: "/steam/quickplay",
+      texto: "SELECT GAME MODE Unranked SOLO DUELS Unranked TEAM DUELS Daily challenge Competitive World Quickplay",
+      botoes: [
+        botaoTela("SELECT", 1029, 828, { contexto: "Unranked SOLO DUELS Test your skills SELECT" }),
+        botaoTela("SELECT", 1427, 828, { contexto: "Unranked TEAM DUELS Join forces SELECT" }),
+      ],
+    }),
+    agoraMs: 1_000,
+  });
+  assert.equal(selecao.decisao.acao, "clicar");
+  assert.equal(selecao.decisao.alvo, "select");
+
+  // Transicao real: /steam/quickplay/duels carrega com a sidebar (texto tem
+  // "Competitive") e sem botao PLAY por ~1 s; antes a guarda abortava aqui.
+  const carregando = decidirAutoplay(selecao.estado, cfg, {
+    snapshot: snapTela({
+      rota: "/steam/quickplay/duels",
+      texto:
+        "GeoGuessr Singleplayer Multiplayer Party COMMUNITY SHOP PlayerOne Subscribe to play without limits! Getting started Daily challenge Competitive World Quickplay",
+      botoes: [botaoTela("Quickplay", 40, 729)],
+    }),
+    gameState: { ranqueado: false, modo: "desconhecido" },
+    agoraMs: 2_000,
+  });
+  assert.equal(carregando.decisao.acao, "esperar");
+  assert.notEqual(carregando.decisao.acao, "parar");
+  assert.equal(carregando.estado.fase, "aguardando");
+  assert.equal(carregando.estado.motivoParada, null);
+
+  const lobby = decidirAutoplay(carregando.estado, cfg, {
+    snapshot: snapTela({
+      rota: "/steam/quickplay/duels",
+      texto:
+        "0% Win ratio 0% Guessed first SUBSCRIBE TO PLAY WITHOUT LIMITS! VIEW PLANS PLAY Daily challenge Competitive World Quickplay",
+      botoes: [botaoTela("PLAY", 1778, 367, { contexto: "Quickplay" })],
+    }),
+    gameState: { ranqueado: false, modo: "solo-duel" },
+    agoraMs: 3_000,
+  });
+  assert.equal(lobby.decisao.acao, "clicar");
+  assert.equal(lobby.decisao.alvo, "play");
+  assert.equal(lobby.decisao.tela, "lobby");
+
+  // Sinal explicito continua valendo mesmo dentro de rota quickplay.
+  const rankedDentro = decidirAutoplay(carregando.estado, cfg, {
+    snapshot: snapTela({ rota: "/steam/quickplay/duels", texto: "RANKED SOLO DUELS" }),
+    gameState: { ranqueado: true, modo: "solo-duel" },
+    agoraMs: 4_000,
+  });
+  assert.equal(rankedDentro.decisao.acao, "parar");
+  assert.equal(rankedDentro.decisao.motivo, "modo-ranked");
+
+  // Sidebar real do Steam Edition (ao vivo 24/12): "Competitive GET RANKED
+  // SUBSCRIBERS ONLY" em toda tela, inclusive /steam/quickplay e /daily-challenges.
+  const sidebarLive = "Daily challenge new in 9 hr Competitive GET RANKED GET RANKED SUBSCRIBERS ONLY World Quickplay";
+  const selecaoSidebar = decidirAutoplay(estadoAutoplayInicial(), cfg, {
+    snapshot: snapTela({
+      rota: "/steam/quickplay",
+      texto: `SELECT GAME MODE Unranked SOLO DUELS Unranked TEAM DUELS ${sidebarLive}`,
+      botoes: [
+        botaoTela("SELECT", 1029, 828, { contexto: "Unranked SOLO DUELS Test your skills SELECT" }),
+        botaoTela("SELECT", 1427, 828, { contexto: "Unranked TEAM DUELS Join forces SELECT" }),
+      ],
+    }),
+    agoraMs: 1_000,
+  });
+  assert.equal(selecaoSidebar.decisao.acao, "clicar");
+  assert.equal(selecaoSidebar.decisao.alvo, "select");
+
+  const dailySidebar = decidirAutoplay(estadoAutoplayInicial(), { ...CFG_AUTO, mode: "daily", cooldown_s: 0 }, {
+    snapshot: snapTela({
+      rota: "/daily-challenges",
+      texto: `DAILY CHALLENGE 5 rounds FREE ${sidebarLive}`,
+      botoes: [botaoTela("PLAY", 300, 500, { href: "/challenge/abc123?autoJoin=1" })],
+    }),
+    agoraMs: 1_000,
+  });
+  assert.equal(dailySidebar.decisao.acao, "clicar");
+  assert.equal(dailySidebar.decisao.alvo, "play");
+});
+
+test("Autoplay Team Duels 2v2 (ao vivo 24/12): REJOIN por baixo da partida, resumo de rodada, lobby e FIND TEAMMATE", () => {
+  const cfgTeam = { ...CFG_AUTO, mode: "team" as const, cooldown_s: 0 };
+
+  // Partida em andamento no Team Duels: o lobby fica montado por baixo com
+  // REJOIN/FIND TEAMMATE e o HUD da partida tem GUESS + pano.
+  const emPartida = snapTela({
+    rota: "/steam/quickplay/team-duels",
+    texto:
+      "UNRANKED TEAM DUELS *** REMOVE PlayerOne REJOIN FIND TEAMMATE 4257 ***/Del x2 x2 4916 Teleport to teammate",
+    botoes: [
+      botaoTela("REJOIN", 284, 624),
+      botaoTela("FIND TEAMMATE", 284, 680),
+      botaoTela("GUESS", 1581, 1031),
+    ],
+    guessPresente: true,
+  });
+  assert.equal(classificarTela(emPartida), "pano");
+  const decisaoPartida = decidirAutoplay(estadoAutoplayInicial(), cfgTeam, { snapshot: emPartida, agoraMs: 1_000 });
+  assert.equal(decisaoPartida.decisao.acao, "nada");
+  assert.equal(decisaoPartida.estado.fase, "em-partida");
+
+  // Resumo de rodada (sem mapa/guess no snapshot): ainda e partida em curso,
+  // nao tela de rejoin.
+  const resumoRodada = snapTela({
+    rota: "/steam/quickplay/team-duels",
+    texto: "REJOIN FIND TEAMMATE Round 5 28 km 1,087 km 4926 4926 x2.0 4290",
+    botoes: [botaoTela("REJOIN", 284, 624), botaoTela("FIND TEAMMATE", 284, 680)],
+  });
+  assert.equal(classificarTela(resumoRodada), "pano");
+
+  // Resultado real do Team Duels: VICTORY espacado + "Play again".
+  const resultado = snapTela({
+    rota: "/steam/quickplay/team-duels",
+    texto: "V I C T O R Y ! Breakdown Replay Report Player Play again UNRANKED TEAM DUELS *** PlayerOne",
+    botoes: [botaoTela("Play again", 1434, 707)],
+  });
+  assert.equal(classificarTela(resultado), "resultado");
+  assert.equal(detectarResultado(resultado), "vitoria");
+
+  // Lobby em carregamento lento (sem PLAY ainda): rota + FIND TEAMMATE/UNRANKED
+  // TEAM DUELS reconhece lobby e nao aborta por tela-desconhecida.
+  const lobbyCarregando = snapTela({
+    rota: "/steam/quickplay/team-duels",
+    texto: "UNRANKED TEAM DUELS + PlayerOne PLAY FIND TEAMMATE",
+    botoes: [botaoTela("FIND TEAMMATE", 284, 680)],
+  });
+  assert.equal(classificarTela(lobbyCarregando), "lobby");
+
+  // Sem companheiro (sem REMOVE): clica FIND TEAMMATE primeiro.
+  const semTeammate = decidirAutoplay(estadoAutoplayInicial(), cfgTeam, { snapshot: lobbyCarregando, agoraMs: 1_000 });
+  assert.equal(semTeammate.decisao.acao, "clicar");
+  assert.equal(semTeammate.decisao.alvo, "find-teammate");
+  assert.deepEqual(semTeammate.decisao.ponto, { x: 334, y: 700 });
+
+  // Repetir FIND TEAMMATE respeita o intervalo de 3 s.
+  const repetir = decidirAutoplay(semTeammate.estado, cfgTeam, { snapshot: lobbyCarregando, agoraMs: 2_500 });
+  assert.equal(repetir.decisao.acao, "esperar");
+
+  // Com companheiro (REMOVE) e PLAY: clica PLAY.
+  const comTeammate = snapTela({
+    rota: "/steam/quickplay/team-duels",
+    texto: "UNRANKED TEAM DUELS *** REMOVE PlayerOne PLAY FIND TEAMMATE",
+    botoes: [
+      botaoTela("REMOVE", 1499, 783),
+      botaoTela("PLAY", 284, 624, { contexto: "UNRANKED TEAM DUELS *** PlayerOne PLAY FIND TEAMMATE" }),
+      botaoTela("FIND TEAMMATE", 284, 680, { contexto: "UNRANKED TEAM DUELS *** PlayerOne PLAY FIND TEAMMATE" }),
+    ],
+  });
+  assert.equal(classificarTela(comTeammate), "lobby");
+  const decidido = decidirAutoplay(estadoAutoplayInicial(), cfgTeam, { snapshot: comTeammate, agoraMs: 1_000 });
+  assert.equal(decidido.decisao.acao, "clicar");
+  assert.equal(decidido.decisao.alvo, "play");
+
+  // Overlay "Waiting for teammate": aguarda em vez de clicar PLAY de novo.
+  const esperando = snapTela({
+    rota: "/steam/quickplay/team-duels",
+    texto: "UNRANKED TEAM DUELS Waiting for teammate Teammate. PlayerOne REMEMBER",
+    botoes: [
+      botaoTela("REMOVE", 1499, 783),
+      botaoTela("PLAY", 284, 624, { contexto: "UNRANKED TEAM DUELS" }),
+      botaoTela("FIND TEAMMATE", 284, 680, { contexto: "UNRANKED TEAM DUELS" }),
+    ],
+  });
+  assert.equal(classificarTela(esperando), "lobby");
+  const aguardando = decidirAutoplay(estadoAutoplayInicial(), cfgTeam, { snapshot: esperando, agoraMs: 1_000 });
+  assert.equal(aguardando.decisao.acao, "esperar");
+  assert.match(aguardando.decisao.motivo, /companheiro/);
+
+  // O WS pode marcar emFila enquanto o overlay "Waiting for teammate" espera o
+  // companheiro; nesse caso nao pode cair no timeout generico de fila.
+  const aguardandoWs = decidirAutoplay(estadoAutoplayInicial(), cfgTeam, {
+    snapshot: esperando,
+    gameState: { emFila: true },
+    agoraMs: 1_000,
+  });
+  assert.equal(aguardandoWs.decisao.acao, "esperar");
+  assert.match(aguardandoWs.decisao.motivo, /companheiro/);
+  assert.equal(aguardandoWs.estado.filaDesdeMs, null);
+
+  // Lobby zera o relogio de fila acumulado do FIND TEAMMATE.
+  const comFilaAntiga: EstadoAutoplay = {
+    ...estadoAutoplayInicial(),
+    fase: "na-fila",
+    filaDesdeMs: 500,
+    ultimoAlvo: "find-teammate",
+    ultimaAcaoEm: 400,
+  };
+  const lobbyDepoisFila = decidirAutoplay(comFilaAntiga, cfgTeam, { snapshot: lobbyCarregando, agoraMs: 5_000 });
+  assert.equal(lobbyDepoisFila.decisao.acao, "clicar");
+  assert.equal(lobbyDepoisFila.decisao.alvo, "find-teammate");
+  assert.equal(lobbyDepoisFila.estado.filaDesdeMs, null);
+
+  // Solo continua clicando PLAY direto (sem passar por FIND TEAMMATE).
+  const soloLobby = snapTela({
+    rota: "/steam/quickplay/duels",
+    texto: "UNRANKED SOLO DUELS PlayerOne PLAY FIND TEAMMATE",
+    botoes: [
+      botaoTela("PLAY", 284, 624, { contexto: "UNRANKED SOLO DUELS" }),
+      botaoTela("FIND TEAMMATE", 284, 680, { contexto: "UNRANKED SOLO DUELS" }),
+    ],
+  });
+  const soloDecidido = decidirAutoplay(estadoAutoplayInicial(), { ...CFG_AUTO, cooldown_s: 0 }, {
+    snapshot: soloLobby,
+    agoraMs: 1_000,
+  });
+  assert.equal(soloDecidido.decisao.acao, "clicar");
+  assert.equal(soloDecidido.decisao.alvo, "play");
+});
+
+test("Autoplay Competitive (ao vivo 24/12): card GET RANKED, /multiplayer/duels, rodadas e PLAY NEXT DUEL", () => {
+  const cfgComp = { ...CFG_AUTO, mode: "competitive" as const, cooldown_s: 0, max_hour: 20 };
+
+  // Home: card "Competitive GET RANKED" aponta para /multiplayer/duels.
+  const home = snapTela({
+    rota: "/steam/home",
+    texto: "GeoGuessr Singleplayer Multiplayer Party Daily challenge Competitive GET RANKED World Quickplay",
+    botoes: [
+      botaoTela("Competitive GET RANKED", 600, 500, { href: "/multiplayer/duels" }),
+      botaoTela("Quickplay", 400, 500, { href: "/steam/quickplay" }),
+    ],
+  });
+  assert.equal(classificarTela(home), "home");
+  const doHome = decidirAutoplay(estadoAutoplayInicial(), cfgComp, { snapshot: home, agoraMs: 1_000 });
+  assert.equal(doHome.decisao.acao, "clicar");
+  assert.equal(doHome.decisao.alvo, "competitive");
+  assert.deepEqual(doHome.decisao.ponto, { x: 650, y: 520 });
+
+  // Transicao: /multiplayer/duels carrega com "Competitive" na sidebar e sem
+  // PLAY; no modo competitive nao aborta. Solo/daily continuam bloqueando.
+  const carregando = snapTela({
+    rota: "/multiplayer/duels",
+    texto:
+      "GeoGuessr Singleplayer Multiplayer Party COMMUNITY SHOP Daily challenge Competitive GET RANKED World Quickplay",
+  });
+  const noCarregando = decidirAutoplay(doHome.estado, cfgComp, { snapshot: carregando, agoraMs: 2_000 });
+  assert.notEqual(noCarregando.decisao.acao, "parar");
+  const soloBloqueia = decidirAutoplay(estadoAutoplayInicial(), { ...CFG_AUTO, cooldown_s: 0 }, {
+    snapshot: carregando,
+    agoraMs: 2_000,
+    gameState: { modo: "solo-duel", ranqueado: true },
+  });
+  assert.equal(soloBloqueia.decisao.acao, "parar");
+  assert.equal(soloBloqueia.decisao.motivo, "modo-ranked");
+  const dailyBloqueia = decidirAutoplay(estadoAutoplayInicial(), { ...CFG_AUTO, mode: "daily", cooldown_s: 0 }, {
+    snapshot: carregando,
+    agoraMs: 2_000,
+  });
+  assert.equal(dailyBloqueia.decisao.motivo, "modo-ranked");
+  // Battle Royale e Quickplay continuam fora do competitive.
+  const royale = decidirAutoplay(estadoAutoplayInicial(), cfgComp, {
+    snapshot: snapTela({
+      rota: "/battle-royale/abc",
+      texto: "BATTLE ROYALE",
+      botoes: [botaoTela("PLAY", 1, 1)],
+    }),
+    agoraMs: 2_000,
+  });
+  assert.equal(royale.decisao.motivo, "modo-ranked");
+  const quickplayNoComp = decidirAutoplay(estadoAutoplayInicial(), cfgComp, {
+    snapshot: snapTela({ rota: "/steam/quickplay/duels", texto: "PLAY", botoes: [botaoTela("PLAY", 284, 624)] }),
+    agoraMs: 2_000,
+  });
+  assert.equal(quickplayNoComp.decisao.motivo, "modo-nao-suportado");
+
+  // Lobby real do duels: "DUELS Play 3 duels to get ranked ... PLAY ... UNRANKED".
+  const lobby = snapTela({
+    rota: "/multiplayer/duels",
+    texto:
+      "DUELS Play 3 duels to get ranked PlayerOne Unknown player DUEL 1 DUEL 2 DUEL 3 PLAY RANKS CHAMPION MASTER GOLD SILVER BRONZE UNRANKED",
+    botoes: [botaoTela("PLAY", 960, 900)],
+  });
+  assert.equal(classificarTela(lobby), "lobby");
+  const doLobby = decidirAutoplay(estadoAutoplayInicial(), cfgComp, { snapshot: lobby, agoraMs: 3_000 });
+  assert.equal(doLobby.decisao.acao, "clicar");
+  assert.equal(doLobby.decisao.alvo, "play");
+  assert.equal(doLobby.decisao.motivo, "entrar na fila competitive");
+
+  // Duels ranqueados: mesmo com isRated/ranqueado e texto RANKED nao aborta.
+  const emDuel = snapTela({
+    rota: "/multiplayer/duels",
+    texto:
+      "PlayerOne 6000 HP Round 1 15 Competitive RANKED DUEL 1 DUEL 2 DUEL 3",
+    botoes: [botaoTela("GUESS", 1600, 1030)],
+    guessPresente: true,
+  });
+  assert.equal(classificarTela(emDuel), "pano");
+  const noDuel = decidirAutoplay(estadoAutoplayInicial(), cfgComp, {
+    snapshot: emDuel,
+    gameState: { modo: "solo-duel", ranqueado: true },
+    agoraMs: 4_000,
+  });
+  assert.equal(noDuel.decisao.acao, "nada");
+  assert.equal(noDuel.estado.fase, "em-partida");
+  const textoRanked = decidirAutoplay(estadoAutoplayInicial(), cfgComp, {
+    snapshot: snapTela({ rota: "/multiplayer/duels", texto: "COMPETITIVE GET RANKED 1V1 DUELS" }),
+    gameState: { modo: "solo-duel", ranqueado: true },
+    agoraMs: 4_000,
+  });
+  assert.notEqual(textoRanked.decisao.acao, "parar");
+
+  // Resumo de rodada no /multiplayer/duels (sem mapa/guess ainda) e pano, nao rejoin.
+  const resumoRodada = snapTela({
+    rota: "/multiplayer/duels",
+    texto: "Round 1 3 km 6.1 km 4984 0 4984 4984 x3.0 4290",
+    botoes: [botaoTela("REJOIN", 900, 700)],
+  });
+  assert.equal(classificarTela(resumoRodada), "pano");
+
+  // Resultado do duelo: VICTORY/DEFEAT + PLAY NEXT DUEL (sem PLAY AGAIN).
+  const resultado = snapTela({
+    rota: "/multiplayer/duels",
+    texto:
+      "POST-GAME CLOSE VICTORY! VICTORY! PlayerOne 1ST geotraveler42 2ND DUEL 1 DUEL 2 DUEL 3 PLAY NEXT DUEL GAME SUMMARY RANKS CHAMPION MASTER GOLD SILVER BRONZE UNRANKED",
+    botoes: [
+      botaoTela("CLOSE", 1852, 24, { largura: 44, altura: 44 }),
+      botaoTela("PLAY NEXT DUEL", 751, 945, { largura: 256, altura: 42 }),
+      botaoTela("GAME SUMMARY", 801, 999, { largura: 155, altura: 37 }),
+    ],
+  });
+  assert.equal(classificarTela(resultado), "resultado");
+  assert.equal(detectarResultado(resultado), "vitoria");
+  const r1 = decidirAutoplay(estadoAutoplayInicial(), cfgComp, { snapshot: resultado, agoraMs: 10_000 });
+  assert.equal(r1.estado.fase, "cooldown");
+  assert.equal(r1.decisao.resultadoRegistrado, "vitoria");
+  assert.equal(r1.estado.partidas, 1);
+  assert.equal(r1.estado.vitorias, 1);
+  const r2 = decidirAutoplay(r1.estado, cfgComp, { snapshot: resultado, agoraMs: 12_000 });
+  assert.equal(r2.decisao.acao, "clicar");
+  assert.equal(r2.decisao.alvo, "play-again");
+  assert.deepEqual(r2.decisao.ponto, { x: 879, y: 966 });
+
+  // Derrota no duelo tambem segue para PLAY NEXT DUEL (serie de 3 duelos).
+  const derrota = snapTela({
+    rota: "/multiplayer/duels",
+    texto:
+      "POST-GAME CLOSE DEFEAT! DEFEAT! MerryPeninsula876 1ST PlayerOne 2ND DUEL 1 DUEL 2 DUEL 3 PLAY NEXT DUEL GAME SUMMARY RANKS UNRANKED",
+    botoes: [botaoTela("PLAY NEXT DUEL", 751, 945, { largura: 256, altura: 42 })],
+  });
+  assert.equal(detectarResultado(derrota), "derrota");
+  const d1 = decidirAutoplay(estadoAutoplayInicial(), cfgComp, { snapshot: derrota, agoraMs: 20_000 });
+  assert.equal(d1.decisao.resultadoRegistrado, "derrota");
+  const d2 = decidirAutoplay(d1.estado, cfgComp, { snapshot: derrota, agoraMs: 22_000 });
+  assert.equal(d2.decisao.acao, "clicar");
+  assert.equal(d2.decisao.alvo, "play-again");
+});
+
+test("Autoplay Competitive: pos-placement JOIN DIVISION -> CONTINUE -> liga para com competitive-liga", () => {
+  const cfgComp = { ...CFG_AUTO, mode: "competitive" as const, cooldown_s: 0, max_hour: 20 };
+
+  // Fim da serie de 3 duelos (placement): "Welcome to the solo league! BRONZE I JOIN DIVISION".
+  const boasVindas = snapTela({
+    rota: "/multiplayer/duels",
+    texto: "POST-GAME Welcome to the solo league! BRONZE I JOIN DIVISION",
+    botoes: [botaoTela("JOIN DIVISION", 901, 690, { largura: 117, altura: 33 })],
+  });
+  assert.equal(telaLigaCompetitive(boasVindas), true);
+  assert.equal(classificarTela(boasVindas), "liga");
+  const r1 = decidirAutoplay(estadoAutoplayInicial(), cfgComp, { snapshot: boasVindas, agoraMs: 1_000 });
+  assert.equal(r1.decisao.acao, "clicar");
+  assert.equal(r1.decisao.alvo, "join-division");
+  assert.equal(r1.decisao.motivo, "entrar na divisao competitive");
+  assert.deepEqual(r1.decisao.ponto, { x: 959.5, y: 706.5 });
+
+  // Modal "You have qualified for BRONZE I ... Access granted ... CONTINUE".
+  const modal = snapTela({
+    rota: "/multiplayer/duels",
+    texto:
+      "POST-GAME Access granted to new features! You have qualified for BRONZE I PlayerOne SUBSCRIBE TO PLAY Leaderboard THIS WEEK ENDS IN 03:08:28:44 CONTINUE",
+    botoes: [
+      botaoTela("SUBSCRIBE TO PLAY", 470, 857, { href: "/steam/subscribe?source=free-placement-placed-new" }),
+      botaoTela("CONTINUE", 893, 775, { largura: 135, altura: 47 }),
+    ],
+  });
+  assert.equal(classificarTela(modal), "liga");
+  const r2 = decidirAutoplay(r1.estado, cfgComp, { snapshot: modal, agoraMs: 5_000 });
+  assert.equal(r2.decisao.acao, "clicar");
+  assert.equal(r2.decisao.alvo, "continue");
+
+  // Pagina da liga depois do CONTINUE: qualified + Leaderboard + SUBSCRIBE TO
+  // PLAY, sem JOIN DIVISION/CONTINUE -> conta free sem duelos, para claro.
+  const paginaLiga = snapTela({
+    rota: "/multiplayer/duels",
+    texto:
+      "You have qualified for BRONZE I PlayerOne SUBSCRIBE TO PLAY Leaderboard THIS WEEK ENDS IN NAME WIN STREAK GAMES PLAYED WINS POINTS View plans",
+    botoes: [
+      botaoTela("SUBSCRIBE TO PLAY", 470, 857, { href: "/steam/subscribe?source=free-placement-placed-new" }),
+      botaoTela("View plans", 1094, 800, { href: "/steam/subscribe?source=free-placement-teaser" }),
+    ],
+  });
+  assert.equal(classificarTela(paginaLiga), "liga");
+  const r3 = decidirAutoplay(r2.estado, cfgComp, { snapshot: paginaLiga, agoraMs: 9_000 });
+  assert.equal(r3.decisao.acao, "parar");
+  assert.equal(r3.decisao.motivo, "competitive-liga");
+  assert.equal(r3.estado.fase, "abortado");
+
+  // Home depois do placement: card "Competitive BRONZE I" continua abrindo
+  // /multiplayer/duels (que agora cai na pagina da liga e para).
+  const homeRanked = snapTela({
+    rota: "/steam/home",
+    texto: "Daily Challenge Competitive BRONZE I BRONZE I World Quickplay FREE TO PLAY",
+    botoes: [botaoTela("Competitive BRONZE I BRONZE I", 16, 424, { largura: 224, altura: 102, href: "/multiplayer/duels" })],
+  });
+  assert.equal(classificarTela(homeRanked), "home");
+  const r4 = decidirAutoplay(estadoAutoplayInicial(), cfgComp, { snapshot: homeRanked, agoraMs: 1_000 });
+  assert.equal(r4.decisao.acao, "clicar");
+  assert.equal(r4.decisao.alvo, "competitive");
+});
+
+test("Autoplay Team Duels: teammate demora -> Go back -> REMOVE -> FIND TEAMMATE", () => {
+  const cfgTeam = { ...CFG_AUTO, mode: "team" as const, cooldown_s: 0 };
+  // Overlay "Waiting for teammate" cobre o lobby, mas o botao Go back do canto
+  // superior fica clicavel (confirmado ao vivo 24/12).
+  const esperando = snapTela({
+    rota: "/steam/quickplay/team-duels",
+    texto: "UNRANKED TEAM DUELS Waiting for teammate Joeliuus PlayerOne REMEMBER",
+    botoes: [
+      botaoTela("Go back", 16, 80, { largura: 48, altura: 48 }),
+      botaoTela("REMOVE", 1499, 783),
+      botaoTela("PLAY", 284, 786, { contexto: "UNRANKED TEAM DUELS" }),
+      botaoTela("FIND TEAMMATE", 284, 842, { contexto: "UNRANKED TEAM DUELS" }),
+    ],
+  });
+  assert.equal(classificarTela(esperando), "lobby");
+
+  let r = decidirAutoplay(estadoAutoplayInicial(), cfgTeam, { snapshot: esperando, agoraMs: 1_000 });
+  assert.equal(r.decisao.acao, "esperar");
+  assert.match(r.decisao.motivo, /companheiro/);
+  assert.equal(r.estado.teamEsperaDesdeMs, 1_000);
+
+  const quase = decidirAutoplay(r.estado, cfgTeam, {
+    snapshot: esperando,
+    agoraMs: 1_000 + TEAMMATE_ESPERA_TIMEOUT_MS - 1,
+  });
+  assert.equal(quase.decisao.acao, "esperar");
+  assert.equal(quase.estado.teamEsperaDesdeMs, 1_000);
+
+  // Timeout: clica Go back para sair do overlay de espera.
+  const expirou = decidirAutoplay(quase.estado, cfgTeam, {
+    snapshot: esperando,
+    agoraMs: 1_000 + TEAMMATE_ESPERA_TIMEOUT_MS,
+  });
+  assert.equal(expirou.decisao.acao, "clicar");
+  assert.equal(expirou.decisao.alvo, "back");
+  assert.deepEqual(expirou.decisao.ponto, { x: 40, y: 104 });
+  assert.equal(expirou.estado.teamTroca, true);
+  assert.equal(expirou.estado.teamEsperaDesdeMs, null);
+  assert.equal(expirou.decisao.tela, "lobby");
+
+  // Overlay ainda visivel no tick seguinte: respeita o intervalo antes de repetir Go back.
+  const aindaEspera = decidirAutoplay(expirou.estado, cfgTeam, {
+    snapshot: esperando,
+    agoraMs: 1_000 + TEAMMATE_ESPERA_TIMEOUT_MS + 500,
+  });
+  assert.equal(aindaEspera.decisao.acao, "esperar");
+  const repeteBack = decidirAutoplay(aindaEspera.estado, cfgTeam, {
+    snapshot: esperando,
+    agoraMs: 1_000 + TEAMMATE_ESPERA_TIMEOUT_MS + 2_000,
+  });
+  assert.equal(repeteBack.decisao.acao, "clicar");
+  assert.equal(repeteBack.decisao.alvo, "back");
+
+  // Depois do Go back: lobby normal com o teammate ainda na party (REMOVE).
+  const lobbyComTeammate = snapTela({
+    rota: "/steam/quickplay/team-duels",
+    texto: "UNRANKED TEAM DUELS Joeliuus REMOVE PlayerOne PLAY FIND TEAMMATE",
+    botoes: [
+      botaoTela("REMOVE", 1499, 783),
+      botaoTela("PLAY", 284, 786, { contexto: "UNRANKED TEAM DUELS Joeliuus PlayerOne PLAY FIND TEAMMATE" }),
+      botaoTela("FIND TEAMMATE", 284, 842, { contexto: "UNRANKED TEAM DUELS Joeliuus PlayerOne PLAY FIND TEAMMATE" }),
+    ],
+  });
+  assert.equal(classificarTela(lobbyComTeammate), "lobby");
+  const remover = decidirAutoplay(expirou.estado, cfgTeam, {
+    snapshot: lobbyComTeammate,
+    // O WS fica emFila=true depois do PLAY cancelado com Go back; no lobby do
+    // Team Duels os botoes da tela (REMOVE) mandam, nao o emFila residual.
+    gameState: { emFila: true },
+    agoraMs: 1_000 + TEAMMATE_ESPERA_TIMEOUT_MS + 3_000,
+  });
+  assert.equal(remover.decisao.acao, "clicar");
+  assert.equal(remover.decisao.alvo, "remove");
+  assert.notEqual(remover.decisao.tela, "fila");
+  assert.deepEqual(remover.decisao.ponto, { x: 1549, y: 803 });
+  assert.equal(remover.estado.teamTroca, true);
+
+  // REMOVE feito: sem teammate na party -> volta a clicar FIND TEAMMATE e limpa a troca.
+  const lobbySemTeammate = snapTela({
+    rota: "/steam/quickplay/team-duels",
+    texto: "UNRANKED TEAM DUELS + PlayerOne PLAY FIND TEAMMATE",
+    botoes: [
+      botaoTela("PLAY", 284, 786, { contexto: "UNRANKED TEAM DUELS PlayerOne PLAY FIND TEAMMATE" }),
+      botaoTela("FIND TEAMMATE", 284, 842, { contexto: "UNRANKED TEAM DUELS PlayerOne PLAY FIND TEAMMATE" }),
+    ],
+  });
+  const procurar = decidirAutoplay(remover.estado, cfgTeam, {
+    snapshot: lobbySemTeammate,
+    agoraMs: 1_000 + TEAMMATE_ESPERA_TIMEOUT_MS + 4_000,
+  });
+  assert.equal(procurar.decisao.acao, "clicar");
+  assert.equal(procurar.decisao.alvo, "find-teammate");
+  assert.equal(procurar.estado.teamTroca, false);
+
+  // Teammate novo aparece (REMOVE) -> PLAY.
+  const play = decidirAutoplay(procurar.estado, cfgTeam, {
+    snapshot: lobbyComTeammate,
+    agoraMs: 1_000 + TEAMMATE_ESPERA_TIMEOUT_MS + 6_000,
+  });
+  assert.equal(play.decisao.acao, "clicar");
+  assert.equal(play.decisao.alvo, "play");
+
+  // PLAY ja clicado e WS confirma emFila: nao clica PLAY de novo enquanto o
+  // lobby ainda esta na tela (a partida vai iniciar ou mostrar o overlay).
+  const iniciando = decidirAutoplay(play.estado, cfgTeam, {
+    snapshot: lobbyComTeammate,
+    gameState: { emFila: true },
+    agoraMs: 1_000 + TEAMMATE_ESPERA_TIMEOUT_MS + 7_000,
+  });
+  assert.equal(iniciando.decisao.acao, "esperar");
+  assert.match(iniciando.decisao.motivo, /inicio da partida/);
+
+  // Se o teammate ainda nao tinha sido encontrado (ultimoAlvo != play), o
+  // emFila residual nao bloqueia o PLAY.
+  const playSemStale = decidirAutoplay(
+    { ...play.estado, ultimoAlvo: "find-teammate" },
+    cfgTeam,
+    {
+      snapshot: lobbyComTeammate,
+      gameState: { emFila: true },
+      agoraMs: 1_000 + TEAMMATE_ESPERA_TIMEOUT_MS + 8_000,
+    },
+  );
+  assert.equal(playSemStale.decisao.acao, "clicar");
+  assert.equal(playSemStale.decisao.alvo, "play");
+
+  // Overlay "Waiting for teammate" sobreposto ao resultado (Play again): o
+  // probe marca esperaTeammate=true e o overlay manda (lobby), nao resultado.
+  const esperaSobreResultado = snapTela({
+    rota: "/steam/quickplay/team-duels",
+    texto:
+      "V I C T O R Y ! Play again GO BACK UNRANKED TEAM DUELS Waiting for teammate VoltzyWoltzy PlayerOne",
+    botoes: [
+      botaoTela("Play again", 1434, 707),
+      botaoTela("Go back", 16, 80, { largura: 48, altura: 48 }),
+    ],
+    esperaTeammate: true,
+  });
+  assert.equal(classificarTela(esperaSobreResultado), "lobby");
+  const aguardandoSobreResultado = decidirAutoplay(estadoAutoplayInicial(), cfgTeam, {
+    snapshot: esperaSobreResultado,
+    agoraMs: 1_000,
+  });
+  assert.equal(aguardandoSobreResultado.decisao.acao, "esperar");
+  assert.equal(aguardandoSobreResultado.estado.teamEsperaDesdeMs, 1_000);
+
+  const expirouResultado = decidirAutoplay(aguardandoSobreResultado.estado, cfgTeam, {
+    snapshot: esperaSobreResultado,
+    gameState: { emFila: true },
+    agoraMs: 1_000 + TEAMMATE_ESPERA_TIMEOUT_MS,
+  });
+  assert.equal(expirouResultado.decisao.acao, "clicar");
+  assert.equal(expirouResultado.decisao.alvo, "back");
+  assert.equal(expirouResultado.estado.teamTroca, true);
+
+  // Resultado real do Team Duels: a barra da party menciona "Waiting for
+  // teammate", mas o overlay nao esta na frente (esperaTeammate=false).
+  const resultadoReal = snapTela({
+    rota: "/steam/quickplay/team-duels",
+    texto:
+      "V I C T O R Y ! Breakdown Replay Report Player Play again POST-GAME UNRANKED TEAM DUELS Waiting for teammate VoltzyWoltzy PlayerOne",
+    botoes: [
+      botaoTela("GO BACK", 16, 80, { largura: 115, altura: 48 }),
+      botaoTela("Play again", 1434, 707),
+    ],
+    esperaTeammate: false,
+  });
+  assert.equal(classificarTela(resultadoReal), "resultado");
+  const resultadoNormal = decidirAutoplay(estadoAutoplayInicial(), cfgTeam, {
+    snapshot: resultadoReal,
+    agoraMs: 1_000,
+  });
+  assert.equal(resultadoNormal.decisao.tela, "resultado");
+  assert.equal(resultadoNormal.estado.partidas, 1);
+  assert.equal(resultadoNormal.estado.teamEsperaDesdeMs, null);
+
+  // Depois do timeout, o GO BACK do resultado sai do time (nao Play again),
+  // mesmo com emFila residual do WS.
+  const sairDoResultado = decidirAutoplay(expirouResultado.estado, cfgTeam, {
+    snapshot: resultadoReal,
+    gameState: { emFila: true },
+    agoraMs: 1_000 + TEAMMATE_ESPERA_TIMEOUT_MS + 2_000,
+  });
+  assert.equal(sairDoResultado.decisao.acao, "clicar");
+  assert.equal(sairDoResultado.decisao.alvo, "back");
+  assert.equal(sairDoResultado.estado.teamTroca, true);
+
+  // GO BACK -> selecao de modo -> SELECT team -> lobby sem teammate -> FIND TEAMMATE.
+  const selecaoQuickplay = snapTela({
+    rota: "/steam/quickplay",
+    texto: "SELECT GAME MODE Unranked Solo Duels Team Duels",
+    botoes: [
+      botaoTela("Select", 992, 811, { contexto: "SOLO DUELS" }),
+      botaoTela("Select", 1390, 811, { contexto: "TEAM DUELS" }),
+    ],
+  });
+  assert.equal(classificarTela(selecaoQuickplay), "selecao-modo");
+  const selecionou = decidirAutoplay(sairDoResultado.estado, cfgTeam, {
+    snapshot: selecaoQuickplay,
+    agoraMs: 1_000 + TEAMMATE_ESPERA_TIMEOUT_MS + 4_000,
+  });
+  assert.equal(selecionou.decisao.acao, "clicar");
+  assert.equal(selecionou.decisao.alvo, "select");
+  assert.equal(selecionou.estado.teamTroca, true);
+  const lobbyNovo = decidirAutoplay(selecionou.estado, cfgTeam, {
+    snapshot: lobbySemTeammate,
+    agoraMs: 1_000 + TEAMMATE_ESPERA_TIMEOUT_MS + 6_000,
+  });
+  assert.equal(lobbyNovo.decisao.acao, "clicar");
+  assert.equal(lobbyNovo.decisao.alvo, "find-teammate");
+  assert.equal(lobbyNovo.estado.teamTroca, false);
+
+  // Timeout de teammate que entra mas nao aceita: clicar PLAY nao pode ficar
+  // preso esperando para sempre; se aceitar, o pano zera os campos de troca.
+  const pano = decidirAutoplay(play.estado, cfgTeam, {
+    snapshot: snapTela({ rota: "/steam/quickplay/team-duels", guessPresente: true }),
+    agoraMs: 1_000 + TEAMMATE_ESPERA_TIMEOUT_MS + 7_000,
+  });
+  assert.equal(pano.estado.fase, "em-partida");
+  assert.equal(pano.estado.teamEsperaDesdeMs, null);
+  assert.equal(pano.estado.teamTroca, false);
+
+  // Lobby do Team Duels nao sofre tela-travada (o proprio fluxo de teammate
+  // pode passar de 45 s entre procurar, esperar e trocar).
+  const paradoHaMuitoTempo: EstadoAutoplay = {
+    ...estadoAutoplayInicial(),
+    viuTelaConhecida: true,
+    telaAtual: "lobby",
+    telaDesdeMs: 1_000,
+  };
+  const travada = decidirAutoplay(paradoHaMuitoTempo, cfgTeam, {
+    snapshot: esperando,
+    agoraMs: 1_000 + TELA_TRAVADA_MS + 5_000,
+  });
+  assert.notEqual(travada.decisao.acao, "recarregar");
+  assert.equal(travada.decisao.acao, "esperar");
+  assert.equal(travada.estado.recargasTentativas, 0);
+
+  // A mesma espera em Solo continua sujeita a tela-travada.
+  const soloTravada = decidirAutoplay(paradoHaMuitoTempo, { ...CFG_AUTO, cooldown_s: 0 }, {
+    snapshot: snapLobby(),
+    agoraMs: 1_000 + TELA_TRAVADA_MS + 5_000,
+  });
+  assert.equal(soloTravada.decisao.acao, "recarregar");
+  assert.equal(soloTravada.decisao.motivo, "tela-travada");
+});
+
+test("tela/Autoplay Daily: href no snapshot, link do challenge e paginas concluida/resumo", () => {
+  const normal = normalizarSnapshotTela({
+    ok: true,
+    href: "https://www.geoguessr.com/daily-challenges",
+    texto: "DAILY CHALLENGE",
+    botoes: [
+      { texto: "PLAY", x: 10, y: 20, largura: 120, altura: 44, href: "/challenge/abc123?autoJoin=1" },
+      { texto: "SEM HREF", x: 10, y: 80, largura: 120, altura: 44 },
+    ],
+  });
+  assert.ok(normal !== null);
+  assert.equal(normal?.botoes[0]?.href, "/challenge/abc123?autoJoin=1");
+  assert.equal(normal?.botoes[1]?.href, "");
+
+  const disponivel = snapTela({
+    rota: "/daily-challenges",
+    texto: "DAILY CHALLENGE 5 rounds FREE",
+    botoes: [
+      botaoTela("Yesterday", 10, 10, { href: "/daily-challenges/2026-12-23" }),
+      botaoTela("PLAY", 300, 500, { href: "/challenge/abc123?autoJoin=1" }),
+    ],
+  });
+  assert.equal(classificarTela(disponivel), "daily");
+  const link = encontrarLinkDaily(disponivel);
+  assert.ok(link !== null);
+  assert.equal(link?.texto, "PLAY");
+  assert.equal(encontrarBotaoHref(disponivel, "daily", /\/daily-challenges?(\/|$|\?)/i), null);
+  assert.equal(dailyConcluido(disponivel), false);
+  assert.equal(dailyResumo(disponivel), false);
+
+  const concluido = snapTela({
+    rota: "/daily-challenges",
+    texto:
+      "DAILY CHALLENGE TODAY ROUND 0 2 0 183 14 TOTAL 199 WINTER WONDERLAND What's next: Ready to duel? Play 3 placement duels and see where you rank! PLAY 1 DAYS STREAK",
+    botoes: [botaoTela("PLAY", 1164, 1004, { contexto: "Ready to duel? Play 3 placement duels" })],
+  });
+  assert.equal(classificarTela(concluido), "daily");
+  assert.equal(encontrarLinkDaily(concluido), null, "PLAY de placement duels nao e link de /challenge/");
+  assert.equal(dailyConcluido(concluido), true);
+
+  const posPalpite = snapTela({
+    rota: "/challenge/abc123",
+    miniMapaPresente: true,
+    guessPresente: false,
+    texto: "ROUND 0 2 0 183 14 TOTAL 199 TIME 0:02 DISTANCE 8,803 km SCORE 14",
+    botoes: [botaoTela("DETECT ALL CLUES", 191, 900), botaoTela("VIEW RESULTS", 1166, 1000)],
+  });
+  assert.equal(classificarTela(posPalpite), "daily", "pos-palpite com NEXT/VIEW RESULTS vence pano");
+
+  const rodada = snapTela({
+    rota: "/challenge/abc123",
+    miniMapaPresente: true,
+    guessPresente: true,
+    texto: "ROUND 0 2 3 4 5 TOTAL 2 GUESS",
+    botoes: [botaoTela("GUESS", 1312, 1031)],
+  });
+  assert.equal(classificarTela(rodada), "pano");
+
+  const resumo = snapTela({
+    rota: "/challenge/abc123",
+    texto: "YOUR SCORE 199 OF 25,000 POINTS + 151 XP You earned a Bronze medal CLAIM REWARD BREAKDOWN NEXT",
+    botoes: [botaoTela("CLAIM REWARD", 500, 600), botaoTela("NEXT", 1184, 1000)],
+  });
+  assert.equal(classificarTela(resumo), "daily");
+  assert.equal(dailyResumo(resumo), true);
+  assert.equal(dailyConcluido(resumo), false);
+});
+
+test("Autoplay Daily: home -> PLAY do challenge -> NEXT/VIEW RESULTS -> resumo para daily-concluido", () => {
+  const cfg: ConfigAutoplay = { ...CFG_AUTO, mode: "daily", cooldown_s: 0 };
+  const home = snapTela({
+    rota: "/steam/home",
+    texto: "Daily Challenge new in 9 hr Quickplay Competitive World",
+    botoes: [
+      botaoTela("Daily Challenge", 10, 10, { href: "/steam/home" }),
+      botaoTela("Daily Challenge new in 9 hr new in 09:32:53", 100, 500, { href: "/daily-challenges" }),
+      botaoTela("Quickplay", 100, 700, { href: "/steam/quickplay" }),
+    ],
+  });
+  assert.equal(classificarTela(home), "home");
+  let r = decidirAutoplay(estadoAutoplayInicial(), cfg, { snapshot: home, agoraMs: 1000 });
+  assert.equal(r.decisao.acao, "clicar");
+  assert.equal(r.decisao.alvo, "daily");
+  assert.deepEqual(r.decisao.ponto, { x: 150, y: 520 }, "prefere o card com href /daily-challenges");
+
+  const dailyPage = snapTela({
+    rota: "/daily-challenges",
+    texto: "DAILY CHALLENGE 5 rounds FREE",
+    botoes: [botaoTela("PLAY", 200, 300, { href: "/challenge/xyz?autoJoin=1" })],
+  });
+  r = decidirAutoplay(r.estado, cfg, { snapshot: dailyPage, agoraMs: 3000 });
+  assert.equal(r.decisao.acao, "clicar");
+  assert.equal(r.decisao.alvo, "play");
+  assert.equal(r.decisao.tela, "daily");
+  assert.match(r.decisao.motivo, /daily challenge/);
+
+  const pano = snapTela({
+    rota: "/challenge/xyz",
+    miniMapaPresente: true,
+    guessPresente: true,
+    texto: "ROUND 0 2 3 4 5 TOTAL 0 GUESS",
+    botoes: [botaoTela("GUESS", 100, 100)],
+  });
+  r = decidirAutoplay(r.estado, cfg, { snapshot: pano, agoraMs: 5000 });
+  assert.equal(r.decisao.tela, "pano");
+  assert.equal(r.decisao.acao, "nada");
+  assert.equal(r.estado.fase, "em-partida");
+  assert.equal(r.estado.filaDesdeMs, null);
+
+  const pos1 = snapTela({
+    rota: "/challenge/xyz",
+    miniMapaPresente: true,
+    guessPresente: false,
+    texto: "ROUND 0 2 3 4 5 TOTAL 0 SCORE 2 NEXT",
+    botoes: [botaoTela("NEXT", 1184, 1000)],
+  });
+  r = decidirAutoplay(r.estado, cfg, { snapshot: pos1, agoraMs: 7000 });
+  assert.equal(r.decisao.acao, "clicar");
+  assert.equal(r.decisao.alvo, "next");
+  assert.equal(r.decisao.tela, "daily");
+
+  const posFinal = snapTela({
+    rota: "/challenge/xyz",
+    miniMapaPresente: true,
+    guessPresente: false,
+    texto: "ROUND 0 2 0 183 14 TOTAL 199 SCORE 14 VIEW RESULTS",
+    botoes: [botaoTela("VIEW RESULTS", 1166, 1000)],
+  });
+  r = decidirAutoplay(r.estado, cfg, { snapshot: posFinal, agoraMs: 9000 });
+  assert.equal(r.decisao.acao, "clicar");
+  assert.equal(r.decisao.alvo, "view-results");
+
+  const resumo = snapTela({
+    rota: "/challenge/xyz",
+    texto: "YOUR SCORE 199 OF 25,000 POINTS + 151 XP You earned a Bronze medal CLAIM REWARD BREAKDOWN NEXT",
+    botoes: [botaoTela("CLAIM REWARD", 500, 600), botaoTela("NEXT", 1184, 1000)],
+  });
+  r = decidirAutoplay(r.estado, cfg, { snapshot: resumo, agoraMs: 11_000 });
+  assert.equal(r.decisao.acao, "parar");
+  assert.equal(r.decisao.motivo, "daily-concluido");
+  assert.equal(r.decisao.tela, "daily");
+  assert.equal(r.estado.fase, "abortado");
+  assert.equal(r.estado.motivoParada, "daily-concluido");
+  assert.equal(r.estado.partidas, 1, "daily concluido conta 1 partida");
+  assert.equal(r.estado.vitorias, 0, "daily nao infla vitorias/derrotas");
+  assert.equal(r.estado.derrotas, 0);
+  const repetido = decidirAutoplay(r.estado, cfg, { snapshot: resumo, agoraMs: 12_000 });
+  assert.equal(repetido.decisao.acao, "parar");
+  assert.equal(repetido.decisao.motivo, "daily-concluido");
+  assert.equal(repetido.estado.partidas, 1, "nao conta duas vezes");
+
+  const concluido = snapTela({
+    rota: "/daily-challenges",
+    texto:
+      "DAILY CHALLENGE TODAY ROUND 0 2 0 183 14 TOTAL 199 What's next: Ready to duel? Play 3 placement duels and see where you rank! PLAY 1 DAYS STREAK",
+    botoes: [botaoTela("PLAY", 1164, 1004, { contexto: "Ready to duel? Play 3 placement duels" })],
+  });
+  const paradoConcluido = decidirAutoplay(estadoAutoplayInicial(), cfg, { snapshot: concluido, agoraMs: 1000 });
+  assert.equal(paradoConcluido.decisao.acao, "parar");
+  assert.equal(paradoConcluido.decisao.motivo, "daily-concluido");
+  assert.equal(paradoConcluido.decisao.alvo, null, "nunca clica PLAY de placement duels");
+
+  const modoErrado = decidirAutoplay(estadoAutoplayInicial(), { ...CFG_AUTO, mode: "solo" }, {
+    snapshot: dailyPage,
+    agoraMs: 1000,
+  });
+  assert.equal(modoErrado.decisao.acao, "parar");
+  assert.equal(modoErrado.decisao.motivo, "modo-nao-suportado");
+
+  const carregando = snapTela({ rota: "/daily-challenges", texto: "DAILY CHALLENGE", botoes: [] });
+  const espera = decidirAutoplay(estadoAutoplayInicial(), cfg, { snapshot: carregando, agoraMs: 1000 });
+  assert.equal(espera.decisao.acao, "esperar");
+});
+
+test("Autoplay A1: falha-fila usa retry/back, recarrega sem botao e para apos limite", () => {
+  const cfg = { ...CFG_AUTO, cooldown_s: 0 };
+  const comBotoes = snapTela({
+    rota: "/steam/quickplay/duels",
+    texto: "Failed to join the matchmaking GO BACK TO TRY AGAIN GO BACK",
+    botoes: [
+      botaoTela("GO BACK TO TRY AGAIN", 300, 500),
+      botaoTela("GO BACK", 700, 500),
+    ],
+  });
+  let r = decidirAutoplay(estadoAutoplayInicial(), cfg, { snapshot: comBotoes, agoraMs: 1000 });
+  assert.equal(r.decisao.tela, "falha-fila");
+  assert.equal(r.decisao.acao, "clicar");
+  assert.equal(r.decisao.alvo, "retry");
+  assert.equal(r.estado.falhaFilaTentativas, 1);
+
+  const semBotoes = snapTela({
+    rota: "/steam/quickplay/duels",
+    texto: "Failed to join the matchmaking",
+    botoes: [],
+  });
+  let estado: EstadoAutoplay = { ...estadoAutoplayInicial(), viuTelaConhecida: true };
+  r = decidirAutoplay(estado, cfg, { snapshot: semBotoes, agoraMs: 1000 });
+  assert.equal(r.decisao.acao, "recarregar");
+  assert.equal(r.decisao.motivo, "falha-fila");
+  assert.equal(r.estado.recargasTentativas, 1);
+  assert.equal(r.estado.falhaFilaTentativas, 1);
+  estado = r.estado;
+  r = decidirAutoplay(estado, cfg, { snapshot: semBotoes, agoraMs: 2000 });
+  assert.equal(r.decisao.acao, "recarregar");
+  assert.equal(r.estado.recargasTentativas, 2);
+  estado = r.estado;
+  r = decidirAutoplay(estado, cfg, { snapshot: semBotoes, agoraMs: 3000 });
+  assert.equal(r.decisao.acao, "parar");
+  assert.equal(r.decisao.motivo, "falha-fila");
+  assert.equal(r.estado.fase, "abortado");
+});
+
+test("Autoplay A1: timeout de fila recarrega 2x, para com fila-timeout e pano zera recuperacao", () => {
+  const cfg = { ...CFG_AUTO, cooldown_s: 0 };
+  const fila = snapTela({
+    rota: "/steam/quickplay/duels",
+    texto: "FINDING A MATCH...",
+    botoes: [],
+  });
+  let r = decidirAutoplay(estadoAutoplayInicial(), cfg, { snapshot: fila, agoraMs: 1000 });
+  assert.equal(r.decisao.acao, "nada");
+  assert.equal(r.estado.fase, "na-fila");
+  assert.equal(r.estado.filaDesdeMs, 1000);
+
+  const quase = decidirAutoplay(r.estado, cfg, { snapshot: fila, agoraMs: 1000 + FILA_TIMEOUT_MS - 1 });
+  assert.equal(quase.decisao.acao, "nada");
+  assert.equal(quase.estado.filaDesdeMs, 1000);
+
+  r = decidirAutoplay(r.estado, cfg, { snapshot: fila, agoraMs: 1000 + FILA_TIMEOUT_MS });
+  assert.equal(r.decisao.acao, "recarregar");
+  assert.equal(r.decisao.motivo, "fila-timeout");
+  assert.equal(r.decisao.tela, "fila");
+  assert.equal(r.estado.recargasTentativas, 1);
+  assert.equal(r.estado.filaDesdeMs, null);
+
+  // Recarga 1: ainda em fila, comeca nova contagem.
+  let t = 1000 + FILA_TIMEOUT_MS + 1000;
+  r = decidirAutoplay(r.estado, cfg, { snapshot: fila, agoraMs: t });
+  assert.equal(r.estado.filaDesdeMs, t);
+  r = decidirAutoplay(r.estado, cfg, { snapshot: fila, agoraMs: t + FILA_TIMEOUT_MS });
+  assert.equal(r.decisao.acao, "recarregar");
+  assert.equal(r.estado.recargasTentativas, 2);
+  t = t + FILA_TIMEOUT_MS + 1000;
+  r = decidirAutoplay(r.estado, cfg, { snapshot: fila, agoraMs: t });
+  r = decidirAutoplay(r.estado, cfg, { snapshot: fila, agoraMs: t + FILA_TIMEOUT_MS });
+  assert.equal(r.decisao.acao, "parar");
+  assert.equal(r.decisao.motivo, "fila-timeout");
+  assert.equal(r.estado.motivoParada, "fila-timeout");
+
+  // WS emFila tambem respeita o timeout.
+  const wsEstourado: EstadoAutoplay = {
+    ...estadoAutoplayInicial(),
+    viuTelaConhecida: true,
+    recargasTentativas: MAX_RECARGAS,
+    filaDesdeMs: 1000,
+  };
+  const ws = decidirAutoplay(wsEstourado, cfg, {
+    snapshot: snapResultado("VICTORY"),
+    gameState: { emFila: true },
+    agoraMs: 1000 + FILA_TIMEOUT_MS,
+  });
+  assert.equal(ws.decisao.acao, "parar");
+  assert.equal(ws.decisao.motivo, "fila-timeout");
+
+  // Pano em andamento zera contadores de recuperacao.
+  const recuperando: EstadoAutoplay = {
+    ...estadoAutoplayInicial(),
+    viuTelaConhecida: true,
+    recargasTentativas: 2,
+    falhaFilaTentativas: 3,
+    filaDesdeMs: 500,
+  };
+  const pano = decidirAutoplay(recuperando, cfg, {
+    snapshot: snapTela({ guessPresente: true }),
+    agoraMs: 2000,
+  });
+  assert.equal(pano.estado.recargasTentativas, 0);
+  assert.equal(pano.estado.falhaFilaTentativas, 0);
+  assert.equal(pano.estado.filaDesdeMs, null);
+});
+
+test("Autoplay A1: tela travada recarrega ate 2x e para com tela-travada", () => {
+  const cfg = { ...CFG_AUTO, cooldown_s: 0 };
+  const lobby = snapLobby();
+  let r = decidirAutoplay(estadoAutoplayInicial(), cfg, { snapshot: lobby, agoraMs: 1000 });
+  assert.equal(r.decisao.acao, "clicar");
+  assert.equal(r.estado.telaAtual, "lobby");
+  assert.equal(r.estado.telaDesdeMs, 1000);
+
+  const antes = decidirAutoplay(r.estado, cfg, { snapshot: lobby, agoraMs: 1000 + TELA_TRAVADA_MS - 1 });
+  assert.notEqual(antes.decisao.acao, "recarregar");
+
+  r = decidirAutoplay(r.estado, cfg, { snapshot: lobby, agoraMs: 1000 + TELA_TRAVADA_MS });
+  assert.equal(r.decisao.acao, "recarregar");
+  assert.equal(r.decisao.motivo, "tela-travada");
+  assert.equal(r.estado.recargasTentativas, 1);
+  assert.equal(r.estado.telaAtual, null);
+  assert.equal(r.estado.telaDesdeMs, null);
+
+  let t = 1000 + TELA_TRAVADA_MS + 1000;
+  r = decidirAutoplay(r.estado, cfg, { snapshot: lobby, agoraMs: t });
+  assert.equal(r.decisao.acao, "clicar");
+  assert.equal(r.estado.telaDesdeMs, t);
+  r = decidirAutoplay(r.estado, cfg, { snapshot: lobby, agoraMs: t + TELA_TRAVADA_MS });
+  assert.equal(r.decisao.acao, "recarregar");
+  assert.equal(r.estado.recargasTentativas, 2);
+
+  t = t + TELA_TRAVADA_MS + 1000;
+  r = decidirAutoplay(r.estado, cfg, { snapshot: lobby, agoraMs: t });
+  r = decidirAutoplay(r.estado, cfg, { snapshot: lobby, agoraMs: t + TELA_TRAVADA_MS });
+  assert.equal(r.decisao.acao, "parar");
+  assert.equal(r.decisao.motivo, "tela-travada");
+  assert.equal(r.estado.fase, "abortado");
+
+  // daily concluido para na hora (nao espera timeout de tela travada).
+  const concluido = snapTela({
+    rota: "/daily-challenges",
+    texto: "YOUR SCORE 199 OF 25,000 POINTS Ready to duel? Play 3 placement duels",
+    botoes: [botaoTela("PLAY", 100, 100)],
+  });
+  const daily = decidirAutoplay(
+    { ...estadoAutoplayInicial(), telaAtual: "daily", telaDesdeMs: 0 },
+    { ...CFG_AUTO, mode: "daily" },
+    { snapshot: concluido, agoraMs: 1000 },
+  );
+  assert.equal(daily.decisao.acao, "parar");
+  assert.equal(daily.decisao.motivo, "daily-concluido");
+});
+
+test("Autoplay A1: persistencia dos campos de recuperacao e resumo", () => {
+  const agora = 2_000_000_000;
+  const base = estadoAutoplayInicial();
+  assert.equal(base.falhaFilaTentativas, 0);
+  assert.equal(base.filaDesdeMs, null);
+  assert.equal(base.telaAtual, null);
+  assert.equal(base.telaDesdeMs, null);
+  assert.equal(base.recargasTentativas, 0);
+  const sujo: EstadoAutoplay = {
+    ...base,
+    fase: "na-fila",
+    falhaFilaTentativas: 3,
+    filaDesdeMs: agora - 1000,
+    telaAtual: "fila",
+    telaDesdeMs: agora - 1000,
+    recargasTentativas: 2,
+  };
+  const salvo = serializarEstadoAutoplay(sujo, agora);
+  assert.equal(salvo.estado.falhaFilaTentativas, 3);
+  assert.equal(salvo.estado.filaDesdeMs, agora - 1000);
+  assert.equal(salvo.estado.telaAtual, "fila");
+  assert.equal(salvo.estado.telaDesdeMs, agora - 1000);
+  assert.equal(salvo.estado.recargasTentativas, 2);
+  const restaurado = restaurarEstadoAutoplay(salvo, agora + 1000);
+  assert.equal(restaurado.falhaFilaTentativas, 0);
+  assert.equal(restaurado.filaDesdeMs, null);
+  assert.equal(restaurado.telaAtual, null);
+  assert.equal(restaurado.telaDesdeMs, null);
+  assert.equal(restaurado.recargasTentativas, 0);
+  const resumo = resumoAutoplay(sujo);
+  assert.equal(resumo.falhaFilaTentativas, 3);
+  assert.equal(resumo.filaDesdeMs, agora - 1000);
+  assert.equal(resumo.telaAtual, "fila");
+  assert.equal(resumo.telaDesdeMs, agora - 1000);
+  assert.equal(resumo.recargasTentativas, 2);
 });
 
 test("SessaoHumanizada: janela de horario, cansaco e restauracao do dia", () => {

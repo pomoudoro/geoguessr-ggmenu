@@ -28,7 +28,7 @@ export const USO_HOST = `Uso: node dist/host/node-cdp/cli.js [opcoes]
   --human-profile <p>        perfil auto|move|nomove|nmpz (default auto)
   --probe / --no-probe       sonda de modo: grava WS/DOM/transicoes em probe-*.jsonl
   --autoplay / --no-autoplay Autoplay Quickplay: fila/ready/requeue (default: desligado)
-  --autoplay-mode <m>        solo|team (default solo)
+  --autoplay-mode <m>        solo|team|daily|competitive (default solo)
   --autoplay-requeue / --no-autoplay-requeue  requeue pos-partida (default: ligado)
   --autoplay-max-hour <n>    teto de partidas por hora, 1..60 (default 10)
   --autoplay-cooldown-s <n>  cooldown entre partidas em s, 0..900 (default 60)
@@ -327,7 +327,7 @@ export function parseArgsHost(argv) {
                 const v = pegar();
                 if (v === null)
                     return { ok: false, erro: "faltou valor para --autoplay-mode" };
-                if (v !== "solo" && v !== "team") {
+                if (v !== "solo" && v !== "team" && v !== "daily" && v !== "competitive") {
                     return { ok: false, erro: `--autoplay-mode invalido: ${v}` };
                 }
                 args.autoplayMode = v;

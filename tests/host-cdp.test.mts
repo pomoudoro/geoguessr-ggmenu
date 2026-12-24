@@ -633,6 +633,7 @@ test("expressoes HUMAN/PLAY: config com human, game state, pausa e sintaxe da so
   assert.ok(sonda.includes("getBoundingClientRect"));
   assert.ok(sonda.includes("guessPresente"));
   assert.ok(sonda.includes("miniMapaPresente"));
+  assert.ok(sonda.includes("esperaTeammate"));
   assert.ok(sonda.includes("contexto"));
   assert.ok(sonda.includes("ok: true"));
   assert.ok(sonda.includes("ok: false"));
@@ -675,6 +676,7 @@ test("expressoes HUMAN/PLAY: config com human, game state, pausa e sintaxe da so
     botoes: Array<{ texto: string; x: number; y: number; largura: number; altura: number }>;
   };
   assert.equal(bruto.ok, true);
+  assert.equal((bruto as { esperaTeammate?: boolean }).esperaTeammate, false);
   assert.equal(bruto.botoes.length, 1);
   assert.equal(bruto.botoes[0]?.texto, "Play again");
   assert.equal(bruto.botoes[0]?.x, 1326);
@@ -796,6 +798,10 @@ test("parseArgsHost: flags de probe/human/autoplay (defaults desligados)", () =>
   const religa = parseArgsHost(["--no-autoplay-requeue", "--autoplay-requeue"]);
   assert.equal(religa.ok, true);
   if (religa.ok) assert.equal(religa.args.autoplayRequeue, true);
+  const daily = parseArgsHost(["--autoplay", "--autoplay-mode", "daily"]);
+  assert.equal(daily.ok, true);
+  if (daily.ok) assert.equal(daily.args.autoplayMode, "daily");
+  assert.ok(USO_HOST.includes("solo|team|daily"), "ajuda cita modo daily");
   for (const invalido of [
     ["--human-profile", "x"], ["--human-profile"], ["--autoplay-mode", "x"], ["--autoplay-mode"],
     ["--autoplay-max-hour", "0"], ["--autoplay-max-hour", "61"], ["--autoplay-max-hour", "abc"],

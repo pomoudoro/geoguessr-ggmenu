@@ -979,6 +979,10 @@ test("PRESETS: Legit, Auto-pin e Autoplay solo espelham os iniciadores", () => {
 
   const time = aplicarPatch(solo, { "play.mode": "team" });
   assert.equal(detectarPreset(time), null);
+  const daily = aplicarPatch(solo, { "play.mode": "daily" });
+  assert.equal(daily.play.mode, "daily");
+  assert.equal(detectarPreset(daily), null);
+  assert.equal(aplicarPatch(solo, { "play.mode": "x" }).play.mode, "solo");
   // Ajuste de automacao/emoji fora do patch vira Personalizado; mapa/atalho nao descaracteriza.
   assert.equal(detectarPreset(aplicarPatch(legit, { "custom.on": true })), null);
   assert.equal(detectarPreset(aplicarPatch(auto, { "play.on": true })), null);

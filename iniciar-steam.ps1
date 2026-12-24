@@ -8,6 +8,7 @@ param(
   [string]$AutoLegitMode = 'vitorias',
   [int]$AutoLegitCada = 3,
   [switch]$Team,
+  [switch]$Daily,
   [switch]$NoMove,
   [switch]$NMPZ,
   [switch]$SomenteOverlay,
@@ -31,6 +32,7 @@ if ($Help) {
   Write-Host '  -AutoLegitCada <n> tamanho do ciclo do modo legit, 1..20 (default 3)'
   Write-Host '  -AutoPin          perfil Auto-pin: auto-pin + GUESS + humanizer, sem autoplay'
   Write-Host '  -Team             perfil Autoplay Team Duels 2v2: igual ao -Auto com fila Quickplay team (legit nao age no team)'
+  Write-Host '  -Daily            perfil Autoplay Daily Challenge gratis: auto-pin + humanizer + Daily do dia; para sozinho ao concluir'
   Write-Host '  -NoMove           adapta para rodadas No Move: desliga only_move e usa humanizer perfil nomove (implica Auto-pin)'
   Write-Host '  -NMPZ             adapta para rodadas NMPZ: desliga only_move e usa humanizer perfil nmpz (implica Auto-pin)'
   Write-Host '  -SomenteOverlay   alias do perfil padrao Legit (compatibilidade; nao arma auto-pin/human)'
@@ -50,6 +52,7 @@ if ($Help) {
   Write-Host '  -AutoLegit (iniciar-steam-auto-legit.bat) Autoplay solo + modo legit: cede 1 partida por ciclo'
   Write-Host '                                      (3 vitorias por padrao) com palpites errados a 1500-4500 km; humanizer/mouse/GUESS normais.'
   Write-Host '  -Team (iniciar-steam-team.bat)      Autoplay team: igual ao -Auto com fila Quickplay Team Duels 2v2.'
+  Write-Host '  -Daily (iniciar-steam-daily.bat)    Autoplay Daily: joga o Daily Challenge gratuito do dia (5 rodadas) e para ao concluir.'
   Write-Host ''
   Write-Host 'Comando base do host: --port <n> --no-onde; -AutoPin/-Auto somam --auto-pin --auto-submit --human --human-profile auto.'
   Write-Host 'Modos fora do Quickplay (ranked/competitive/battle royale) param o autoplay com motivo em vez de clicar as cegas.'
@@ -117,10 +120,10 @@ if ([string]::IsNullOrWhiteSpace($JogoExe)) {
 }
 
 # Argumentos do host
-$perfilAuto = $Auto -or $AutoLegit -or $Team
+$perfilAuto = $Auto -or $AutoLegit -or $Team -or $Daily
 $modoMovimento = 'auto'
 if ($NMPZ) { $modoMovimento = 'nmpz' } elseif ($NoMove) { $modoMovimento = 'nomove' }
-$modoAutoplay = if ($Team) { 'team' } else { 'solo' }
+$modoAutoplay = if ($Team) { 'team' } elseif ($Daily) { 'daily' } else { 'solo' }
 $hostArgs = @($cli, '--port', "$Porta", '--no-onde')
 if ($perfilAuto -or $AutoPin -or $NoMove -or $NMPZ) {
   $hostArgs += @('--auto-pin', '--auto-submit', '--human', '--human-profile', $modoMovimento)

@@ -64,6 +64,8 @@
     "ui.autoplayOn": ["Autoplay ligado \xB7 modo {modo}", "Autoplay on \xB7 mode {modo}"],
     "ui.modoSolo": ["solo", "solo"],
     "ui.modoTeam": ["team (2v2)", "team (2v2)"],
+    "ui.modoDaily": ["daily", "daily"],
+    "ui.modoCompetitive": ["competitive (ranqueado)", "competitive (ranked)"],
     "ui.requeue": ["requeue {v}", "requeue {v}"],
     "ui.maxHora": ["m\xE1x {n}/h", "max {n}/h"],
     "ui.cooldown": ["cooldown {n}s", "cooldown {n}s"],
@@ -76,6 +78,8 @@
     "ui.vitorias": ["vit\xF3rias", "wins"],
     "ui.partidas": ["partidas", "matches"],
     "ui.ignoradoTeam": [" (ignorado no team)", " (ignored in team)"],
+    "ui.ignoradoDaily": [" (ignorado no daily)", " (ignored in daily)"],
+    "ui.ignoradoCompetitive": [" (ignorado no competitive)", " (ignored in competitive)"],
     "ui.ciclo": ["ciclo {atual}/{total} \xB7 cedidas {cedidas}", "cycle {atual}/{total} \xB7 ceded {cedidas}"],
     "ui.proximaCedida": ["pr\xF3xima cedida", "next ceded"],
     "ui.pausadoF7": ["PAUSADO (F7)", "PAUSED (F7)"],
@@ -258,10 +262,10 @@
       "Humaniza timing, offset, mouse e gestos \u2014 s\xF3 age com auto-pin/GUESS ligados. Desligado no Legit.",
       "Humanizes timing, offset, mouse and gestures \u2014 only acts with auto-pin/GUESS on. Off in Legit."
     ],
-    "intro.play.titulo": ["Autoplay Quickplay", "Quickplay Autoplay"],
+    "intro.play.titulo": ["Autoplay Quickplay e Daily", "Quickplay and Daily Autoplay"],
     "intro.play.descricao": [
-      "Entra na fila solo ou team, confirma a partida e repete com guardrails. Desligado no Legit.",
-      "Joins the solo or team queue, confirms the match and repeats with guardrails. Off in Legit."
+      "Entra na fila solo ou team, joga o Daily Challenge gratuito e repete com guardrails. Desligado no Legit.",
+      "Joins the solo or team queue, plays the free Daily Challenge and repeats with guardrails. Off in Legit."
     ],
     "intro.custom.titulo": ["Emojis no chat", "Chat emojis"],
     "intro.custom.descricao": [
@@ -439,7 +443,7 @@
     "human.actions": "Performs pan/zoom/drag in Street View according to the round type.",
     "human.max_daily": "Maximum matches per day with the humanizer on (1-200).",
     "play.on": "Turns on Autoplay Quickplay in the Core; the host must be started with --autoplay (-Auto) for the queue to run.",
-    "play.mode": "Queue mode: solo (solo Quickplay) or team (Team Duels 2v2).",
+    "play.mode": "Queue mode: solo (solo Quickplay), team (Team Duels 2v2), daily (free Daily Challenge, once a day) or competitive (ranked Duels, opt-in, 3 duels with PLAY NEXT DUEL).",
     "play.requeue": "After the result screen, waits for the cooldown and clicks Play again.",
     "play.max_hour": "Cap of matches finished in the last hour; when reached, stops with limite-hora.",
     "play.cooldown_s": "Wait in seconds after a new result screen before requeueing.",
@@ -465,7 +469,7 @@
     "loc.source": { "keyless-rpc": "Keyless (automatic)", manual: "Manual", cache: "Cache only" },
     "map.style": { pin: "Pin", circle: "Circle", crosshair: "Crosshair" },
     "human.perfil": { auto: "Automatic", move: "Move", nomove: "No Move", nmpz: "NMPZ" },
-    "play.mode": { solo: "Solo", team: "Team (2v2)" },
+    "play.mode": { solo: "Solo", team: "Team (2v2)", daily: "Daily", competitive: "Competitive" },
     "play.legit_mode": { vitorias: "Wins", partidas: "Matches" },
     "custom.mode": { espelhar: "Mirror opponent", gg: "GG", aleatorio: "Random" }
   };
@@ -518,7 +522,7 @@
   var FONTES_UI = ["keyless-rpc", "manual", "cache"];
   var ESTILOS_MAPA = ["pin", "circle", "crosshair"];
   var PERFIS_HUMANO = ["auto", "move", "nomove", "nmpz"];
-  var MODOS_AUTOPLAY_CORE = ["solo", "team"];
+  var MODOS_AUTOPLAY_CORE = ["solo", "team", "daily", "competitive"];
   var MODOS_LEGIT_CORE = ["vitorias", "partidas"];
   var MODOS_CUSTOM = ["espelhar", "gg", "aleatorio"];
   var CONFIG_PADRAO = {
@@ -666,7 +670,7 @@
     mapa: "projecao Web Mercator local; distancia haversine; sem tiles/rede",
     auto: "defaults desligados; only_move exige modo move; validacao no servidor",
     human: "perfis move/nomove/nmpz: offset 20-400 m + cauda rara, timing 1.5-6 s, mouse Bezier, pan/zoom/drag",
-    play: "Quickplay solo/team: fila, ready-check, requeue com cooldown, teto por hora e parada por derrotas; modo legit cede 1 partida por ciclo (N vitorias ou N partidas); F7 pausa",
+    play: "Quickplay solo/team + Daily Challenge: fila, ready-check, requeue com cooldown, teto por hora e parada por derrotas; recupera falha de fila, timeout e tela travada; modo legit cede 1 partida por ciclo (N vitorias ou N partidas); F7 pausa",
     custom: "emojis no chat da partida: espelhar o oponente, mandar GG ou aleatorio; nunca durante pressa/emergencia",
     meta: "dados locais de estudo (sem rede); tiers S/A/B/C sao referencia rapida, nao regra absoluta",
     diag: "4 versoes medidas; asar sha256; export JSONL do historico",
@@ -1777,7 +1781,7 @@
     "human.actions": "Faz pan/zoom/drag no street view conforme o tipo de rodada.",
     "human.max_daily": "Limite de partidas por dia com o humanizer ligado (1\u2013200).",
     "play.on": "Liga o Autoplay Quickplay no Core; o host precisa ser iniciado com --autoplay (-Auto) para a fila rodar.",
-    "play.mode": "Modo da fila: solo (Quickplay solo) ou team (Team Duels 2v2).",
+    "play.mode": "Modo da fila: solo (Quickplay solo), team (Team Duels 2v2), daily (Daily Challenge gratis, uma vez por dia) ou competitive (Duels ranqueados, opt-in, 3 duelos com PLAY NEXT DUEL).",
     "play.requeue": "Ap\xF3s a tela de resultado, espera o cooldown e clica em Play again.",
     "play.max_hour": "Teto de partidas conclu\xEDdas na \xFAltima hora; ao atingir, para com limite-hora.",
     "play.cooldown_s": "Espera em segundos ap\xF3s uma nova tela de resultado antes do requeue.",
@@ -2683,7 +2687,7 @@
     "loc.source": { "keyless-rpc": "Keyless (autom\xE1tico)", manual: "Manual", cache: "Somente cache" },
     "map.style": { pin: "Pin", circle: "C\xEDrculo", crosshair: "Mira" },
     "human.perfil": { auto: "Autom\xE1tico", move: "Move", nomove: "No Move", nmpz: "NMPZ" },
-    "play.mode": { solo: "Solo", team: "Team (2v2)" },
+    "play.mode": { solo: "Solo", team: "Team (2v2)", daily: "Daily", competitive: "Competitive" },
     "play.legit_mode": { vitorias: "Vit\xF3rias", partidas: "Partidas" },
     "custom.mode": { espelhar: "Espelhar oponente", gg: "GG", aleatorio: "Aleat\xF3rio" }
   };
@@ -3695,9 +3699,8 @@
       if (playEl) {
         const partes = [];
         if (config.play.on) {
-          partes.push(
-            tt(lang, "ui.autoplayOn", { modo: config.play.mode === "team" ? tt(lang, "ui.modoTeam") : tt(lang, "ui.modoSolo") })
-          );
+          const modoTexto = config.play.mode === "team" ? tt(lang, "ui.modoTeam") : config.play.mode === "daily" ? tt(lang, "ui.modoDaily") : config.play.mode === "competitive" ? tt(lang, "ui.modoCompetitive") : tt(lang, "ui.modoSolo");
+          partes.push(tt(lang, "ui.autoplayOn", { modo: modoTexto }));
           partes.push(tt(lang, "ui.requeue", { v: config.play.requeue ? tt(lang, "ui.sim") : tt(lang, "ui.nao") }));
           partes.push(tt(lang, "ui.maxHora", { n: config.play.max_hour }));
           partes.push(tt(lang, "ui.cooldown", { n: config.play.cooldown_s }));
@@ -3706,7 +3709,7 @@
           );
           if (config.play.legit) {
             const unidade = config.play.legit_mode === "partidas" ? tt(lang, "ui.partidas") : tt(lang, "ui.vitorias");
-            const sufixo = config.play.mode === "team" ? tt(lang, "ui.ignoradoTeam") : "";
+            const sufixo = config.play.mode === "team" ? tt(lang, "ui.ignoradoTeam") : config.play.mode === "daily" ? tt(lang, "ui.ignoradoDaily") : config.play.mode === "competitive" ? tt(lang, "ui.ignoradoCompetitive") : "";
             partes.push(tt(lang, "ui.legitResumo", { n: config.play.legit_cada, unidade, sufixo }));
             if (host2) {
               partes.push(

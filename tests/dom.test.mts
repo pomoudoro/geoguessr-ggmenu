@@ -637,6 +637,12 @@ test("interpretarSetasPano/montarExpressaoSetasPano: le setas Go do Street View 
   const expr = montarExpressaoSetasPano();
   assert.match(expr, /path\[role="button"\]/);
   assert.match(expr, /Go /);
+  // Setas do Street View: o centro do rect pode cair fora do path (svg com
+  // pointer-events:none e setas sobrepostas); o ponto de clique e validado
+  // com elementFromPoint e, se preciso, calculado ao longo do path (CTM).
+  assert.match(expr, /elementFromPoint/);
+  assert.match(expr, /getPointAtLength/);
+  assert.match(expr, /getScreenCTM/);
   assert.deepEqual(
     interpretarSetasPano('[{"label":"Go North, Wingfield St","x":900,"y":772},{"label":"Go Southwest, 5","x":900,"y":822}]'),
     [

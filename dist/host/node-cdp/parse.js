@@ -481,9 +481,24 @@ export function montarExpressaoSondaTela(opcoes = {}) {
       }
       const desabilitado = el.disabled === true || el.getAttribute("aria-disabled") === "true" || el.hasAttribute("disabled");
       const testid = el.getAttribute("data-testid");
-      botoes.push({ texto, x: r.left, y: r.top, largura: r.width, altura: r.height, desabilitado, testid, contexto });
+      const href = el.getAttribute("href") || "";
+      botoes.push({ texto, x: r.left, y: r.top, largura: r.width, altura: r.height, desabilitado, testid, contexto, href });
     }
     const textoPagina = norm(document.body ? document.body.innerText : "").slice(0, 4000);
+    // Overlay "Waiting for teammate" realmente na frente (Team Duels): o
+    // resultado/partida por baixo pode continuar no DOM com VICTORY/Play again.
+    let esperaTeammate = false;
+    try {
+      const waits = document.querySelectorAll('[class*="_waitingMessage_"]');
+      for (const el of waits) {
+        const wr = el.getBoundingClientRect();
+        if (wr.width < 4 || wr.height < 4) continue;
+        const wcs = getComputedStyle(el);
+        if (wcs.display === "none" || wcs.visibility === "hidden" || Number(wcs.opacity) === 0) continue;
+        const wtop = document.elementFromPoint(wr.left + wr.width / 2, wr.top + wr.height / 2);
+        if (wtop && (wtop === el || el.contains(wtop))) { esperaTeammate = true; break; }
+      }
+    } catch (e) { esperaTeammate = false; }
     const alvoGuess = String(${guessTexto}).toUpperCase();
     const guessPresente = botoes.some((b) => norm(b.texto).toUpperCase() === alvoGuess) || !!document.querySelector('[data-testid="guess-button"]');
     const miniMapaPresente = !!document.querySelector("div.gm-style canvas");
@@ -500,9 +515,9 @@ export function montarExpressaoSondaTela(opcoes = {}) {
         if (mt) { timerRodada = { texto: tt, restanteS: Number(mt[1]) * 60 + Number(mt[2]) }; break; }
       }
     } catch (e) { timerRodada = null; }
-    return { ok: true, href: String(location.href || ""), titulo: String(document.title || ""), texto: textoPagina, botoes, guessPresente, miniMapaPresente, timerRodada, corePresente: !!(window.__GG_CORE__), overlayPresente: !!document.getElementById("gg-core-root"), viewport: { width: window.innerWidth || 0, height: window.innerHeight || 0 }, agoraMs: Date.now() };
+    return { ok: true, href: String(location.href || ""), titulo: String(document.title || ""), texto: textoPagina, botoes, guessPresente, miniMapaPresente, esperaTeammate, timerRodada, corePresente: !!(window.__GG_CORE__), overlayPresente: !!document.getElementById("gg-core-root"), viewport: { width: window.innerWidth || 0, height: window.innerHeight || 0 }, agoraMs: Date.now() };
   } catch (e) {
-    return { ok: false, href: "", titulo: "", texto: "", botoes: [], guessPresente: false, miniMapaPresente: false, timerRodada: null, corePresente: false, overlayPresente: false, viewport: null, agoraMs: null };
+    return { ok: false, href: "", titulo: "", texto: "", botoes: [], guessPresente: false, miniMapaPresente: false, esperaTeammate: false, timerRodada: null, corePresente: false, overlayPresente: false, viewport: null, agoraMs: null };
   } })()`;
 }
 /** Expressao leve (sem varrer botoes) que le apenas o timer pos-palpite visivel. */

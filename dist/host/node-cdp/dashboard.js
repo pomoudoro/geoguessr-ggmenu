@@ -432,6 +432,8 @@ export function gerarDashboardHtml(dados) {
             <select data-hub-campo="mode">
               <option value="solo">solo</option>
               <option value="team">team</option>
+              <option value="daily">daily</option>
+              <option value="competitive">competitive</option>
             </select>
           </label>
           <label>Perfil humano
@@ -892,7 +894,7 @@ export function validarPatchConfigHub(dados) {
         const p = {};
         const erro = primeiroErro([
             lerBooleano(o, "on", p),
-            lerEnumerado(o, "mode", ["solo", "team"], p),
+            lerEnumerado(o, "mode", ["solo", "team", "daily", "competitive"], p),
             lerBooleano(o, "requeue", p),
             lerInteiro(o, "max_hour", 1, 60, p),
             lerInteiro(o, "cooldown_s", 0, 900, p),

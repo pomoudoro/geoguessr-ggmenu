@@ -203,7 +203,13 @@ class HostSteam {
         this.#probeAtivo = opcoes.probe === true;
         this.#autoplayConfig = normalizarConfigAutoplay({
             on: opcoes.autoplay === true,
-            mode: opcoes.autoplayMode === "team" ? "team" : "solo",
+            mode: opcoes.autoplayMode === "team"
+                ? "team"
+                : opcoes.autoplayMode === "daily"
+                    ? "daily"
+                    : opcoes.autoplayMode === "competitive"
+                        ? "competitive"
+                        : "solo",
             requeue: opcoes.autoplayRequeue !== false,
             max_hour: opcoes.autoplayMaxHour,
             cooldown_s: opcoes.autoplayCooldownS,
@@ -3512,6 +3518,7 @@ class HostSteam {
             }
             if (res.estado.fase !== faseAntes ||
                 d.acao === "clicar" ||
+                d.acao === "recarregar" ||
                 d.acao === "parar" ||
                 d.resultadoRegistrado !== null ||
                 paradaSessao !== null) {
@@ -3590,6 +3597,45 @@ class HostSteam {
                         esperaMs: Math.max(0, this.#autoplayEstado.bloqueioAteMs - Date.now()),
                     });
                 }
+                mudouEstadoPersistido = true;
+            }
+            else if (d.acao === "recarregar" && !this.#autoplayFinalizado) {
+                const sessao = this.#sessaoAtual();
+                const cdp = this.#cdp;
+                let ok = false;
+                let via = null;
+                if (cdp !== null && sessao !== null) {
+                    try {
+                        if (sessao.type === "iframe") {
+                            // Page.reload so funciona no target top-level; o jogo fica num
+                            // iframe, entao recarrega via Runtime.evaluate no proprio iframe.
+                            await cdp.enviar("Runtime.evaluate", { expression: "(() => { location.reload(); return true; })()", returnByValue: true }, sessao.sessionId);
+                            via = "runtime-reload";
+                        }
+                        else {
+                            await cdp.enviar("Page.reload", { ignoreCache: false }, sessao.sessionId);
+                            via = "page-reload";
+                        }
+                        ok = true;
+                    }
+                    catch (erro) {
+                        this.#log("error", { onde: "autoplay-reload", motivo: mensagem(erro) });
+                    }
+                }
+                if (!ok) {
+                    const r = await this.#avaliar("(() => { location.reload(); return true; })()", true);
+                    ok = r.ok;
+                    if (ok)
+                        via = "runtime-reload";
+                }
+                this.#invalidarContexto();
+                this.#logSeparado("autoplay", "recarga", {
+                    motivo: d.motivo,
+                    tela: d.tela,
+                    ok,
+                    via,
+                    sessao: sessao?.sessionId.slice(0, 8) ?? null,
+                });
                 mudouEstadoPersistido = true;
             }
             else if (d.acao === "parar") {

@@ -64,7 +64,7 @@ const ROTULOS_OPCOES = {
     "loc.source": { "keyless-rpc": "Keyless (automático)", manual: "Manual", cache: "Somente cache" },
     "map.style": { pin: "Pin", circle: "Círculo", crosshair: "Mira" },
     "human.perfil": { auto: "Automático", move: "Move", nomove: "No Move", nmpz: "NMPZ" },
-    "play.mode": { solo: "Solo", team: "Team (2v2)" },
+    "play.mode": { solo: "Solo", team: "Team (2v2)", daily: "Daily", competitive: "Competitive" },
     "play.legit_mode": { vitorias: "Vitórias", partidas: "Partidas" },
     "custom.mode": { espelhar: "Espelhar oponente", gg: "GG", aleatorio: "Aleatório" },
 };
@@ -1135,7 +1135,14 @@ export function criarUi(doc, acoes, configInicial) {
         if (playEl) {
             const partes = [];
             if (config.play.on) {
-                partes.push(tt(lang, "ui.autoplayOn", { modo: config.play.mode === "team" ? tt(lang, "ui.modoTeam") : tt(lang, "ui.modoSolo") }));
+                const modoTexto = config.play.mode === "team"
+                    ? tt(lang, "ui.modoTeam")
+                    : config.play.mode === "daily"
+                        ? tt(lang, "ui.modoDaily")
+                        : config.play.mode === "competitive"
+                            ? tt(lang, "ui.modoCompetitive")
+                            : tt(lang, "ui.modoSolo");
+                partes.push(tt(lang, "ui.autoplayOn", { modo: modoTexto }));
                 partes.push(tt(lang, "ui.requeue", { v: config.play.requeue ? tt(lang, "ui.sim") : tt(lang, "ui.nao") }));
                 partes.push(tt(lang, "ui.maxHora", { n: config.play.max_hour }));
                 partes.push(tt(lang, "ui.cooldown", { n: config.play.cooldown_s }));
@@ -1144,7 +1151,13 @@ export function criarUi(doc, acoes, configInicial) {
                     : tt(lang, "ui.semParadaDerrotas"));
                 if (config.play.legit) {
                     const unidade = config.play.legit_mode === "partidas" ? tt(lang, "ui.partidas") : tt(lang, "ui.vitorias");
-                    const sufixo = config.play.mode === "team" ? tt(lang, "ui.ignoradoTeam") : "";
+                    const sufixo = config.play.mode === "team"
+                        ? tt(lang, "ui.ignoradoTeam")
+                        : config.play.mode === "daily"
+                            ? tt(lang, "ui.ignoradoDaily")
+                            : config.play.mode === "competitive"
+                                ? tt(lang, "ui.ignoradoCompetitive")
+                                : "";
                     partes.push(tt(lang, "ui.legitResumo", { n: config.play.legit_cada, unidade, sufixo }));
                     if (host) {
                         partes.push(tt(lang, "ui.ciclo", {

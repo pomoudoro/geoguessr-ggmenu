@@ -570,10 +570,10 @@ export function planejarAcoesPano(
   if (qtd === 1) {
     const r = rng01(aleatorio);
     if (r < 0.2) adicionarScan();
-    else if (r < 0.36) acoes.push(acaoDragLeve(aleatorio));
-    else if (r < 0.56) acoes.push(acaoZoom(aleatorio, 0.5));
-    else if (r < 0.72) acoes.push(acaoZoomOut(aleatorio));
-    else if (r < 0.88) adicionarAndar();
+    else if (r < 0.34) acoes.push(acaoDragLeve(aleatorio));
+    else if (r < 0.52) acoes.push(acaoZoom(aleatorio, 0.5));
+    else if (r < 0.66) acoes.push(acaoZoomOut(aleatorio));
+    else if (r < 0.86) adicionarAndar();
     else acoes.push(acaoPan(aleatorio));
     return aplicarMicroPausas(acoes, aleatorio);
   }
@@ -595,13 +595,13 @@ export function planejarAcoesPano(
 
   while (acoes.length < qtd) {
     const r = rng01(aleatorio);
-    if (r < 0.12 && !temScan) {
+    if (r < 0.1 && !temScan) {
       adicionarScan();
-    } else if (r < 0.36) {
+    } else if (r < 0.28) {
       acoes.push(acaoDragLeve(aleatorio));
-    } else if (r < 0.54) {
+    } else if (r < 0.44) {
       acoes.push(acaoZoomOut(aleatorio));
-    } else if (r < 0.74 && !temAndar) {
+    } else if (r < 0.72 && !temAndar) {
       adicionarAndar();
     } else if (r < 0.88) {
       acoes.push(acaoDrag(aleatorio));

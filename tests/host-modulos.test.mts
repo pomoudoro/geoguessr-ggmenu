@@ -337,6 +337,9 @@ test("hub: allow-list, validacao pura e patch de config estrito", () => {
   assert.equal(validarPatchConfigHub({ preset: "outro" }).ok, false);
   assert.equal(validarPatchConfigHub({ play: "x" }).ok, false);
   assert.equal(validarPatchConfigHub({ play: { mode: "duo" } }).ok, false);
+  const daily = validarPatchConfigHub({ play: { mode: "daily" } });
+  assert.equal(daily.ok, true);
+  if (daily.ok) assert.equal(daily.patch.play?.mode, "daily");
   assert.equal(validarPatchConfigHub({ play: { legit_cada: 0 } }).ok, false);
   assert.equal(validarPatchConfigHub({ play: { legit_cada: 21 } }).ok, false);
   assert.equal(validarPatchConfigHub({ play: { legit_cada: 1.5 } }).ok, false);

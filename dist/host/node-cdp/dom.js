@@ -19,16 +19,41 @@ import { limitarPausaPrazo, podeAcaoOpcional, RESERVA_EXECUTOR_FINAL_MS, } from 
 export function montarExpressaoSetasPano() {
     return `(() => {
     const out = [];
+    const acerta = (p, x, y) => {
+      const el = document.elementFromPoint(x, y);
+      return el === p || (el !== null && p.contains(el));
+    };
     for (const p of document.querySelectorAll('path[role="button"][aria-label]')) {
       const label = String(p.getAttribute('aria-label') || '').trim();
       if (!label.startsWith('Go ')) continue;
       const r = p.getBoundingClientRect();
       if (r.width < 8 || r.height < 8) continue;
-      out.push({
-        label: label.slice(0, 80),
-        x: Math.round(r.x + r.width / 2),
-        y: Math.round(r.y + r.height / 2),
-      });
+      let x = Math.round(r.x + r.width / 2);
+      let y = Math.round(r.y + r.height / 2);
+      if (!acerta(p, x, y)) {
+        let achou = false;
+        try {
+          const ctm = p.getScreenCTM();
+          const total = p.getTotalLength();
+          if (ctm !== null && typeof ctm === 'object' && total > 0) {
+            for (const f of [0.5, 0.35, 0.65, 0.2, 0.8]) {
+              const pt = p.getPointAtLength(total * f);
+              const sx = Math.round(pt.x * ctm.a + pt.y * ctm.c + ctm.e);
+              const sy = Math.round(pt.x * ctm.b + pt.y * ctm.d + ctm.f);
+              if (acerta(p, sx, sy)) {
+                x = sx;
+                y = sy;
+                achou = true;
+                break;
+              }
+            }
+          }
+        } catch (e) {
+          achou = false;
+        }
+        if (!achou) continue;
+      }
+      out.push({ label: label.slice(0, 80), x, y });
     }
     return JSON.stringify(out.slice(0, 4));
   })()`;

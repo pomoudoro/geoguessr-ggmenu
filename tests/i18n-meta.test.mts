@@ -87,6 +87,8 @@ test("catalogos EN cobrem todos os controles e mantem fallback PT", () => {
   assert.match(dicaControleLang("loc.hud", "en", "PT"), /HUD/i);
   assert.equal(rotuloOpcaoLang("play.mode", "team", "en", "Equipe"), "Team (2v2)");
   assert.equal(rotuloOpcaoLang("play.mode", "team", "pt", "Equipe"), "Equipe");
+  assert.equal(rotuloOpcaoLang("play.mode", "daily", "en", "X"), "Daily");
+  assert.equal(rotuloOpcaoLang("play.mode", "daily", "pt", "Daily"), "Daily");
   assert.equal(rotuloAbaLang("meta", "en", "Meta"), "Meta");
   assert.equal(rotuloAbaLang("cfg", "en", "Ajustes"), "Settings");
   assert.ok(notaLang("meta", "en", "nota PT").length > 0);

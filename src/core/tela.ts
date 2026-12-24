@@ -31,6 +31,8 @@ export interface BotaoDom {
   testid: string | null;
   /** Texto do bloco pai (ex.: "SOLO DUELS" / "TEAM DUELS") para desambiguar PLAY. */
   contexto: string;
+  /** Atributo href quando o elemento e um link (ex.: PLAY do Daily -> /challenge/<id>). */
+  href?: string;
 }
 
 export interface SnapshotTelaDom {
@@ -42,6 +44,8 @@ export interface SnapshotTelaDom {
   botoes: BotaoDom[];
   guessPresente: boolean;
   miniMapaPresente: boolean;
+  /** Overlay "Waiting for teammate" (Team Duels) realmente visivel no topo. */
+  esperaTeammate?: boolean;
   corePresente: boolean;
   overlayPresente: boolean;
   viewport: { width: number; height: number } | null;
@@ -55,10 +59,13 @@ export type TelaAutoplay =
   | "lobby"
   | "selecao-modo"
   | "home"
+  | "daily"
   | "fila"
+  | "falha-fila"
   | "ready-check"
   | "resultado"
   | "rejoin"
+  | "liga"
   | "desconhecida";
 
 export type ResultadoPartida = "vitoria" | "derrota" | "empate";
@@ -70,20 +77,40 @@ export type AlvoBotao =
   | "ready"
   | "select"
   | "quickplay"
+  | "competitive"
+  | "daily"
+  | "retry"
+  | "back"
+  | "next"
+  | "view-results"
   | "solo"
   | "team"
-  | "fila";
+  | "find-teammate"
+  | "remove"
+  | "fila"
+  | "join-division"
+  | "continue";
 
 const PADROES_BOTAO: Record<AlvoBotao, RegExp[]> = {
   play: [/^PLAY$/i, /^PLAY NOW$/i, /^JOGAR$/i, /^PLAY DUELS$/i, /^PLAY SOLO DUELS$/i, /^PLAY TEAM DUELS$/i],
-  "play-again": [/^PLAY AGAIN$/i, /^JOGAR NOVAMENTE$/i, /^REMATCH$/i],
+  "play-again": [/^PLAY AGAIN$/i, /^PLAY NEXT DUEL$/i, /^JOGAR NOVAMENTE$/i, /^REMATCH$/i],
   rejoin: [/^REJOIN$/i, /^RECONNECT$/i, /^RECONECTAR$/i],
   ready: [/^READY$/i, /^ACCEPT$/i, /^ACCEPT MATCH$/i, /^PRONTO$/i, /^READY UP$/i],
   select: [/^SELECT$/i, /^SELECIONAR$/i, /^SELECT MODE$/i],
   quickplay: [/^QUICKPLAY\b/i, /^JOGO R[ÁA]PIDO\b/i],
+  competitive: [/^COMPETITIVE\b/i, /^GET RANKED\b/i, /^RANQUEADA\b/i],
+  daily: [/^DAILY CHALLENGE\b/i, /^DESAFIO DI[ÁA]RIO\b/i],
+  retry: [/^GO BACK TO TRY AGAIN$/i, /^TRY AGAIN$/i, /^RETRY$/i, /^TENTAR NOVAMENTE$/i],
+  back: [/^GO BACK$/i, /^BACK$/i, /^VOLTAR$/i],
+  next: [/^NEXT$/i, /^PR[OÓ]XIMO$/i, /^PR[OÓ]XIMA$/i],
+  "view-results": [/^VIEW RESULTS$/i, /^SEE RESULTS$/i, /^VER RESULTADOS$/i],
   solo: [/SOLO DUELS/i, /^SOLO$/i],
   team: [/TEAM DUELS/i, /^TEAM$/i, /^DUOS$/i],
+  "find-teammate": [/^FIND (?:A )?TEAMMATE$/i, /^ENCONTRAR (?:UM )?COMPANHEIRO$/i],
+  remove: [/^REMOVE$/i, /^REMOVER$/i],
   fila: [/^CANCEL$/i, /^LEAVE QUEUE$/i, /^CANCEL SEARCH$/i],
+  "join-division": [/^JOIN DIVISION$/i, /^ENTRAR NA DIVIS[ÁA]O$/i],
+  continue: [/^CONTINUE$/i, /^CONTINUAR$/i],
 };
 
 const TEXTO_FILA =
@@ -164,6 +191,53 @@ export function encontrarBotao(
   return primeiro;
 }
 
+/** Procura um botao pelo alvo cujo href case com o padrao (ex.: card Daily). */
+export function encontrarBotaoHref(snapshot: SnapshotTelaDom, alvo: AlvoBotao, padraoHref: RegExp): BotaoDom | null {
+  const padroes = PADROES_BOTAO[alvo];
+  for (const b of snapshot.botoes) {
+    if (b.desabilitado) continue;
+    const href = typeof b.href === "string" ? b.href.trim() : "";
+    if (href === "" || !padraoHref.test(href)) continue;
+    const t = textoNormalizado(b.texto);
+    if (t === "") continue;
+    for (const p of padroes) {
+      if (p.test(t)) return b;
+    }
+  }
+  return null;
+}
+
+/**
+ * Link/botao que inicia o Daily Challenge em /daily-challenges: o PLAY e um
+ * <a href="/challenge/<id>?autoJoin=1">. A pagina de Daily concluido tambem tem
+ * um botao PLAY, mas e de placement duels (sem href /challenge/) — nunca clicar.
+ */
+export function encontrarLinkDaily(snapshot: SnapshotTelaDom): BotaoDom | null {
+  let primeiro: BotaoDom | null = null;
+  for (const b of snapshot.botoes) {
+    if (b.desabilitado) continue;
+    const href = typeof b.href === "string" ? b.href.trim() : "";
+    if (href === "" || !/\/challenge\/[^/?#]+/i.test(href)) continue;
+    if (textoNormalizado(b.texto) === "") continue;
+    if (encontrarBotao({ ...snapshot, botoes: [b] }, "play") !== null) return b;
+    if (primeiro === null) primeiro = b;
+  }
+  return primeiro;
+}
+
+/** Tela de resumo final do Daily (/challenge/<id>): "YOUR SCORE ... OF ... POINTS". */
+export function dailyResumo(snapshot: SnapshotTelaDom): boolean {
+  return /\bYOUR SCORE\b/i.test(snapshot.texto) || /\bCLAIM REWARD\b/i.test(snapshot.texto);
+}
+
+/** /daily-challenges sem link de challenge: Daily de hoje ja concluido. */
+export function dailyConcluido(snapshot: SnapshotTelaDom): boolean {
+  return (
+    /\b(READY TO DUEL|PLACEMENT DUELS?)\b/i.test(snapshot.texto) ||
+    /\bDAILY CHALLENGE\s+TODAY\b/i.test(snapshot.texto)
+  );
+}
+
 export function detectarResultado(snapshot: SnapshotTelaDom): ResultadoPartida | null {
   const texto = snapshot.texto;
   const compacto = compactarTituloEspacado(texto);
@@ -223,23 +297,91 @@ export function lerTimerRodadaDom(doc: DocumentoTimerLike | Document | null | un
   return null;
 }
 
+/**
+ * Telas de liga do Competitive (Steam, ao vivo 24/12): "Welcome to the solo
+ * league! ... JOIN DIVISION" e o modal "POST-GAME ... CONTINUE" (qualified
+ * for + Leaderboard); sem botoes de liga e com "QUALIFIED FOR" + "LEADERBOARD"
+ * + "SUBSCRIBE TO PLAY" e a pagina da liga em si (conta free sem duelos).
+ */
+export function telaLigaCompetitive(snapshot: SnapshotTelaDom): boolean {
+  if (encontrarBotao(snapshot, "join-division") !== null) return true;
+  if (encontrarBotao(snapshot, "continue") !== null) {
+    return /\b(QUALIFIED FOR|LEADERBOARD|SOLO LEAGUE)\b/i.test(snapshot.texto);
+  }
+  return (
+    /\bQUALIFIED FOR\b/i.test(snapshot.texto) &&
+    /\bLEADERBOARD\b/i.test(snapshot.texto) &&
+    /\bSUBSCRIBE TO PLAY\b/i.test(snapshot.texto)
+  );
+}
+
 export function classificarTela(snapshot: SnapshotTelaDom): TelaAutoplay {
   if (!snapshot.ok) return "desconhecida";
-  if (encontrarBotao(snapshot, "rejoin") !== null) return "rejoin";
+  // Daily em andamento (/challenge/<id>): depois do palpite a tela mostra
+  // NEXT/VIEW RESULTS mesmo com o mapa de resultado no DOM (miniMapa true);
+  // precisa vir antes de pano para o autoplay avancar as rodadas.
+  if (
+    /\/challenge(\/|$|\?)/i.test(snapshot.rota) &&
+    (encontrarBotao(snapshot, "view-results") !== null || encontrarBotao(snapshot, "next") !== null)
+  ) {
+    return "daily";
+  }
+  // Overlay "Waiting for teammate" (Team Duels) na frente: o resultado/partida
+  // por baixo pode continuar no DOM com VICTORY/Play again; enquanto o overlay
+  // esta visivel e ele que manda (lobby/timeout de teammate).
+  if (snapshot.esperaTeammate === true) return "lobby";
+  // Pano/partida em andamento vem antes de rejoin: no Quickplay Team Duels
+  // (Steam, ao vivo 24/12) o lobby fica montado por baixo da partida com o
+  // botao REJOIN no DOM; classificar como rejoin abortava a partida em curso.
   if (snapshot.guessPresente || snapshot.miniMapaPresente) return "pano";
+  // Erro de matchmaking ("Failed to join the matchmaking") tem "matchmaking" no
+  // texto, entao vem antes de fila/resultado; o host tenta recuperar.
+  if (TEXTO_FALHA_FILA.test(snapshot.texto)) return "falha-fila";
   // Overlay de matchmaking ("WAITING FOR OPPONENT"): a tela de resultado antiga
   // continua no DOM por baixo, com VICTORY e PLAY AGAIN; o overlay vem antes.
-  if (!TEXTO_FALHA_FILA.test(snapshot.texto) && TEXTO_FILA.test(snapshot.texto)) return "fila";
+  if (TEXTO_FILA.test(snapshot.texto)) return "fila";
   if (encontrarBotao(snapshot, "play-again") !== null || detectarResultado(snapshot) !== null) {
     return "resultado";
   }
+  // Pos-placement do Competitive (ao vivo 24/12): "Welcome to the solo
+  // league! BRONZE I JOIN DIVISION" -> modal "POST-GAME ... CONTINUE" ->
+  // pagina da liga (qualified + Leaderboard + SUBSCRIBE TO PLAY).
+  if (/\/multiplayer(\/|$|\?)/i.test(snapshot.rota) && telaLigaCompetitive(snapshot)) {
+    return "liga";
+  }
+  // Resumo de rodada do Quickplay (ex.: Team Duels "Round 5 28 km ...") sem
+  // mapa/guess no DOM ainda e partida em andamento, nao tela de rejoin.
+  if (
+    /(\/quickplay|\/multiplayer)(\/|$|\?)/i.test(snapshot.rota) &&
+    (/\bROUND\s+\d+\b/i.test(snapshot.texto) || /\bTELEPORT TO TEAMMATE\b/i.test(snapshot.texto))
+  ) {
+    return "pano";
+  }
+  if (encontrarBotao(snapshot, "rejoin") !== null) return "rejoin";
   if (encontrarBotao(snapshot, "ready") !== null) return "ready-check";
+  // Pagina do Daily Challenge (/daily-challenges): tem PLAY (link) e texto
+  // proprio; precisa vir antes de lobby/home.
+  if (/\/daily-challenges?(\/|$|\?)/i.test(snapshot.rota)) return "daily";
   if (encontrarBotao(snapshot, "play") !== null) return "lobby";
   if (snapshot.rota.includes("/quickplay") && encontrarBotao(snapshot, "fila") !== null) return "fila";
   if (encontrarBotao(snapshot, "select") !== null) return "selecao-modo";
+  // Lobby do Quickplay (Solo/Team) em carregamento lento: o botao PLAY pode
+  // faltar por alguns ticks; reconhecer pela rota + texto evita abortar por
+  // tela-desconhecida (ao vivo 24/12 a primeira entrada em team-duels demorou).
+  if (
+    /\/steam\/quickplay\/(?:team-duels|duels)(?:\/|\?|$)/i.test(snapshot.rota) &&
+    (encontrarBotao(snapshot, "find-teammate") !== null ||
+      /\b(UNRANKED TEAM DUELS|WAITING FOR TEAMMATE)\b/i.test(snapshot.texto))
+  ) {
+    return "lobby";
+  }
   // O item "Quickplay" da sidebar aparece sozinho em /steam/quickplay/* enquanto
   // o conteudo carrega; so e home fora de rota quickplay (ex.: /steam/home).
   if (encontrarBotao(snapshot, "quickplay") !== null && !/\/quickplay(\/|$)/i.test(snapshot.rota)) return "home";
+  if (encontrarBotao(snapshot, "daily") !== null && /^\/steam(\/home)?\/?(\?|$)/i.test(snapshot.rota)) return "home";
+  if (encontrarBotao(snapshot, "competitive") !== null && /^\/steam(\/home)?\/?(\?|$)/i.test(snapshot.rota)) {
+    return "home";
+  }
   return "desconhecida";
 }
 
@@ -289,6 +431,7 @@ export function normalizarSnapshotTela(bruto: unknown): SnapshotTelaDom | null {
       desabilitado: b.desabilitado === true,
       testid: typeof b.testid === "string" ? b.testid.slice(0, 80) : null,
       contexto: typeof b.contexto === "string" ? textoNormalizado(b.contexto).slice(0, 120) : "",
+      href: typeof b.href === "string" ? b.href.trim().slice(0, 300) : "",
     });
     if (botoes.length >= 48) break;
   }
@@ -300,7 +443,7 @@ export function normalizarSnapshotTela(bruto: unknown): SnapshotTelaDom | null {
     const restanteS = interpretarTextoTimer(texto);
     if (restanteS !== null) timerRodada = { texto, restanteS };
   }
-  return {
+  const snapshot: SnapshotTelaDom = {
     ok: o.ok === true,
     href,
     rota: rotaDeHref(href),
@@ -315,4 +458,6 @@ export function normalizarSnapshotTela(bruto: unknown): SnapshotTelaDom | null {
     agoraMs: typeof o.agoraMs === "number" && Number.isFinite(o.agoraMs) ? o.agoraMs : null,
     timerRodada,
   };
+  if (typeof o.esperaTeammate === "boolean") snapshot.esperaTeammate = o.esperaTeammate;
+  return snapshot;
 }
