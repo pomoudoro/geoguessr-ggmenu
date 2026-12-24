@@ -2,6 +2,12 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); versionamento [SemVer](https://semver.org/lang/pt-BR/).
 
+## [Nao lancado]
+
+### Adicionado
+
+- **Etapa 2 - auto-update e config remota assinada**: verificacao de release no GitHub (`/releases/latest`, sem telemetria), download do ZIP + `.sha256` + `.sig`, verificacao SHA-256 + Ed25519 com chave publica fixada, aplicacao com backup/rollback em `data/updates/` (preserva `node/` e `data/`), acoes de hub `update-check`, `update-instalar`, `update-rollback` e `remote-config-refresh` com botoes/chips no dashboard; config remota assinada `config/remoto.json` (seletores de auto-pin + aliases de rota) com fallback remota -> cache local -> padrao e flags `--remote-config` / `--no-remote-config` / `--remote-config-url`; ferramenta de assinatura `tools/assinatura.mjs` (chave privada fora do repo).
+
 ## [1.2.0] - 2026-12-24
 
 ### Adicionado

@@ -12,7 +12,7 @@
 
 > **100% keyless** · no API key · no injection · no telemetry · no admin · **PT/EN** · [README em português](README.md)
 
-| `273` unit tests | `Node 24.15.0` portable runtime bundled | `Steam` app 3478870 | `Chrome/Edge` ≥ 116 |
+| `288` unit tests | `Node 24.15.0` portable runtime bundled | `Steam` app 3478870 | `Chrome/Edge` ≥ 116 |
 |---|---|---|---|
 | `node:test`, 0 fail | `node\node.exe` SHA-256 verified | CDP host + Core | MV3 extension |
 
@@ -81,7 +81,7 @@ In either option, the first-session tip shows in the HUD for ~10 s (`RShift pain
 - **Local dashboard and hub**: dark dashboard at `http://127.0.0.1:8765/` (KPIs, heatmap, country performance, urgency/time, autoplay, map clicks and rounds) plus a **Control Center** card (autoplay on/off, pause/resume, preset/mode/legit/emoji/language, status and recent logs) backed by `POST /api/hub`. Telemetry JSONL, PNG+JSON snapshots, optional webhook and a local HTTP bridge (`127.0.0.1:8787`).
 - **Streamer mode and kill switch**: `--streamer` hides HUD/panel/tip; `F9` tears down the overlay and stops work immediately.
 - **Verifiable distribution**: deterministic ZIP with `ARQUIVOS.sha256` and an `.exe` installer whose payload is encrypted with **AES-256-CBC + HMAC-SHA256** (PBKDF2-HMAC-SHA256, 100k iterations), decrypted only in memory after HMAC validation; ZIP and `.exe` hashes ship as release assets.
-- **Quality**: 273 unit tests (`node:test`), TypeScript/esbuild builds, GitHub Actions CI (tests, builds, `core.js` parity, keyless/browser-safe guards) and recorded live verification in [docs/TESTES.md](docs/TESTES.md).
+- **Quality**: 288 unit tests (`node:test`), TypeScript/esbuild builds, GitHub Actions CI (tests, builds, `core.js` parity, keyless/browser-safe guards) and recorded live verification in [docs/TESTES.md](docs/TESTES.md).
 - **MV3 browser extension**: ships the same Core bundle plus a keyless service worker resolver and a bridge that detects the page `panoId`.
 
 ---
@@ -200,7 +200,11 @@ Held keys do not repeat; invalid or reserved keybinds (`F3`, `F4`, `F7`) are rej
 
 With `--dashboard-port 8765`, `http://127.0.0.1:8765/` (and `/api/dados`) renders an inline-HTML dashboard (no external dependencies): 8 KPIs, Web Mercator click heatmap, country performance, urgency distribution, guess timing, autoplay summary, map clicks, round table, and the **Control Center** card (hub). The page is also written to `data/dashboard.html`.
 
-`POST /api/hub` accepts JSON `{"acao": "...", ...}` (≤ 4 KB), with the optional token from `--bridge-token` (`x-bridge-token` or `Authorization: Bearer`), a rate limit of ~90 req/min, and the allow-list `status`, `logs`, `autoplay-on`, `autoplay-off`, `pausar`, `retomar`, `config`, `emoji`. Responses are `200 {"ok":true,"acao":"...","resultado":...}` or `4xx/5xx {"ok":false,"erro":"..."}`. `config` validates types/ranges strictly (no silent coercion; invalid fields return `{ok:false, motivo}` inside `resultado`), applies the patch and reapplies the effective config to Core. Without `aoAcao` (standalone server), `POST /api/hub` returns `503 hub indisponivel`. Everything stays bound to `127.0.0.1`.
+`POST /api/hub` accepts JSON `{"acao": "...", ...}` (≤ 4 KB), with the optional token from `--bridge-token` (`x-bridge-token` or `Authorization: Bearer`), a rate limit of ~90 req/min, and the allow-list `status`, `logs`, `autoplay-on`, `autoplay-off`, `pausar`, `retomar`, `config`, `emoji`, `update-check`, `update-instalar`, `update-rollback`, `remote-config-refresh`. Responses are `200 {"ok":true,"acao":"...","resultado":...}` or `4xx/5xx {"ok":false,"erro":"..."}`. `config` validates types/ranges strictly (no silent coercion; invalid fields return `{ok:false, motivo}` inside `resultado`), applies the patch and reapplies the effective config to Core. Without `aoAcao` (standalone server), `POST /api/hub` returns `503 hub indisponivel`. Everything stays bound to `127.0.0.1`.
+
+---
+
+**Update and remote config (Stage 2)**: `update-check` calls GitHub `/releases/latest` (the only request, no telemetry); `update-instalar` downloads the ZIP + `.sha256` + `.sig`, requires SHA-256 and Ed25519 signature against the pinned key in `src/host/node-cdp/assinatura.ts`, backs up to `data/updates/` and applies to the package (never touches `node/` or `data/`); `update-rollback` restores the backup. `remote-config-refresh` fetches the signed `config/remoto.json` envelope (auto-pin selectors + route aliases), verifies the signature, writes a local cache and falls back remote -> cache -> built-in default; the host loads it on boot (`--remote-config` / `--no-remote-config`). The signing private key stays outside the repository (`~/.opencode/keys/ggmenu-ed25519.pem`, used by `tools/assinatura.mjs`).
 
 ---
 
@@ -234,7 +238,7 @@ On the ceded match the guess target is replaced by a random point 1,500–4,500 
 
 ## Host flags (advanced)
 
-`node dist\host\node-cdp\cli.js --help` lists everything, including: `--port`, `--core`, `--cache-dir`, `--log-dir`, `--selectors`, `--duration-ms`, `--connect-timeout-ms`, `--once`, `--onde/--no-onde`, `--auto-pin/--no-auto-pin`, `--auto-submit/--no-auto-submit`, `--auto-only-move/--no-auto-only-move`, `--auto-delay`, `--auto-jitter`, `--human/--no-human`, `--human-profile`, `--probe/--no-probe`, `--autoplay/--no-autoplay`, `--autoplay-mode`, `--autoplay-requeue/--no-autoplay-requeue`, `--autoplay-max-hour`, `--autoplay-cooldown-s`, `--autoplay-max-loss`, `--autoplay-legit/--no-autoplay-legit`, `--autoplay-legit-mode`, `--autoplay-legit-cada`, `--emoji-react/--no-emoji-react`, `--emoji-mode`, `--emoji-chance`, `--emoji-cooldown-s`, `--player-id`, `--streamer/--no-streamer`, `--webhook-url`, `--bridge-port`, `--bridge-token`, `--dashboard-port`, `--snapshots/--no-snapshots`, `--data-dir`.
+`node dist\host\node-cdp\cli.js --help` lists everything, including: `--port`, `--core`, `--cache-dir`, `--log-dir`, `--selectors`, `--duration-ms`, `--connect-timeout-ms`, `--once`, `--onde/--no-onde`, `--auto-pin/--no-auto-pin`, `--auto-submit/--no-auto-submit`, `--auto-only-move/--no-auto-only-move`, `--auto-delay`, `--auto-jitter`, `--human/--no-human`, `--human-profile`, `--probe/--no-probe`, `--autoplay/--no-autoplay`, `--autoplay-mode`, `--autoplay-requeue/--no-autoplay-requeue`, `--autoplay-max-hour`, `--autoplay-cooldown-s`, `--autoplay-max-loss`, `--autoplay-legit/--no-autoplay-legit`, `--autoplay-legit-mode`, `--autoplay-legit-cada`, `--emoji-react/--no-emoji-react`, `--emoji-mode`, `--emoji-chance`, `--emoji-cooldown-s`, `--player-id`, `--streamer/--no-streamer`, `--webhook-url`, `--bridge-port`, `--bridge-token`, `--dashboard-port`, `--snapshots/--no-snapshots`, `--data-dir`, `--remote-config/--no-remote-config`, `--remote-config-url`.
 
 Exit codes: `0` graceful shutdown, `1` invalid arguments, `2` CDP unreachable or preparation failure.
 
@@ -242,7 +246,7 @@ Exit codes: `0` graceful shutdown, `1` invalid arguments, `2` CDP unreachable or
 
 ## Testing status
 
-- **Unit tests**: `npm test` → **262 tests, 262 pass, 0 fail** (`core`, `features`, `i18n-meta`, `host-cdp`, `host-modulos`, `resolver`).
+- **Unit tests**: `npm test` → **288 tests, 288 pass, 0 fail** (`core`, `features`, `etapa2`, `i18n-meta`, `host-cdp`, `host-modulos`, `resolver`).
 - **v1.2.0 features**: PT/EN i18n, META tier list, dashboard hub (`POST /api/hub`) and resolver single-flight are unit/HTTP tested (token, rate limit, body limit, allow-list, strict config patch, HTML card).
 - **Legit mode, Team, No Move/NMPZ**: implemented and covered by unit tests and launcher `-DryRun`; live multiplayer verification is blocked by the account restriction until 2026-12-31 (Quickplay/Competitive need a cleared account/subscription), so the real match cycle has not been observed yet.
 - **Live STEAM playtests** (2026-12-17 and 2026-12-24) and full limitations are recorded in [docs/TESTES.md](docs/TESTES.md). Kill switch `F9` was exercised live on 2026-12-24 on the singleplayer daily challenge. The installer has no commercial code-signing certificate, so SmartScreen may warn; verify the release hashes instead.
@@ -256,7 +260,7 @@ npm ci                                # devDependencies (esbuild, typescript, @t
 npm run build                         # tsc -> dist/host, dist/resolver, dist/core
 npm run build:core                    # esbuild -> dist/core/core.js (IIFE bundle)
 npm run build:ext                     # esbuild -> extension/dist/* + build-manifest.json
-npm test                              # build:test + node --test (273 tests)
+npm test                              # build:test + node --test (288 tests)
 npm run empacotar                     # portable Node + clean staging + deterministic release ZIP
 npm run build:installer               # packs again + builds encrypted release .exe
 ```
@@ -272,6 +276,7 @@ CI (`.github/workflows/ci.yml`) runs tests, builds, checks `dist/core/core.js` =
 - **No API key** in code, bundles or extension; the installer and packager fail if `AIza...` appears.
 - **Single network source**: `keyless-rpc` — the public `GetMetadata` route (no key) used to discover pano country/coordinates; `manual` is a local alternative.
 - **No telemetry**: nothing is sent to project servers. Cache (`data/cache/`) and logs (`data/logs/`) are local and Git-ignored.
+- **Update/remote config**: the host only makes HTTPS requests to GitHub (release API and signed envelope raw file) when `--remote-config` is on or through the hub button; no telemetry.
 - The host uses only the game's local CDP (`127.0.0.1:9222`); the extension requests only `storage` and host permissions for `geoguessr.com` and `maps.googleapis.com`.
 - The panel map is drawn locally (Web Mercator + haversine), with no external tiles.
 

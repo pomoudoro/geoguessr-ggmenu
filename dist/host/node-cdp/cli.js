@@ -3,9 +3,10 @@
  * CLI do host Steam via CDP puro. Exit: 0 shutdown gracioso, 1 args invalidos,
  * 2 CDP inacessivel ou falha de preparacao. Nao usa MCP nem API key.
  */
-import { pathToFileURL } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { iniciarHost } from "./host.js";
 import { ONDE_CHROME_PADRAO, ONDE_PORTA_PADRAO, ONDE_TIMEOUT_PADRAO_MS } from "./onde.js";
+import { URL_CONFIG_REMOTA_PADRAO } from "./remote-config.js";
 export const USO_HOST = `Uso: node dist/host/node-cdp/cli.js [opcoes]
   --port <n>                 porta CDP (default 9222)
   --core <path>              bundle do Core (default dist/core/core.js)
@@ -48,6 +49,8 @@ export const USO_HOST = `Uso: node dist/host/node-cdp/cli.js [opcoes]
   --dashboard-port <n>       serve dashboard ao vivo em 127.0.0.1:<n> (0 desliga)
   --snapshots / --no-snapshots  salva PNG+JSON por rodada em data/snapshots (default: desligado)
   --data-dir <dir>           diretorio de estado/dashboard/snapshots (default data)
+  --remote-config / --no-remote-config  seletores/rotas remotos assinados (default: ligado)
+  --remote-config-url <url>  URL do envelope gg-assinado-v1 (default raw GitHub do repo)
   --help                     mostra esta ajuda`;
 function inteiro(texto, minimo, maximo) {
     if (!/^\d+$/.test(texto))
@@ -100,6 +103,8 @@ export function parseArgsHost(argv) {
         dashboardPort: 0,
         snapshots: false,
         dataDir: "data",
+        remoteConfig: true,
+        remoteConfigUrl: URL_CONFIG_REMOTA_PADRAO,
         help: false,
     };
     let i = 0;
@@ -254,6 +259,24 @@ export function parseArgsHost(argv) {
                 if (v === null)
                     return { ok: false, erro: "faltou valor para --selectors" };
                 args.selectorsPath = v;
+                break;
+            }
+            case "--remote-config": {
+                args.remoteConfig = true;
+                continue;
+            }
+            case "--no-remote-config": {
+                args.remoteConfig = false;
+                continue;
+            }
+            case "--remote-config-url": {
+                const v = pegar();
+                if (v === null)
+                    return { ok: false, erro: "faltou valor para --remote-config-url" };
+                const u = v.trim();
+                if (!/^https?:\/\/\S+$/i.test(u) || u.length > 400)
+                    return { ok: false, erro: `--remote-config-url invalido: ${v}` };
+                args.remoteConfigUrl = u;
                 break;
             }
             case "--duration-ms": {
@@ -554,6 +577,9 @@ async function main() {
         dashboardPort: args.dashboardPort,
         snapshots: args.snapshots,
         dataDir: args.dataDir,
+        remoteConfig: args.remoteConfig,
+        remoteConfigUrl: args.remoteConfigUrl,
+        raizPacote: fileURLToPath(new URL("../../../", import.meta.url)),
         sinal: ctrl.signal,
     });
     process.removeListener("SIGINT", parar);

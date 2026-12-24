@@ -292,7 +292,20 @@ test("dashboard: servidor HTTP local serve HTML, /api/dados e heatmap ao vivo", 
 });
 
 test("hub: allow-list, validacao pura e patch de config estrito", () => {
-  assert.deepEqual([...ACOES_HUB], ["status", "logs", "autoplay-on", "autoplay-off", "pausar", "retomar", "config", "emoji"]);
+  assert.deepEqual([...ACOES_HUB], [
+    "status",
+    "logs",
+    "autoplay-on",
+    "autoplay-off",
+    "pausar",
+    "retomar",
+    "config",
+    "emoji",
+    "update-check",
+    "update-instalar",
+    "update-rollback",
+    "remote-config-refresh",
+  ]);
   assert.equal(acaoHubValida("status"), true);
   assert.equal(acaoHubValida("exec"), false);
   assert.equal(acaoHubValida(1), false);

@@ -50,6 +50,26 @@ import type {
 import { decodificarPngBase64 } from "./png.js";
 import { BuscadorOnde, ONDE_CHROME_PADRAO, ONDE_PORTA_PADRAO, ONDE_TIMEOUT_PADRAO_MS } from "./onde.js";
 import {
+  CONFIG_REMOTA_PADRAO,
+  URL_CONFIG_REMOTA_PADRAO,
+  aplicarRotasRemotas,
+  resolverConfigRemota,
+  type AliasRota,
+  type ConfigRemota,
+  type ResultadoConfigRemota,
+} from "./remote-config.js";
+import {
+  API_RELEASE_PADRAO,
+  aplicarAtualizacao,
+  baixarAtualizacao,
+  lerEstadoUpdates,
+  lerVersaoPacote,
+  rollbackAtualizacao,
+  salvarEstadoUpdates,
+  salvarPacoteBaixado,
+  verificarAtualizacao,
+} from "./update.js";
+import {
   AUTO_PIN_BINDING,
   extrairEmoteChatWS,
   extrairEventoDueloWS,
@@ -240,6 +260,20 @@ export interface OpcoesHost {
   snapshots?: boolean;
   /** Diretorio de estado/dashboard/snapshots (default "data"). */
   dataDir?: string;
+  /** Config remota assinada (seletores + rotas): default desligado na lib; CLI liga. */
+  remoteConfig?: boolean;
+  /** URL do envelope `gg-assinado-v1` (default raw GitHub do repo). */
+  remoteConfigUrl?: string;
+  /** Chave publica Ed25519 alternativa (testes). */
+  chavePublicaRemota?: string;
+  /** Chave publica Ed25519 do canal de update (testes). */
+  chavePublicaUpdate?: string;
+  /** URL da API de releases (default GitHub `/releases/latest`). */
+  updateApiUrl?: string;
+  /** Raiz do pacote instalado onde o update e aplicado (default cwd). */
+  raizPacote?: string;
+  /** Versao instalada (default `package.json` em `raizPacote`). */
+  versaoAtual?: string;
 }
 
 export interface ResultadoHost {
@@ -367,6 +401,27 @@ class HostSteam {
   readonly #dashboardPorta: number;
   readonly #snapshotsAtivo: boolean;
   readonly #dataDir: string;
+  readonly #configRemotaAtiva: boolean;
+  readonly #configRemotaUrl: string;
+  readonly #configRemotaCachePath: string;
+  readonly #chavePublicaRemota: string | null;
+  readonly #chavePublicaUpdate: string | null;
+  readonly #updateApiUrl: string;
+  readonly #raizPacote: string;
+  #versaoAtual: string;
+  #configRemota: ConfigRemota = CONFIG_REMOTA_PADRAO;
+  #seletoresRemotos: SeletoresAuto | null = null;
+  #seletoresLocais: SeletoresAuto | null = null;
+  #rotasRemotas: AliasRota[] = [];
+  #configRemotaEstado: {
+    fonte: "remota" | "cache" | "padrao" | "local";
+    versao: number;
+    rotas: number;
+    seletores: boolean;
+    motivo: string | null;
+    atualizadoEm: string | null;
+  } = { fonte: "local", versao: 0, rotas: 0, seletores: false, motivo: null, atualizadoEm: null };
+  #updateEmAndamento = false;
 
   #playerId: string | null = null;
   #selfIdDescoberto = false;
@@ -542,6 +597,18 @@ class HostSteam {
     this.#snapshotsAtivo = opcoes.snapshots === true;
     const dd = typeof opcoes.dataDir === "string" ? opcoes.dataDir.trim() : "";
     this.#dataDir = dd !== "" ? dd : "data";
+    this.#configRemotaAtiva = opcoes.remoteConfig === true;
+    const rcu = typeof opcoes.remoteConfigUrl === "string" ? opcoes.remoteConfigUrl.trim() : "";
+    this.#configRemotaUrl = rcu !== "" ? rcu : URL_CONFIG_REMOTA_PADRAO;
+    this.#configRemotaCachePath = join(this.#dataDir, "remote-config.json");
+    this.#chavePublicaRemota = typeof opcoes.chavePublicaRemota === "string" && opcoes.chavePublicaRemota.trim() !== "" ? opcoes.chavePublicaRemota.trim() : null;
+    this.#chavePublicaUpdate = typeof opcoes.chavePublicaUpdate === "string" && opcoes.chavePublicaUpdate.trim() !== "" ? opcoes.chavePublicaUpdate.trim() : null;
+    const uau = typeof opcoes.updateApiUrl === "string" ? opcoes.updateApiUrl.trim() : "";
+    this.#updateApiUrl = uau !== "" ? uau : API_RELEASE_PADRAO;
+    const rp = typeof opcoes.raizPacote === "string" ? opcoes.raizPacote.trim() : "";
+    this.#raizPacote = rp !== "" ? rp : process.cwd();
+    const va = typeof opcoes.versaoAtual === "string" ? opcoes.versaoAtual.trim() : "";
+    this.#versaoAtual = va !== "" ? va : lerVersaoPacote(this.#raizPacote) ?? "0.0.0";
     if (this.#humanAtivo || this.#autoplayConfig.on) {
       this.#sessaoHumana = new SessaoHumanizada({ maxDiario: this.#humanConfig?.max_daily ?? 30 });
     }
@@ -758,6 +825,210 @@ class HostSteam {
     const r = await this.#avaliar(this.#expressaoConfigCore(), true);
     if (!r.ok) this.#log("error", { onde: "config-core", motivo: r.motivo });
     return r;
+  }
+
+  #aplicarResultadoConfigRemota(r: ResultadoConfigRemota): void {
+    this.#configRemota = r.config;
+    this.#rotasRemotas = r.config.rotas;
+    this.#seletoresRemotos = r.config.seletores;
+    this.#seletores = this.#seletoresRemotos ?? this.#seletoresLocais;
+    this.#configRemotaEstado = {
+      fonte: r.fonte,
+      versao: r.config.versao,
+      rotas: r.config.rotas.length,
+      seletores: r.config.seletores !== null,
+      motivo: r.motivo,
+      atualizadoEm: new Date().toISOString(),
+    };
+  }
+
+  /** Carrega config remota assinada (remota -> cache local -> padrao) antes de preparar. */
+  async #carregarConfigRemotaInicial(): Promise<void> {
+    if (!this.#configRemotaAtiva) {
+      this.#configRemota = CONFIG_REMOTA_PADRAO;
+      this.#rotasRemotas = [];
+      this.#seletoresRemotos = null;
+      this.#configRemotaEstado = {
+        fonte: "local",
+        versao: 0,
+        rotas: 0,
+        seletores: false,
+        motivo: "desligada",
+        atualizadoEm: null,
+      };
+      return;
+    }
+    try {
+      const r = await resolverConfigRemota({
+        fetchImpl: this.#fetchImpl,
+        url: this.#configRemotaUrl,
+        cachePath: this.#configRemotaCachePath,
+        chavePublicaB64: this.#chavePublicaRemota ?? undefined,
+      });
+      this.#aplicarResultadoConfigRemota(r);
+      this.#log("remote-config", {
+        fonte: r.fonte,
+        versao: r.config.versao,
+        rotas: r.config.rotas.length,
+        seletores: r.config.seletores !== null,
+        motivo: r.motivo,
+        cacheSalvo: r.cacheSalvo,
+      });
+    } catch (erro) {
+      this.#aplicarResultadoConfigRemota({
+        config: CONFIG_REMOTA_PADRAO,
+        fonte: "padrao",
+        motivo: mensagem(erro),
+        cacheSalvo: false,
+      });
+      this.#log("error", { onde: "remote-config", motivo: mensagem(erro) });
+    }
+  }
+
+  async #atualizarConfigRemotaHub(): Promise<Record<string, unknown>> {
+    try {
+      const r = await resolverConfigRemota({
+        fetchImpl: this.#fetchImpl,
+        url: this.#configRemotaUrl,
+        cachePath: this.#configRemotaCachePath,
+        chavePublicaB64: this.#chavePublicaRemota ?? undefined,
+      });
+      this.#aplicarResultadoConfigRemota(r);
+      this.#log("remote-config", {
+        fonte: r.fonte,
+        versao: r.config.versao,
+        rotas: r.config.rotas.length,
+        seletores: r.config.seletores !== null,
+        motivo: r.motivo,
+        cacheSalvo: r.cacheSalvo,
+        manual: true,
+      });
+      this.#regenerarDashboard();
+      return { ok: true, ...this.#configRemotaEstado };
+    } catch (erro) {
+      this.#log("error", { onde: "remote-config", motivo: mensagem(erro) });
+      return { ...this.#configRemotaEstado, ok: false, motivo: mensagem(erro) };
+    }
+  }
+
+  async #verificarUpdateHub(): Promise<Record<string, unknown>> {
+    const res = await verificarAtualizacao({
+      fetchImpl: this.#fetchImpl,
+      versaoAtual: this.#versaoAtual,
+      apiUrl: this.#updateApiUrl,
+    });
+    const estado = lerEstadoUpdates(this.#dataDir);
+    const agoraIso = new Date().toISOString();
+    if (!res.ok) {
+      this.#log("update-check", { ok: false, motivo: res.motivo, atual: this.#versaoAtual });
+      return { ok: false, motivo: res.motivo, atual: this.#versaoAtual, estado };
+    }
+    estado.disponivel =
+      res.disponivel && res.release !== null ? { versao: res.release.versao, notas: res.release.notas, verificadoEm: agoraIso } : null;
+    estado.ultimaAcao = "verificado";
+    estado.atualizadoEm = agoraIso;
+    salvarEstadoUpdates(this.#dataDir, estado);
+    this.#log("update-check", {
+      ok: true,
+      atual: res.atual,
+      ultima: res.ultima,
+      disponivel: res.disponivel,
+      versao: res.release?.versao ?? null,
+    });
+    this.#regenerarDashboard();
+    return {
+      ok: true,
+      atual: res.atual,
+      ultima: res.ultima,
+      disponivel: res.disponivel,
+      versao: res.release?.versao ?? null,
+      notas: res.release?.notas ?? "",
+      estado,
+    };
+  }
+
+  async #instalarUpdateHub(): Promise<Record<string, unknown>> {
+    if (this.#updateEmAndamento) return { ok: false, motivo: "em-andamento" };
+    this.#updateEmAndamento = true;
+    const chave = this.#chavePublicaUpdate ?? undefined;
+    try {
+      const v = await verificarAtualizacao({
+        fetchImpl: this.#fetchImpl,
+        versaoAtual: this.#versaoAtual,
+        apiUrl: this.#updateApiUrl,
+      });
+      if (!v.ok) {
+        this.#log("update-instalar", { ok: false, motivo: v.motivo, etapa: "check" });
+        return { ok: false, motivo: v.motivo, etapa: "check" };
+      }
+      if (!v.disponivel || v.release === null) {
+        this.#log("update-instalar", { ok: true, atualizado: false, motivo: "sem-atualizacao", atual: v.atual, ultima: v.ultima });
+        return { ok: true, atualizado: false, motivo: "sem-atualizacao", atual: v.atual, ultima: v.ultima };
+      }
+      const release = v.release;
+      const d = await baixarAtualizacao({ fetchImpl: this.#fetchImpl, release, chavePublicaB64: chave });
+      if (!d.ok) {
+        this.#log("update-instalar", { ok: false, motivo: d.motivo, etapa: "download", versao: release.versao });
+        return { ok: false, motivo: d.motivo, etapa: "download", versao: release.versao };
+      }
+      const salvo = salvarPacoteBaixado(this.#dataDir, d.pacote);
+      if (salvo === null) {
+        this.#log("update-instalar", { ok: false, motivo: "nao-foi-possivel-salvar", etapa: "salvar", versao: release.versao });
+        return { ok: false, motivo: "nao-foi-possivel-salvar", etapa: "salvar", versao: release.versao };
+      }
+      const ap = aplicarAtualizacao({
+        dataDir: this.#dataDir,
+        raizPacote: this.#raizPacote,
+        zipPath: salvo.arquivo,
+        versaoNova: release.versao,
+        versaoAnterior: this.#versaoAtual,
+        sha256Esperado: salvo.sha256,
+        assinaturaB64: salvo.assinatura,
+        chavePublicaB64: chave,
+      });
+      if (ap.ok) this.#versaoAtual = release.versao;
+      this.#log("update-instalar", {
+        ok: ap.ok,
+        motivo: ap.motivo ?? null,
+        versaoAnterior: ap.versaoAnterior ?? this.#versaoAtual,
+        versaoNova: release.versao,
+        arquivos: ap.arquivos ?? 0,
+        rollback: ap.rollback === true,
+      });
+      this.#regenerarDashboard();
+      return {
+        ok: ap.ok,
+        atualizado: ap.ok,
+        motivo: ap.motivo ?? null,
+        versaoAnterior: ap.versaoAnterior ?? null,
+        versaoNova: release.versao,
+        arquivos: ap.arquivos ?? 0,
+        backupDir: ap.backupDir ?? null,
+        rollback: ap.rollback === true,
+        reiniciar: ap.ok,
+      };
+    } finally {
+      this.#updateEmAndamento = false;
+    }
+  }
+
+  async #rollbackUpdateHub(): Promise<Record<string, unknown>> {
+    const r = rollbackAtualizacao({ dataDir: this.#dataDir, raizPacote: this.#raizPacote });
+    if (r.ok) this.#versaoAtual = r.versaoRestaurada ?? this.#versaoAtual;
+    this.#log("update-rollback", {
+      ok: r.ok,
+      motivo: r.motivo ?? null,
+      versaoRestaurada: r.versaoRestaurada ?? null,
+      arquivos: r.arquivos ?? 0,
+    });
+    this.#regenerarDashboard();
+    return {
+      ok: r.ok,
+      motivo: r.motivo ?? null,
+      versaoRestaurada: r.versaoRestaurada ?? null,
+      arquivos: r.arquivos ?? 0,
+      reiniciar: r.ok,
+    };
   }
 
   #emojiOcupado(): boolean {
@@ -1211,32 +1482,39 @@ class HostSteam {
       }
     }
     const caminho = this.#selectorsPath ?? (existsSync("data/selectors.json") ? "data/selectors.json" : null);
+    let locais: SeletoresAuto | null = null;
     if (caminho === null) {
-      this.#seletores = null;
-      this.#log("selectors", { ok: false, motivo: "ausente" });
+      this.#log("selectors-local", { ok: false, motivo: "ausente" });
     } else {
       try {
         const bruto: unknown = JSON.parse(readFileSync(caminho, "utf8"));
         const validos = validarSeletoresAuto(bruto);
         if (validos !== null) {
-          this.#seletores = validos;
-          this.#log("selectors", {
-            ok: true,
-            caminho,
-            versao: validos.versao,
-            viewport: validos.viewport,
-            colapsado: validos.miniMapa.colapsado,
-            expandido: validos.miniMapa.expandido,
-            calibracao: validos.calibracao,
-          });
+          locais = validos;
         } else {
-          this.#seletores = null;
           this.#log("error", { onde: "selectors", motivo: "seletores invalidos", caminho });
         }
       } catch (erro) {
-        this.#seletores = null;
         this.#log("error", { onde: "selectors", motivo: mensagem(erro), caminho });
       }
+    }
+    this.#seletoresLocais = locais;
+    const remotos = this.#seletoresRemotos;
+    this.#seletores = remotos ?? locais;
+    const ativos = this.#seletores;
+    if (ativos !== null) {
+      this.#log("selectors", {
+        ok: true,
+        fonte: remotos !== null ? "remota" : "local",
+        caminho: remotos !== null ? "remota-assinada" : caminho,
+        versao: ativos.versao,
+        viewport: ativos.viewport,
+        colapsado: ativos.miniMapa.colapsado,
+        expandido: ativos.miniMapa.expandido,
+        calibracao: ativos.calibracao,
+      });
+    } else {
+      this.#log("selectors", { ok: false, motivo: "ausente" });
     }
     if (this.#ondeAtivo) {
       const buscador =
@@ -3722,8 +4000,9 @@ class HostSteam {
       const exp = montarExpressaoSondaTela(sel ? { guessTexto: sel.guess.texto } : {});
       const r = await this.#avaliar(exp, true);
       if (!r.ok) return;
-      const snap = normalizarSnapshotTela(r.valor);
-      if (snap === null) return;
+      const normalizado = normalizarSnapshotTela(r.valor);
+      if (normalizado === null) return;
+      const snap = aplicarRotasRemotas(normalizado, this.#rotasRemotas);
       const agoraMs = snap.agoraMs ?? Date.now();
       // Cache do timer pos-palpite para extrapolar entre ticks de 1 s; leitura
       // fresca acontece no pin (ver #lerTimerRodadaAgora).
@@ -4127,6 +4406,12 @@ class HostSteam {
         play: { ...play },
         custom: { ...this.#emojiConfig },
       },
+      update: {
+        versaoAtual: this.#versaoAtual,
+        emAndamento: this.#updateEmAndamento,
+        estado: lerEstadoUpdates(this.#dataDir),
+      },
+      configRemota: { ...this.#configRemotaEstado },
       logs: this.#logsRecentes.slice(-20),
     };
   }
@@ -4264,6 +4549,10 @@ class HostSteam {
     if (acao === "status") return this.#statusHub();
     if (acao === "logs") return { ok: true, linhas: this.#logsRecentes.slice(-40) };
     if (this.#encerrar) return { ok: false, motivo: "encerrando" };
+    if (acao === "remote-config-refresh") return await this.#atualizarConfigRemotaHub();
+    if (acao === "update-check") return await this.#verificarUpdateHub();
+    if (acao === "update-instalar") return await this.#instalarUpdateHub();
+    if (acao === "update-rollback") return await this.#rollbackUpdateHub();
     if (acao === "pausar" || acao === "retomar" || acao === "emoji") {
       const r = await this.#acaoPonte(acao, dados);
       this.#log("hub-acao", { acao, ok: r.ok === true, motivo: typeof r.motivo === "string" ? r.motivo : null });
@@ -4481,6 +4770,7 @@ class HostSteam {
   }
 
   async rodar(): Promise<ResultadoHost> {
+    await this.#carregarConfigRemotaInicial();
     if (!this.#preparar()) {
       const motivo = this.#motivoFalha ?? "preparacao falhou";
       this.#log("error", { onde: "preparar", motivo });

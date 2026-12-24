@@ -53,6 +53,7 @@ const ARQUIVOS_RAIZ = [
   "extensao.bat",
   "package.json",
   "package-lock.json",
+  "config/remoto.json",
   "data/selectors.json",
 ];
 const DIRETORIOS = ["docs/img", "dist", "extension/dist", "node"];

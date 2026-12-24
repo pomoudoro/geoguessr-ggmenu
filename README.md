@@ -12,7 +12,7 @@
 
 > **100% keyless** · sem API key · sem injeção · sem telemetria · zero admin · **PT/EN** · [English README](README.en.md)
 
-| `273` testes unitários | `Node 24.15.0` portátil embutido | `Steam` app 3478870 | `Chrome/Edge` ≥ 116 |
+| `288` testes unitários | `Node 24.15.0` portátil embutido | `Steam` app 3478870 | `Chrome/Edge` ≥ 116 |
 |---|---|---|---|
 | `node:test`, 0 fail | `node\node.exe` verificado por SHA-256 | host CDP + Core | extensão MV3 |
 
@@ -85,7 +85,7 @@ Em qualquer opção, a dica de primeira sessão aparece no HUD por ~10 s (`RShif
 - **PT/EN + Meta**: dicionário central (`src/core/i18n.ts`), seletor de idioma no cabeçalho do painel (`cfg.lang`, padrão `pt`), HUD/presets/diagnóstico traduzidos e aba **META** com 42 países (tiers S/A/B/C, placas, direção, paisagem, bollards, linhas e dica) e busca local PT/EN.
 - **Modo streamer e kill switch**: `--streamer` esconde HUD/painel/dica; `F9` derruba o overlay e para a operação na hora.
 - **Distribuição verificável**: ZIP determinístico com `ARQUIVOS.sha256` e instalador `.exe` com payload cifrado em **AES-256-CBC + HMAC-SHA256** (PBKDF2-HMAC-SHA256, 100 mil iterações), decifrado só em memória após validar o HMAC; os hashes do ZIP e do `.exe` acompanham os anexos da release.
-- **Qualidade**: 273 testes unitários (`node:test`), builds TypeScript/esbuild, CI no GitHub Actions (testes, builds, paridade `core.js`, guarda keyless/browser-safe), validação do menu e verificação ao vivo registrada em [docs/TESTES.md](docs/TESTES.md).
+- **Qualidade**: 288 testes unitários (`node:test`), builds TypeScript/esbuild, CI no GitHub Actions (testes, builds, paridade `core.js`, guarda keyless/browser-safe), validação do menu e verificação ao vivo registrada em [docs/TESTES.md](docs/TESTES.md).
 
 ---
 
@@ -381,11 +381,15 @@ Com `--dashboard-port 8765`, `http://127.0.0.1:8765/` (e `/api/dados`) mostra o 
 POST /api/hub        corpo JSON {"acao": "...", ...}  (<= 4 KB)
 token opcional       header x-bridge-token ou Authorization: Bearer <token> (mesmo --bridge-token)
 rate limit           ~90 req/min por servidor (429 acima)
-acoes                status | logs | autoplay-on | autoplay-off | pausar | retomar | config | emoji
+acoes                status | logs | autoplay-on | autoplay-off | pausar | retomar | config | emoji | update-check | update-instalar | update-rollback | remote-config-refresh
 resposta             200 {"ok":true,"acao":"...","resultado":...} | 4xx/5xx {"ok":false,"erro":"..."}
 ```
 
 `config` valida tipos e faixas sem coerção silenciosa (campo inválido devolve `{ok:false, motivo}` no `resultado`), aplica o patch e reaplica a config no Core; `status` devolve fase, pausa, contadores, sessão, config efetiva e últimas linhas de log. Sem `aoAcao` (uso do servidor isolado), `POST /api/hub` responde `503 hub indisponivel`. Continua restrito a `127.0.0.1`, sem nuvem e sem telemetria externa.
+
+---
+
+**Update e config remota (Etapa 2)**: `update-check` consulta `/releases/latest` no GitHub (unico request, sem telemetria); `update-instalar` baixa o ZIP + `.sha256` + `.sig`, exige SHA-256 e assinatura Ed25519 com a chave fixada em `src/host/node-cdp/assinatura.ts`, faz backup em `data/updates/` e aplica no pacote (nunca toca `node/` nem `data/`); `update-rollback` restaura o backup. `remote-config-refresh` busca o envelope assinado `config/remoto.json` (seletores de auto-pin + aliases de rota), valida a assinatura, grava cache local e usa fallback remota -> cache -> padrao; o host carrega essa config no boot (`--remote-config` / `--no-remote-config`). A chave privada de assinatura fica fora do repositorio (`~/.opencode/keys/ggmenu-ed25519.pem`, usada por `tools/assinatura.mjs`).
 
 ---
 
@@ -521,6 +525,8 @@ Estados e decisões aparecem em `data/logs/autoplay-*.jsonl`.
 | `--dashboard-port <n>` | `0` | Dashboard + hub ao vivo em `127.0.0.1:<n>` (usa o mesmo token da ponte) |
 | `--snapshots` / `--no-snapshots` | desligado | Salva PNG+JSON por rodada |
 | `--data-dir <dir>` | `data` | Diretório de estado/dashboard/snapshots |
+| `--remote-config` / `--no-remote-config` | ligado | Seletores/rotas remotos assinados (fallback: cache local e depois `data/selectors.json`) |
+| `--remote-config-url <url>` | raw GitHub do repo | URL do envelope `gg-assinado-v1` |
 
 Códigos de saída do host: `0` encerramento gracioso (inclui flag de parada/`--duration-ms`), `1` argumentos inválidos, `2` CDP inacessível ou falha de preparação.
 
@@ -530,8 +536,8 @@ Códigos de saída do host: `0` encerramento gracioso (inclui flag de parada/`--
 
 Resumo (detalhes, horários, contagens e limitações em [docs/TESTES.md](docs/TESTES.md)):
 
-- **Testes unitários**: `npm test` → **262 testes, 262 pass, 0 fail** (inclui `tests/core.test.mts`, `tests/features.test.mts`, `tests/i18n-meta.test.mts`, `tests/host-cdp.test.mts`, `tests/host-modulos.test.mts` e `tests/resolver.test.mts`).
-- **i18n PT/EN, aba META, hub local e single-flight do Resolver (v1.2.0)**: cobertos por testes unitários e HTTP (validação de token/rate limit/corpo, allow-list, patch estrito, endpoints do dashboard e HTML da central), além dos 262 testes no total.
+- **Testes unitários**: `npm test` → **288 testes, 288 pass, 0 fail** (inclui `tests/core.test.mts`, `tests/features.test.mts`, `tests/i18n-meta.test.mts`, `tests/host-cdp.test.mts`, `tests/host-modulos.test.mts`, `tests/resolver.test.mts` e `tests/etapa2.test.mts`).
+- **i18n PT/EN, aba META, hub local e single-flight do Resolver (v1.2.0)**: cobertos por testes unitários e HTTP (validação de token/rate limit/corpo, allow-list, patch estrito, endpoints do dashboard e HTML da central), além dos 288 testes no total.
 - **Modo legit e perfis Team/No Move/NMPZ (2026-12-24)**: implementados e cobertos por testes unitários e `-DryRun` do iniciador; a verificação ao vivo ficou bloqueada pela restrição da conta em Multiplayer até 31/12/2026 (Quickplay/Competitive exigem conta liberada/assinatura), então o ciclo real desses modos ainda não foi observado em partida.
 - **Validação do menu**: `npm run validate:menu` → OK (artefatos de auditoria do plano de desenvolvimento; fora do pacote).
 
@@ -632,6 +638,7 @@ Não exercitado ao vivo: **Team Duels 2v2**, **No Move/NMPZ**, **modo legit** e 
 ├─ extensao.bat              abre a pasta da extensão e a página de extensões
 ├─ node/node.exe             Node.js 24.15.0 portátil embutido (verificado por SHA-256; gerado no build)
 ├─ data/selectors.json       seletores DOM usados pelo AUTO
+│  └─ config/remoto.json    envelope assinado (seletores + aliases de rota remotos)
 ├─ dist/                     build JS (gerado por build/build:core)
 │  ├─ core/                  core.js (bundle único), autoplay.js, tela.js, ...
 │  ├─ host/node-cdp/         host CDP: cli.js, host.js, parse.js, dom.js, ...
@@ -661,7 +668,7 @@ npm ci                                # instala devDependencies (esbuild, typesc
 npm run build                         # tsc -> dist/host, dist/resolver, dist/core (modulos)
 npm run build:core                    # esbuild -> dist/core/core.js (bundle IIFE)
 npm run build:ext                     # esbuild -> extension/dist/* + build-manifest.json (copia core.js)
-npm test                              # build:test + node --test (273 testes)
+npm test                              # build:test + node --test (288 testes)
 npm run empacotar                     # baixa/verifica Node portatil + staging limpo + release/geoguessr-menu-v<versao>.zip deterministico
 npm run build:installer               # empacota de novo + gera release/geoguessr-menu-v<versao>-setup.exe (payload AES-256 + HMAC-SHA256)
 ```
@@ -679,6 +686,7 @@ O `tools/build-installer.mjs` compila `tools/installer/Instalador.cs` (C# 5, `cs
 - **Nenhuma API key** no código, no bundle ou na extensão. A varredura do instalador e do empacotador falha se encontrar o padrão `AIza...`.
 - **Fonte única de rede**: `keyless-rpc` — a rota pública `GetMetadata` (sem chave) usada para descobrir país/coordenadas do pano; alternativa `manual`.
 - **Sem telemetria**: nada é enviado a servidores do projeto. Cache (`data/cache/`) e logs (`data/logs/`) ficam locais e são ignorados pelo Git.
+- **Update/config remota**: o host so faz request HTTPS ao GitHub (API de releases e raw do envelope assinado) quando `--remote-config` esta ligado ou pelo botao do hub; nada de telemetria.
 - O host usa apenas o CDP local do jogo (`127.0.0.1:9222`); a extensão usa apenas as permissões `storage` e `host_permissions` de `geoguessr.com` e `maps.googleapis.com`.
 - O mapa do painel é desenhado localmente (Web Mercator + haversine), sem tiles externos.
 

@@ -479,6 +479,13 @@ export function gerarDashboardHtml(dados) {
         <div class="hub-acoes">
           <input type="password" id="hubToken" placeholder="x-bridge-token" autocomplete="off" aria-label="Token" style="flex:1;min-width:110px">
         </div>
+        <div class="sub-bloco">Atualiza&ccedil;&atilde;o e config remota</div>
+        <div class="hub-acoes">
+          <button type="button" data-hub-acao="update-check">Verificar update</button>
+          <button type="button" data-hub-acao="update-instalar">Atualizar agora</button>
+          <button type="button" data-hub-acao="update-rollback">Rollback</button>
+          <button type="button" data-hub-acao="remote-config-refresh">Atualizar config remota</button>
+        </div>
         <div class="sub-bloco">Log recente do host</div>
         <pre class="hub-log" id="hubLogs">—</pre>
       </div>
@@ -489,6 +496,9 @@ export function gerarDashboardHtml(dados) {
         <div class="chip"><span>V / D / E</span><b id="hubVde">—</b></div>
         <div class="chip"><span>Winrate</span><b id="hubWinrate">—</b></div>
         <div class="chip"><span>Legit</span><b id="hubLegit">—</b></div>
+        <div class="chip"><span>Vers&atilde;o</span><b id="hubVersao">-</b></div>
+        <div class="chip"><span>Update</span><b id="hubUpdate">-</b></div>
+        <div class="chip"><span>Config remota</span><b id="hubRemota">-</b></div>
       </div>
     </div>
   </section>
@@ -689,6 +699,27 @@ function hubPreencher(res) {
   document.getElementById("hubWinrate").textContent = a.winrate === null || a.winrate === undefined ? "—" : fmt(a.winrate, 1) + "%";
   var lg = res.legit || {};
   document.getElementById("hubLegit").textContent = lg.legit ? ("on · " + lg.legit_mode + " " + lg.legit_cada) : "off";
+  var up = res.update || {};
+  var est = up.estado || {};
+  var versaoEl = document.getElementById("hubVersao");
+  if (versaoEl) versaoEl.textContent = up.versaoAtual || "-";
+  var updateEl = document.getElementById("hubUpdate");
+  if (updateEl) {
+    var updTxt = "sem checagem";
+    if (up.emAndamento) updTxt = "instalando...";
+    else if (est.instalado) updTxt = "v" + est.instalado.versaoNova + " aplicada (rollback disp.)";
+    else if (est.disponivel) updTxt = "disponivel v" + est.disponivel.versao;
+    else if (est.ultimaAcao === "verificado") updTxt = "em dia";
+    else if (est.ultimaAcao === "rollback") updTxt = "rollback feito";
+    updateEl.textContent = updTxt;
+  }
+  var remotaEl = document.getElementById("hubRemota");
+  if (remotaEl) {
+    var cr = res.configRemota || {};
+    remotaEl.textContent = cr.fonte
+      ? (cr.fonte + (cr.versao ? " v" + cr.versao : "") + (cr.rotas ? " rotas:" + cr.rotas : "") + (cr.seletores ? " sel" : ""))
+      : "-";
+  }
   var cfg = res.config || {};
   var play = cfg.play || {};
   var human = cfg.human || null;
@@ -770,8 +801,13 @@ function hubInit() {
       try {
         var res = await hub(acao);
         await hubAtualizar();
-        var extra = res && res.motivo ? " (" + res.motivo + ")" : "";
-        hubMsg(acao + (res && res.ok === false ? " recusado" : " ok") + extra, res && res.ok === false ? "bad" : "ok");
+        var msg = acao + " ok";
+        if (res && res.ok === false) msg = acao + " recusado" + (res.motivo ? " (" + res.motivo + ")" : "");
+        else if (acao === "update-instalar" && res) {
+          if (res.atualizado === true) msg = "atualizado para v" + res.versaoNova + " - reinicie o host";
+          else if (res.atualizado === false) msg = "sem atualizacao (" + (res.atual || "") + ")";
+        }
+        hubMsg(msg, res && res.ok === false ? "bad" : "ok");
       } catch (e) { hubMsg(String(e && e.message || e), "bad"); }
     });
   });
@@ -840,6 +876,10 @@ export const ACOES_HUB = [
     "retomar",
     "config",
     "emoji",
+    "update-check",
+    "update-instalar",
+    "update-rollback",
+    "remote-config-refresh",
 ];
 export function acaoHubValida(v) {
     return typeof v === "string" && ACOES_HUB.includes(v);

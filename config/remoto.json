@@ -1,0 +1,5 @@
+{
+  "formato": "gg-assinado-v1",
+  "corpo": "{\n  \"versao\": 1,\n  \"geradoEm\": \"2026-12-24\",\n  \"seletores\": null,\n  \"rotas\": []\n}",
+  "assinatura": "9xW6gPuegM+x5nd8hWvn05yA7yEMi5vD+kFuTeSZVQw0u2swRUgugbmYLBuOdT8vYwPPMOLF9IO66VMZ3SRABw=="
+}
