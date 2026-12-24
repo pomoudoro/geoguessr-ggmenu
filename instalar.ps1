@@ -83,7 +83,7 @@ if ($Help) {
 
 $falhas = New-Object System.Collections.ArrayList
 
-Write-Host 'GeoGuessr Menu 1.3.0 - instalador / verificador'
+Write-Host 'GeoGuessr Menu 1.3.1 - instalador / verificador'
 Write-Host "Pasta: $Raiz"
 Write-Host ''
 

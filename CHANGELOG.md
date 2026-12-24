@@ -2,6 +2,12 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); versionamento [SemVer](https://semver.org/lang/pt-BR/).
 
+## [1.3.1] - 2026-12-24
+
+### Corrigido
+
+- **CI no Windows (checkout LF)**: `.gitattributes` fixa `eol=lf` nos artefatos com bytes/hash conferidos (`extension/dist/*.js|json`, `dist/**/*.js|json`, `src/host/extension/*.ts` e `manifest.json`), evitando a conversao CRLF do checkout que quebrava o teste de `build-manifest.json` (2042 vs 2108 bytes) e a paridade byte a byte do `core.js`. Sem mudancas funcionais; pacote reempacotado como 1.3.1 (os artefatos da v1.3.0 permanecem intocados).
+
 ## [1.3.0] - 2026-12-24
 
 ### Adicionado

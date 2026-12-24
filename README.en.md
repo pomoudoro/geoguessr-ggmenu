@@ -41,15 +41,15 @@
 
 **Option A — `.exe` installer (recommended; no admin, no Node install):**
 
-1. Download `geoguessr-menu-v1.3.0-setup.exe` from Releases and double-click it. (An unsigned binary may trigger SmartScreen: "More info" → "Run anyway".)
+1. Download `geoguessr-menu-v1.3.1-setup.exe` from Releases and double-click it. (An unsigned binary may trigger SmartScreen: "More info" → "Run anyway".)
 2. The installer asks for a folder (default `%LOCALAPPDATA%\GeoGuessrMenu`), decrypts the payload in memory, extracts the files, verifies `ARQUIVOS.sha256`, creates Desktop shortcuts (**Steam/Legit**, **Auto-pin**, **Autoplay**, **Autoplay legit**, **Extension**) and runs the verification with the bundled Node 24.
 3. With Steam open and logged in, launch the game through **GeoGuessr Menu (Steam)** (profile **Legit**) or pick another shortcut. In-game, `RShift` opens the panel.
 
-Silent install: `geoguessr-menu-v1.3.0-setup.exe /silent /dir "C:\GeoGuessrMenu" /no-shortcuts` (see `/help`).
+Silent install: `geoguessr-menu-v1.3.1-setup.exe /silent /dir "C:\GeoGuessrMenu" /no-shortcuts` (see `/help`).
 
 **Option B — portable ZIP (no installer):**
 
-1. Download `geoguessr-menu-v1.3.0.zip`, extract it (e.g. `C:\GeoGuessrMenu`) and run `instalar.bat` (or `instalar.bat -Verificar`). The portable Node 24 is included as `node\node.exe`.
+1. Download `geoguessr-menu-v1.3.1.zip`, extract it (e.g. `C:\GeoGuessrMenu`) and run `instalar.bat` (or `instalar.bat -Verificar`). The portable Node 24 is included as `node\node.exe`.
 2. Open the game through one of the launchers (`iniciar-steam.bat`, `iniciar-steam-autopin.bat`, `iniciar-steam-auto.bat`, `iniciar-steam-auto-legit.bat`, `iniciar-steam-team.bat`, `iniciar-steam-nomove.bat` or `iniciar-steam-nmpz.bat`).
 
 In either option, the first-session tip shows in the HUD for ~10 s (`RShift painel · F7 pausa · F9 desliga`) and the panel opens a **3-card onboarding wizard** (welcome, Steam/game detection, update + extension helper). Press `RShift` to open the panel and choose a preset (**Legit** / **Auto-pin** / **Autoplay solo** / opt-in **Competitive**), the language (**PT/EN/ES/FR/DE** in the header), the **META** tab (42-country tier list and clues) or enable "Avançado" for DIAG/CFG. The launcher also auto-detects Steam/game, prints an update notice and shows a tray icon (`-SemTray` / `-SemUpdate` disable them).
@@ -292,6 +292,6 @@ CI (`.github/workflows/ci.yml`) runs tests, builds, checks `dist/core/core.js` =
 
 ## Version and integrity
 
-- Version: **1.3.0** (`package.json`, `package-lock.json`, `src/core/nucleo.ts`, `src/host/extension/manifest.json`, `extension/dist/manifest.json`, `extension/dist/build-manifest.json`, `tools/installer/Instalador.cs`). Release **v1.3.0** packages Stages 1–5: complete free modes (solo, Team 2v2, Daily) with A1 recovery, signed auto-update + remote config (Ed25519/SHA-256), Range humanization + realistic session + A2 stealth, keyless fallback + local OCR + optional GeoCLIP pack, 5 languages (PT/EN/ES/FR/DE), 3-card onboarding, opt-in Competitive preset, launcher autodetect/tray/update notice and extension adapters for OpenGuessr/WorldGuessr/FreeGuessr/Geotastic. Previous v1.2.0, v1.1.0 and v1.0.0 releases remain untouched.
-- Artifacts: ZIP (`geoguessr-menu-v1.3.0.zip`, 85 files, `ARQUIVOS.sha256` with 84 hashes), installer (`geoguessr-menu-v1.3.0-setup.exe`), signature (`geoguessr-menu-v1.3.0.zip.sig` for auto-update) and their `.sha256` files are attached to the GitHub release; hashes of individual build artifacts are also in [docs/TESTES.md](docs/TESTES.md) §16 and in `ARQUIVOS.sha256` inside the ZIP. Previous release v1.2.0 artifacts remain untouched in its own release.
+- Version: **1.3.1** (`package.json`, `package-lock.json`, `src/core/nucleo.ts`, `src/host/extension/manifest.json`, `extension/dist/manifest.json`, `extension/dist/build-manifest.json`, `tools/installer/Instalador.cs`). Release **v1.3.1** repackages the v1.3.0 content (Stages 1–5: complete free modes — solo, Team 2v2, Daily — with A1 recovery, signed auto-update + remote config (Ed25519/SHA-256), Range humanization + realistic session + A2 stealth, keyless fallback + local OCR + optional GeoCLIP pack, 5 languages (PT/EN/ES/FR/DE), 3-card onboarding, opt-in Competitive preset, launcher autodetect/tray/update notice and extension adapters for OpenGuessr/WorldGuessr/FreeGuessr/Geotastic) with the `.gitattributes` fix that enforces LF checkout on Windows CI; no functional changes. Previous v1.3.0, v1.2.0, v1.1.0 and v1.0.0 releases remain untouched.
+- Artifacts: ZIP (`geoguessr-menu-v1.3.1.zip`, 85 files, `ARQUIVOS.sha256` with 84 hashes), installer (`geoguessr-menu-v1.3.1-setup.exe`), signature (`geoguessr-menu-v1.3.1.zip.sig` for auto-update) and their `.sha256` files are attached to the GitHub release; hashes of individual build artifacts are also in [docs/TESTES.md](docs/TESTES.md) §17 and in `ARQUIVOS.sha256` inside the ZIP. Previous v1.3.0 and v1.2.0 artifacts remain untouched in their own releases.
 - Verify downloads with `certutil -hashfile <file> SHA256` or `sha256sum -c`.

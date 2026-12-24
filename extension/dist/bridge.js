@@ -24,7 +24,7 @@
   var NOME_PORT = "gg-resolve";
   var TIMEOUT_RESOLVE_MS = 12e3;
   var MAX_TENTATIVAS_REENVIO = 2;
-  var VERSAO_BRIDGE = "gg-ext-1.3.0";
+  var VERSAO_BRIDGE = "gg-ext-1.3.1";
   var diag = {
     v: 1,
     extensao: VERSAO_BRIDGE,

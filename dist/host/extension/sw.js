@@ -9,7 +9,7 @@
  */
 import { CacheResolver } from "../../resolver/cache.js";
 import { Resolver } from "../../resolver/resolver.js";
-export const VERSAO_SW = "gg-ext-1.3.0";
+export const VERSAO_SW = "gg-ext-1.3.1";
 const NOME_PORT = "gg-resolve";
 const CHAVE_CACHE = "gg_cache_v1";
 const MAX_EVENTOS = 200;
