@@ -480,6 +480,157 @@ test("hooks bundle: flags desligam fetch/XHR e clones; fila de binding e limitad
   assert.equal(caixa2.payloads.length, 0);
 });
 
+test("hooks: eventos ws/api validados e allowlist aceita worker blob", () => {
+  const wsRec = interpretarEventoHook(
+    JSON.stringify({ v: 1, tipo: "ws", direcao: "recebido", dados: '{"code":"DuelNewRound"}', url: "wss://game-server.geoguessr.com/ws" }),
+  );
+  assert.deepEqual(wsRec, {
+    tipo: "ws",
+    direcao: "recebido",
+    dados: '{"code":"DuelNewRound"}',
+    url: "wss://game-server.geoguessr.com/ws",
+  });
+  const wsEnv = interpretarEventoHook(JSON.stringify({ tipo: "ws", direcao: "enviado", dados: '{"code":"Guess"}' }));
+  assert.deepEqual(wsEnv, { tipo: "ws", direcao: "enviado", dados: '{"code":"Guess"}' });
+  const api = interpretarEventoHook(
+    JSON.stringify({
+      v: 1,
+      tipo: "api",
+      origem: "fetch",
+      url: "https://www.geoguessr.com/api/v3/games/abc",
+      dados: '{"state":{}}',
+      status: 200.9,
+    }),
+  );
+  assert.deepEqual(api, {
+    tipo: "api",
+    origem: "fetch",
+    url: "https://www.geoguessr.com/api/v3/games/abc",
+    dados: '{"state":{}}',
+    status: 200,
+  });
+  const xhr = interpretarEventoHook(
+    JSON.stringify({ v: 1, tipo: "api", origem: "xhr", url: "/api/game/round", dados: "{}" }),
+  );
+  assert.deepEqual(xhr, { tipo: "api", origem: "xhr", url: "/api/game/round", dados: "{}" });
+
+  // URL opcional invalida em ws e descartada sem perder o frame.
+  assert.deepEqual(
+    interpretarEventoHook(JSON.stringify({ v: 1, tipo: "ws", direcao: "recebido", dados: "{}", url: "x".repeat(501) })),
+    { tipo: "ws", direcao: "recebido", dados: "{}" },
+  );
+
+  const grande = "x".repeat(180_001);
+  for (const payload of [
+    JSON.stringify({ v: 1, tipo: "ws", direcao: "recebido", dados: "" }),
+    JSON.stringify({ v: 1, tipo: "ws", direcao: "lado", dados: "{}" }),
+    JSON.stringify({ v: 1, tipo: "ws", direcao: "recebido", dados: 123 }),
+    JSON.stringify({ v: 1, tipo: "ws", direcao: "recebido", dados: grande }),
+    JSON.stringify({ v: 1, tipo: "api", origem: "fetch", url: "", dados: "{}" }),
+    JSON.stringify({ v: 1, tipo: "api", origem: "fetch", url: "x".repeat(501), dados: "{}" }),
+    JSON.stringify({ v: 1, tipo: "api", origem: "beacon", url: "/api/game", dados: "{}" }),
+    JSON.stringify({ v: 1, tipo: "api", origem: "fetch", url: "/api/game", dados: "" }),
+    JSON.stringify({ v: 1, tipo: "api", origem: "fetch", url: "/api/game", dados: grande }),
+    JSON.stringify({ v: 1, tipo: "api", origem: "fetch", dados: "{}" }),
+  ]) {
+    assert.equal(interpretarEventoHook(payload), null, `rejeita ${payload.slice(0, 70)}`);
+  }
+
+  assert.equal(urlRecebeHooks("blob:https://www.geoguessr.com/1234-uuid"), true);
+  assert.equal(urlRecebeHooks("blob:https://openguessr.com/abc"), true);
+  assert.equal(urlRecebeHooks("blob:https://evil.example/abc"), false);
+  assert.equal(urlRecebeHooks("blob:null/abc"), false);
+});
+
+test("hooks bundle: WebSocket encaminha frames crus (recebido/enviado) sem query e preserva send", () => {
+  const caixa = criarCaixa({ WebSocket: FakeWS });
+  caixa.instalarBinding();
+  avaliar(caixa.sandbox, montarFonteBootHooks(HOOKS_BUNDLE, configHooksHost(), HOOK_BINDING, "host"));
+  const ws = new caixa.sandbox.WebSocket(
+    "wss://game-server.geoguessr.com/ws?token=SEGREDO",
+    [],
+  ) as FakeWS;
+  const envio = JSON.stringify({ code: "ChatMessage", topic: "chat:InGame:EmotesOnly:r1", payload: '{"payloadType":"Text"}' });
+  ws.send(envio);
+  ws.emitir("message", { data: frameDuelo(2, 5, "move") });
+  ws.emitir("message", { data: "texto puro" });
+  ws.emitir("message", { data: "[" + "x".repeat(200_000) + "]" });
+
+  const wsEv = eventos(caixa).filter((e) => e.tipo === "ws");
+  assert.equal(wsEv.length, 2, JSON.stringify(wsEv.map((e) => [e.direcao, String(e.dados).length])));
+  assert.equal(wsEv[0]?.direcao, "enviado");
+  assert.equal(wsEv[0]?.dados, envio);
+  assert.equal(wsEv[0]?.url, "wss://game-server.geoguessr.com/ws");
+  assert.ok(!String(wsEv[0]?.url).includes("SEGREDO"));
+  assert.equal(wsEv[1]?.direcao, "recebido");
+  assert.equal(wsEv[1]?.dados, frameDuelo(2, 5, "move"));
+  assert.equal(wsEv[1]?.url, "wss://game-server.geoguessr.com/ws");
+  assert.equal(ws.enviados.length, 1);
+  assert.equal(ws.enviados[0], envio);
+  assert.equal(eventosPano(caixa).length, 1, "pano do frame recebido continua sendo anunciado");
+});
+
+test("hooks bundle: fetch/XHR de API do jogo emitem api (url sem query/token) e pano da resposta", async () => {
+  const estadoApi = readFileSync("tests/fixtures/api-game-state.json", "utf8");
+  const fetchFalso = async (input: unknown): Promise<Response> => {
+    const url = String(input);
+    if (url.includes("/api/v3/games/abc")) {
+      return new Response(estadoApi, { status: 200, headers: { "content-type": "application/json" } });
+    }
+    if (url.includes("/api/v3/players/me")) {
+      return new Response(JSON.stringify({ name: "x" }), { status: 200, headers: { "content-type": "application/json" } });
+    }
+    return new Response("no", { status: 404 });
+  };
+  const caixa = criarCaixa({ fetch: fetchFalso });
+  caixa.instalarBinding();
+  avaliar(caixa.sandbox, montarFonteBootHooks(HOOKS_BUNDLE, configHooksHost(), HOOK_BINDING, "host"));
+
+  const resp = await caixa.sandbox.fetch(
+    "https://www.geoguessr.com/api/v3/games/abc/state?token=SEGREDO",
+    { headers: { authorization: "Bearer SEGREDO" } },
+  );
+  assert.equal(resp.status, 200);
+  await new Promise((r) => setTimeout(r, 15));
+  const apiEv = eventos(caixa).filter((e) => e.tipo === "api");
+  assert.equal(apiEv.length, 1);
+  assert.equal(apiEv[0]?.origem, "fetch");
+  assert.equal(apiEv[0]?.url, "https://www.geoguessr.com/api/v3/games/abc/state");
+  assert.equal(apiEv[0]?.status, 200);
+  assert.equal(apiEv[0]?.dados, estadoApi);
+  assert.ok(!JSON.stringify(apiEv[0]).includes("SEGREDO"), "query/header com token nao vazam");
+  const panos = eventosPano(caixa);
+  assert.ok(
+    panos.some(
+      (p) => p.panoId === CANONICO2 && p.origem === "fetch-resposta" && p.rodada === 3 && p.total === 5 && p.modo === "nomove",
+    ),
+    JSON.stringify(panos),
+  );
+
+  // Rotas fora do allowlist de jogo e hosts terceiros nao geram evento api.
+  await caixa.sandbox.fetch("https://www.geoguessr.com/api/v3/players/me?secret=1");
+  await caixa.sandbox.fetch("https://evil.example/api/v3/games/abc");
+  await new Promise((r) => setTimeout(r, 10));
+  assert.equal(eventos(caixa).filter((e) => e.tipo === "api").length, 1);
+
+  // XHR: resposta da API de jogo gera api + pano.
+  const caixaXhr = criarCaixa({ XMLHttpRequest: FakeXHR });
+  caixaXhr.instalarBinding();
+  avaliar(caixaXhr.sandbox, montarFonteBootHooks(HOOKS_BUNDLE, configHooksHost(), HOOK_BINDING, "host"));
+  const xhr = new caixaXhr.sandbox.XMLHttpRequest() as FakeXHR & { status?: number };
+  xhr.open("GET", "https://www.geoguessr.com/api/v3/games/abc/state?x=1");
+  xhr.status = 200;
+  xhr.responseText = estadoApi;
+  xhr.send();
+  const apiXhr = eventos(caixaXhr).filter((e) => e.tipo === "api");
+  assert.equal(apiXhr.length, 1);
+  assert.equal(apiXhr[0]?.origem, "xhr");
+  assert.equal(apiXhr[0]?.url, "https://www.geoguessr.com/api/v3/games/abc/state");
+  assert.equal(apiXhr[0]?.status, 200);
+  const panosXhr = eventosPano(caixaXhr);
+  assert.ok(panosXhr.some((p) => p.panoId === CANONICO2 && p.origem === "xhr-resposta"));
+});
+
 test("parseArgsHost: flags dos hooks (default ligado, --no-* desliga, ajuda cita)", () => {
   const padrao = parseArgsHost([]);
   assert.equal(padrao.ok, true);

@@ -28,6 +28,7 @@ import {
 import {
   HOOKS_MARCA,
   HOOKS_VERSAO,
+  MAX_DADOS_EVENTO,
   copiarConfigHooks,
   normalizarConfigHooks,
   type EventoHook,
@@ -65,6 +66,61 @@ const CLONE_HOSTS: readonly RegExp[] = [
 ];
 const REGEX_URL_API_JOGO =
   /(?:\/api\/|\/game|\/round|\/location|\/panorama|\/streetview|\/pano|\/duel|\/match|\/challenge|\/daily|\/multiplayer|getPanorama)/i;
+const REGEX_HOST_JOGO =
+  /(^|\.)(?:geoguessr\.com|openguessr\.com|worldguessr\.com|freeguessr\.com|guesswhereyouare\.(?:com|info)|geotastic\.net)$/i;
+/** Rotas de API de jogo observadas nas respostas (evita perfis/config). */
+const REGEX_ROTA_API_JOGO =
+  /\/(?:api\/(?:v\d+\/)?(?:games?|duels?|rounds?|challenges?|dailies|daily|matches?|multiplayer|competitions?|location-health|streaks?|guess|guesses|panoramas?|streetview)\b|\/game\b|\/round\b|\/duel\b|\/match\b|\/challenge\b|\/location-health\b|\/panorama\b|\/streetview\b|\/pano\b|getPanorama)/i;
+
+function pareceJson(texto: string): boolean {
+  const t = texto.trimStart();
+  return t.length > 1 && (t[0] === "{" || t[0] === "[");
+}
+
+function ehHostJogo(host: string): boolean {
+  return typeof host === "string" && host !== "" && REGEX_HOST_JOGO.test(host);
+}
+
+function ehDominioJogo(win: JanelaHooks): boolean {
+  return ehHostJogo(hostnameDe(win));
+}
+
+/** URL sem query string/hash para nao vazar tokens em eventos/logs. */
+function urlSanitizada(win: JanelaHooks, url: string): string {
+  try {
+    const URLC = win.URL;
+    if (typeof URLC === "function") {
+      const base = hrefDe(win);
+      const u = new URLC(url, base !== "" ? base : undefined) as URL;
+      const origem = u.origin === "null" ? "" : u.origin;
+      const saida = `${origem}${u.pathname}`;
+      return saida.slice(0, 400);
+    }
+  } catch {
+    // URL relativa/atipica
+  }
+  return url.split(/[?#]/, 1)[0]?.slice(0, 400) ?? "";
+}
+
+function urlApiJogo(win: JanelaHooks, url: string): boolean {
+  if (typeof url !== "string" || url === "" || url.length > 2048) return false;
+  if (!REGEX_ROTA_API_JOGO.test(url)) return false;
+  try {
+    const URLC = win.URL;
+    if (typeof URLC === "function") {
+      const base = hrefDe(win);
+      const u = new URLC(url, base !== "" ? base : "https://gg.invalid/") as URL;
+      if (u.protocol !== "https:" && u.protocol !== "http:") return false;
+      if (u.hostname === "gg.invalid") return ehDominioJogo(win);
+      return ehHostJogo(u.hostname);
+    }
+  } catch {
+    // cai na heuristica textual
+  }
+  const m = /^https?:\/\/([^/:?#]+)/i.exec(url);
+  if (m !== null) return ehHostJogo(m[1] ?? "");
+  return url.startsWith("/") && ehDominioJogo(win);
+}
 
 function metaLimpa(meta: MetaRodada): { rodada?: number; total?: number; modo?: string } {
   const saida: { rodada?: number; total?: number; modo?: string } = {};
@@ -209,15 +265,47 @@ export function instalarHooks(opcoes: OpcoesInstalarHooks): HooksApi {
     }
   };
 
-  const observarCorpoGenerico = (url: string, texto: unknown, origemEvento: string): void => {
+  const anunciarWs = (direcao: "recebido" | "enviado", dados: string, url?: string): void => {
     try {
-      if (!config.clones || !ehClone(win)) return;
-      if (typeof url !== "string" || !REGEX_URL_API_JOGO.test(url)) return;
+      if (!pareceJson(dados) || dados.length > MAX_DADOS_EVENTO) return;
+      emitirSeguro(url !== undefined && url !== "" ? { tipo: "ws", direcao, dados, url } : { tipo: "ws", direcao, dados });
+    } catch {
+      // frame atipico
+    }
+  };
+
+  const observarResposta = (
+    url: string,
+    texto: unknown,
+    origemEvento: string,
+    status?: number,
+  ): void => {
+    try {
+      if (!ehDominioJogo(win)) return;
+      if (ehClone(win) && !config.clones) return;
+      if (typeof url !== "string" || !urlApiJogo(win, url)) return;
       if (typeof texto !== "string" || texto === "" || texto.length > config.maxTexto) return;
-      const ids = extrairPanoIdsDeTexto(texto, 2);
+      if (pareceJson(texto) && texto.length <= MAX_DADOS_EVENTO) {
+        const origemApi: "fetch" | "xhr" = origemEvento.startsWith("xhr") ? "xhr" : "fetch";
+        const eventoApi: EventoHook = {
+          tipo: "api",
+          origem: origemApi,
+          url: urlSanitizada(win, url),
+          dados: texto,
+        };
+        if (typeof status === "number" && Number.isFinite(status)) eventoApi.status = Math.trunc(status);
+        emitirSeguro(eventoApi);
+      }
+      const ids = extrairPanoIdsDeTexto(texto, 4);
       if (ids.length === 0) return;
+      let meta: { rodada?: number; total?: number; modo?: string } = {};
+      try {
+        meta = metaLimpa(extrairMetaDaRodada(texto));
+      } catch {
+        meta = {};
+      }
       const eventos: EventoHookPano[] = [];
-      for (const panoId of ids) eventos.push({ tipo: "pano", panoId, origem: origemEvento });
+      for (const panoId of ids) eventos.push({ tipo: "pano", panoId, origem: origemEvento, ...meta });
       anunciar(eventos);
     } catch {
       // corpo atipico
@@ -232,11 +320,30 @@ export function instalarHooks(opcoes: OpcoesInstalarHooks): HooksApi {
       const clone = ehClone(win);
       const Hook = function (this: unknown, url: string | URL, protocols?: string | string[]): WebSocket {
         const ws = protocols === undefined ? new Orig(url) : new Orig(url, protocols);
+        const urlConexao = urlSanitizada(win, String(url));
+        try {
+          const enviarOrig = ws.send;
+          if (typeof enviarOrig === "function") {
+            ws.send = function (this: unknown, dados: unknown, ...rest: unknown[]): unknown {
+              try {
+                if (typeof dados === "string" && dados.length > 0) {
+                  if (dados.length <= MAX_DADOS_EVENTO) anunciarWs("enviado", dados, urlConexao);
+                }
+              } catch {
+                // observacao nunca bloqueia o envio
+              }
+              return (enviarOrig as unknown as (...a: unknown[]) => unknown).apply(ws, [dados, ...rest]);
+            } as typeof ws.send;
+          }
+        } catch {
+          // envio original segue sem observacao
+        }
         try {
           ws.addEventListener("message", (ev: MessageEvent) => {
             try {
               const dados = (ev as MessageEvent).data;
               if (typeof dados !== "string" || dados === "" || dados.length > config.maxFrameChars) return;
+              if (dados.length <= MAX_DADOS_EVENTO) anunciarWs("recebido", dados, urlConexao);
               let ids: string[] = [];
               if (clone) {
                 if (!/pano|streetview|panoram|[?&]p=/i.test(dados)) return;
@@ -315,7 +422,7 @@ export function instalarHooks(opcoes: OpcoesInstalarHooks): HooksApi {
         try {
           const input = args[0];
           const url = urlDeFetch(win, input);
-          if (config.clones && ehClone(win) && REGEX_URL_API_JOGO.test(url)) {
+          if (ehDominioJogo(win) && urlApiJogo(win, url)) {
             void promessa.then(
               (resp: Response) => {
                 try {
@@ -324,8 +431,9 @@ export function instalarHooks(opcoes: OpcoesInstalarHooks): HooksApi {
                     resp.headers && typeof resp.headers.get === "function" ? resp.headers.get("content-type") ?? "" : "";
                   if (tipo !== "" && !/json|text|javascript|xml/i.test(tipo)) return;
                   const copia = resp.clone();
+                  const status = typeof resp.status === "number" ? resp.status : undefined;
                   void copia.text().then(
-                    (texto: string) => observarCorpoGenerico(url, texto, "fetch-resposta"),
+                    (texto: string) => observarResposta(url, texto, "fetch-resposta", status),
                     () => undefined,
                   );
                 } catch {
@@ -396,7 +504,7 @@ export function instalarHooks(opcoes: OpcoesInstalarHooks): HooksApi {
             } catch {
               // listener de resposta nao instalado
             }
-          } else if (config.clones && ehClone(win) && REGEX_URL_API_JOGO.test(url)) {
+          } else if (ehDominioJogo(win) && urlApiJogo(win, url)) {
             try {
               this.addEventListener(
                 "load",
@@ -404,7 +512,10 @@ export function instalarHooks(opcoes: OpcoesInstalarHooks): HooksApi {
                   try {
                     if (this.responseType === "" || this.responseType === "text") {
                       const texto = this.responseText;
-                      if (typeof texto === "string" && texto !== "") observarCorpoGenerico(url, texto, "xhr-resposta");
+                      if (typeof texto === "string" && texto !== "") {
+                        const status = typeof this.status === "number" ? this.status : undefined;
+                        observarResposta(url, texto, "xhr-resposta", status);
+                      }
                     }
                   } catch {
                     // corpo inacessivel

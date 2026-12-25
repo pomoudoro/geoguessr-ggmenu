@@ -1,0 +1,47 @@
+{
+  "code": "GetGameState",
+  "state": {
+    "gameId": "fixture-game-2",
+    "status": "Started",
+    "currentRoundNumber": 3,
+    "totalRounds": 5,
+    "options": {
+      "isTeamDuels": false,
+      "disableHealing": false,
+      "healingRounds": [],
+      "maxNumberOfRounds": 5,
+      "roundTime": 180,
+      "isRated": false,
+      "competitiveGameMode": "StandardDuels",
+      "movementOptions": {
+        "forbidMoving": true,
+        "forbidZooming": true,
+        "forbidRotating": true
+      }
+    },
+    "teams": [
+      {
+        "id": "team-a",
+        "name": "Alpha",
+        "health": 5400,
+        "currentMultiplier": 1,
+        "players": [{ "playerId": "fixture-player-a", "guesses": [] }]
+      },
+      {
+        "id": "team-b",
+        "name": "Beta",
+        "health": 6000,
+        "currentMultiplier": 1,
+        "players": [{ "playerId": "fixture-player-b", "guesses": [] }]
+      }
+    ],
+    "rounds": [
+      {
+        "roundNumber": 3,
+        "panorama": { "panoId": "4B7264776F4E325F37635936567354587A2D34313577" },
+        "multiplier": 1,
+        "damageMultiplier": 1
+      }
+    ]
+  }
+}

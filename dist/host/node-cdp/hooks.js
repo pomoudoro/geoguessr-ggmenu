@@ -6,7 +6,7 @@
  * Puro (sem I/O): facil de testar com fixtures e reutilizado pelo host.
  */
 import { HOOK_BINDING, jsonParaExpressao, normalizarPanoIdFlexivel } from "./parse.js";
-import { HOOKS_CONFIG_GLOBAL, HOOKS_MARCA, HOOKS_VERSAO, normalizarConfigHooks, } from "../hooks/tipos.js";
+import { HOOKS_CONFIG_GLOBAL, HOOKS_MARCA, HOOKS_VERSAO, MAX_DADOS_EVENTO, normalizarConfigHooks, } from "../hooks/tipos.js";
 export const CAMINHO_HOOKS_RELATIVO = "dist/host/hooks/hooks.js";
 /** Teto defensivo do payload JSON aceito no binding de hooks. */
 export const MAX_PAYLOAD_HOOK_CHARS = 400_000;
@@ -41,6 +41,14 @@ export function urlRecebeHooks(url) {
         return true;
     if (/^about:blank(?:[?#].*)?$/i.test(bruto))
         return true;
+    // Workers criados via Blob carregam a origem real dentro do caminho.
+    if (/^blob:/i.test(bruto)) {
+        const interno = bruto.slice(5).replace(/^https?:\/\//i, (m) => m.toLowerCase());
+        const m = /^https?:\/\/([^/?#]+)/i.exec(interno);
+        if (m === null)
+            return false;
+        return HOSTS_COM_HOOKS.some((re) => re.test(m[1] ?? ""));
+    }
     let parsed;
     try {
         parsed = new URL(bruto);
@@ -158,6 +166,33 @@ export function interpretarEventoHook(payload) {
             evento.total = total;
         if (modo !== null)
             evento.modo = modo;
+        return evento;
+    }
+    if (tipo === "ws") {
+        const direcao = obj.direcao === "recebido" || obj.direcao === "enviado" ? obj.direcao : null;
+        if (direcao === null)
+            return null;
+        if (typeof obj.dados !== "string" || obj.dados === "" || obj.dados.length > MAX_DADOS_EVENTO)
+            return null;
+        const evento = { tipo: "ws", direcao, dados: obj.dados };
+        const url = textoCurto(obj.url, 500);
+        if (url !== null)
+            evento.url = url;
+        return evento;
+    }
+    if (tipo === "api") {
+        const origem = obj.origem === "fetch" || obj.origem === "xhr" ? obj.origem : null;
+        if (origem === null)
+            return null;
+        if (typeof obj.dados !== "string" || obj.dados === "" || obj.dados.length > MAX_DADOS_EVENTO)
+            return null;
+        const url = textoCurto(obj.url, 500);
+        if (url === null)
+            return null;
+        const evento = { tipo: "api", origem, url, dados: obj.dados };
+        if (typeof obj.status === "number" && Number.isFinite(obj.status)) {
+            evento.status = Math.trunc(obj.status);
+        }
         return evento;
     }
     return null;

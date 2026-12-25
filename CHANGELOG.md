@@ -2,6 +2,12 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); versionamento [SemVer](https://semver.org/lang/pt-BR/).
 
+## [Nao lancado]
+
+### Adicionado
+
+- **Hooks de main world (S-tier, Fases 0–1):** modulo compartilhado entre host CDP e extensao MV3 (`src/host/hooks/`), com boot script via `Page.addScriptToEvaluateOnNewDocument` em todas as frames e auto-attach de iframes/workers (`Target.setAutoAttach` + `waitForDebuggerOnStart`, com timeout de seguranca), binding `Runtime.addBinding` (`__ggHooksHostNotify`) e fallback idempotente. Observa WebSocket completo (frames recebidos e enviados, com URL sem query/token), respostas fetch/XHR de rotas de API do jogo (pano/metadados/GameState, corpo limitado) e clones open-source; entrega pano, metadados e GameState ao Core com dedupe entre CDP Network e hooks. Novas flags `--hooks/--no-hooks`, `--fetch-intercept/--no-fetch-intercept`, `--maps-hook/--no-maps-hook`, `--ws-send/--no-ws-send`. Extensao: bridge encaminha eventos `ws`/`api` ao `entregarGameState` do Core. Testes unitarios, de bundle e simulados com CDP falso + fixtures.
+
 ## [1.3.1] - 2026-12-24
 
 ### Corrigido

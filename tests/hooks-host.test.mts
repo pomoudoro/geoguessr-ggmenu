@@ -8,6 +8,7 @@ import { HOOK_BINDING } from "../src/host/node-cdp/parse.js";
 import { FakeCdpServer, SEM_RESPOSTA, aguardar, type ComandoCdp, type RespostaCdp } from "./helpers/fake-cdp.mjs";
 
 const CANONICO = "8gzc_5BP-ACBDvCSGoGFkw";
+const CANONICO2 = "KrdwoN2_7cY6VsTXz-415w";
 const HOOKS_BUNDLE = readFileSync("dist/host/hooks/hooks.js", "utf8");
 const URL_DUELO = "https://www.geoguessr.com/duels";
 const PAGINA = "https://www.geoguessr.com/duels/abc";
@@ -297,6 +298,240 @@ test("host CDP: alvo novo waitingForDebugger aguarda registro dos hooks e timeou
   const result = await Promise.race([
     rodando,
     new Promise<never>((_, reject) => setTimeout(() => reject(new Error("timeout host sinal")), 4000)),
+  ]);
+  assert.equal(result.codigo, 0);
+});
+
+test("host CDP: frame WS via hook entrega pano+GameState ao Core e deduplica com Network CDP", async (t) => {
+  const fixture = readFileSync("tests/fixtures/ws-duel-new-round.json", "utf8");
+  const fake = new FakeCdpServer();
+  const evals: RegistroEval[] = [];
+  fake.aoComando = criarHandler(evals);
+  await fake.iniciar();
+  t.after(() => fake.fechar());
+
+  const logs: Array<Record<string, unknown>> = [];
+  const chamadas: RequisicaoResolve[] = [];
+  const rodando = hostComFake(fake, logs, resolverFalso(chamadas), { once: true });
+  await aguardar(() => logs.some((l) => l.evento === "core-injected"), 6000, "core-injected");
+
+  // Enviado (ida) pelos dois canais: nao vira pano nem eval.
+  const envio = JSON.stringify({ code: "Guess", roundNumber: 2, lat: 1, lng: 2 });
+  fake.enviarEvento("Runtime.bindingCalled", { name: HOOK_BINDING, payload: JSON.stringify({ v: 1, tipo: "ws", direcao: "enviado", dados: envio }), executionContextId: 1 }, "S1");
+  fake.enviarEvento("Network.webSocketFrameSent", { response: { payloadData: envio } }, "S1");
+
+  // Recebido duplicado: hook (binding) + CDP Network com o mesmo frame.
+  fake.enviarEvento(
+    "Runtime.bindingCalled",
+    { name: HOOK_BINDING, payload: JSON.stringify({ v: 1, tipo: "ws", direcao: "recebido", dados: fixture }), executionContextId: 1 },
+    "S1",
+  );
+  fake.enviarEvento("Network.webSocketFrameReceived", { response: { payloadData: fixture } }, "S1");
+
+  const result = await Promise.race([
+    rodando,
+    new Promise<never>((_, reject) => setTimeout(() => reject(new Error("timeout host ws hook")), 6000)),
+  ]);
+  assert.equal(result.codigo, 0);
+  assert.equal(result.panos, 1, "frame duplicado gera um unico pano");
+  assert.equal(result.entregues, 1);
+  assert.equal(chamadas.length, 1);
+  assert.equal(chamadas[0]?.panoId, CANONICO);
+
+  const evalEstado = evals.filter((e) => e.expressao.includes("entregarGameState("));
+  assert.equal(evalEstado.length, 1, "GameState chega ao Core uma unica vez");
+  assert.ok(evalEstado[0]!.expressao.includes("DuelNewRound"));
+  assert.ok(evalEstado[0]!.expressao.includes("fixture-game-1"));
+  const evalPano = evals.find((e) => e.expressao.includes("entregarPano(") && e.expressao.includes(CANONICO));
+  assert.ok(evalPano !== undefined);
+  assert.ok(evalPano.expressao.includes('"rodada":2'));
+  assert.ok(evalPano.expressao.includes('"total":5'));
+  assert.ok(evalPano.expressao.includes('"modo":"move"'));
+});
+
+test("host CDP: fallback Network CDP continua entregando GameState sem hooks (--no-hooks)", async (t) => {
+  const fixture = readFileSync("tests/fixtures/ws-duel-new-round.json", "utf8");
+  const fake = new FakeCdpServer();
+  const evals: RegistroEval[] = [];
+  fake.aoComando = criarHandler(evals);
+  await fake.iniciar();
+  t.after(() => fake.fechar());
+
+  const logs: Array<Record<string, unknown>> = [];
+  const chamadas: RequisicaoResolve[] = [];
+  const rodando = hostComFake(fake, logs, resolverFalso(chamadas), { hooks: false, once: true });
+  await aguardar(() => logs.some((l) => l.evento === "core-injected"), 6000, "core-injected fallback");
+  fake.enviarEvento("Network.webSocketFrameReceived", { response: { payloadData: fixture } }, "S1");
+
+  const result = await Promise.race([
+    rodando,
+    new Promise<never>((_, reject) => setTimeout(() => reject(new Error("timeout host fallback")), 6000)),
+  ]);
+  assert.equal(result.codigo, 0);
+  assert.equal(result.panos, 1);
+  assert.equal(result.entregues, 1);
+  assert.equal(chamadas[0]?.panoId, CANONICO);
+  assert.ok(evals.some((e) => e.expressao.includes("entregarGameState(") && e.expressao.includes("fixture-game-1")));
+  assert.equal(fake.mensagens.some((m) => m.method === "Runtime.addBinding" && m.params?.name === HOOK_BINDING), false);
+});
+
+test("host CDP: evento api dos hooks entrega pano + GameState do fixture ao Core", async (t) => {
+  const fixture = readFileSync("tests/fixtures/api-game-state.json", "utf8");
+  const fake = new FakeCdpServer();
+  const evals: RegistroEval[] = [];
+  fake.aoComando = criarHandler(evals);
+  await fake.iniciar();
+  t.after(() => fake.fechar());
+
+  const logs: Array<Record<string, unknown>> = [];
+  const chamadas: RequisicaoResolve[] = [];
+  const rodando = hostComFake(fake, logs, resolverFalso(chamadas), { once: true });
+  await aguardar(() => logs.some((l) => l.evento === "core-injected"), 6000, "core-injected api");
+  fake.enviarEvento(
+    "Runtime.bindingCalled",
+    {
+      name: HOOK_BINDING,
+      payload: JSON.stringify({
+        v: 1,
+        tipo: "api",
+        origem: "fetch",
+        url: "https://www.geoguessr.com/api/v3/games/fixture-game-2/state",
+        dados: fixture,
+        status: 200,
+      }),
+      executionContextId: 1,
+    },
+    "S1",
+  );
+
+  const result = await Promise.race([
+    rodando,
+    new Promise<never>((_, reject) => setTimeout(() => reject(new Error("timeout host api")), 6000)),
+  ]);
+  assert.equal(result.codigo, 0);
+  assert.equal(result.panos, 1);
+  assert.equal(result.entregues, 1);
+  assert.equal(chamadas[0]?.panoId, CANONICO2);
+  const apiLog = logs.find((l) => l.evento === "hooks-api");
+  assert.equal(apiLog?.origem, "fetch");
+  assert.equal(apiLog?.panos, 1);
+  assert.equal(apiLog?.estado, true);
+  assert.equal(apiLog?.chars, fixture.length);
+  assert.ok(evals.some((e) => e.expressao.includes("entregarGameState(") && e.expressao.includes("fixture-game-2")));
+  const evalPano = evals.find((e) => e.expressao.includes("entregarPano(") && e.expressao.includes(CANONICO2));
+  assert.ok(evalPano !== undefined);
+  assert.ok(evalPano.expressao.includes('"rodada":3'));
+  assert.ok(evalPano.expressao.includes('"total":5'));
+});
+
+test("host CDP: worker waitingForDebugger recebe binding+evaluate dos hooks antes de liberar; allowlist filtra", async (t) => {
+  const fake = new FakeCdpServer();
+  const evals: RegistroEval[] = [];
+  fake.aoComando = (msg) => {
+    if (msg.method === "Target.getTargets") return { targetInfos: [] };
+    return criarHandler(evals)(msg);
+  };
+  await fake.iniciar();
+  t.after(() => fake.fechar());
+
+  const logs: Array<Record<string, unknown>> = [];
+  const chamadas: RequisicaoResolve[] = [];
+  const controller = new AbortController();
+  const rodando = hostComFake(fake, logs, resolverFalso(chamadas), { sinal: controller.signal });
+  await aguardar(() => fake.mensagens.some((m) => m.method === "Target.setAutoAttach"), 4000, "setAutoAttach");
+
+  // Pagina nova: recebe Target.setAutoAttach na propria sessao antes de liberar.
+  fake.enviarEvento("Target.attachedToTarget", {
+    sessionId: "S4",
+    waitingForDebugger: true,
+    targetInfo: { targetId: "P4", type: "page", url: URL_DUELO, title: "GeoGuessr" },
+  });
+  await aguardar(
+    () => fake.mensagens.some((m) => m.method === "Runtime.runIfWaitingForDebugger" && m.sessionId === "S4"),
+    4000,
+    "liberacao S4",
+  );
+  const idxAutoS4 = fake.mensagens.findIndex((m) => m.method === "Target.setAutoAttach" && m.sessionId === "S4");
+  const idxRunS4 = fake.mensagens.findIndex((m) => m.method === "Runtime.runIfWaitingForDebugger" && m.sessionId === "S4");
+  assert.ok(idxAutoS4 >= 0 && idxAutoS4 < idxRunS4, "auto-attach dos filhos antes de liberar");
+
+  // Worker waitingForDebugger: binding + evaluate do bundle + liberacao, nessa ordem.
+  fake.enviarEvento("Target.attachedToTarget", {
+    sessionId: "W1",
+    waitingForDebugger: true,
+    targetInfo: { targetId: "P5", type: "worker", url: "https://www.geoguessr.com/worker.js" },
+  });
+  await aguardar(
+    () => fake.mensagens.some((m) => m.method === "Runtime.runIfWaitingForDebugger" && m.sessionId === "W1"),
+    4000,
+    "liberacao W1",
+  );
+  const idxBindW1 = fake.mensagens.findIndex(
+    (m) => m.method === "Runtime.addBinding" && m.params?.name === HOOK_BINDING && m.sessionId === "W1",
+  );
+  const idxEvalW1 = fake.mensagens.findIndex(
+    (m) =>
+      m.method === "Runtime.evaluate" &&
+      m.sessionId === "W1" &&
+      typeof m.params?.expression === "string" &&
+      (m.params.expression as string).includes("__GG_HOOKS_CONFIG__"),
+  );
+  const idxRunW1 = fake.mensagens.findIndex(
+    (m) => m.method === "Runtime.runIfWaitingForDebugger" && m.sessionId === "W1",
+  );
+  assert.ok(idxBindW1 >= 0 && idxEvalW1 > idxBindW1 && idxRunW1 > idxEvalW1, "binding -> evaluate -> liberar");
+  const logW1 = logs.find((l) => l.evento === "hooks-sessao" && l.sessao === "W1");
+  assert.equal(logW1?.ok, true);
+  assert.equal(logW1?.worker, true);
+  assert.equal(logW1?.aguardando, true);
+
+  // Worker blob da origem do jogo tambem recebe hooks.
+  fake.enviarEvento("Target.attachedToTarget", {
+    sessionId: "W2",
+    waitingForDebugger: true,
+    targetInfo: { targetId: "P6", type: "worker", url: "blob:https://www.geoguessr.com/1234-uuid" },
+  });
+  await aguardar(
+    () => fake.mensagens.some((m) => m.method === "Runtime.runIfWaitingForDebugger" && m.sessionId === "W2"),
+    4000,
+    "liberacao W2",
+  );
+  assert.ok(
+    fake.mensagens.some(
+      (m) =>
+        m.method === "Runtime.evaluate" &&
+        m.sessionId === "W2" &&
+        typeof m.params?.expression === "string" &&
+        (m.params.expression as string).includes("__GG_HOOKS_CONFIG__"),
+    ),
+  );
+
+  // Worker de terceiro: sem hooks, mas liberado (sem travar no debugger).
+  fake.enviarEvento("Target.attachedToTarget", {
+    sessionId: "W3",
+    waitingForDebugger: true,
+    targetInfo: { targetId: "P7", type: "worker", url: "https://evil.example/w.js" },
+  });
+  await aguardar(
+    () => fake.mensagens.some((m) => m.method === "Runtime.runIfWaitingForDebugger" && m.sessionId === "W3"),
+    4000,
+    "liberacao W3",
+  );
+  assert.equal(
+    fake.mensagens.some(
+      (m) => m.method === "Runtime.evaluate" && m.sessionId === "W3" && String(m.params?.expression ?? "").includes("__GG_HOOKS_CONFIG__"),
+    ),
+    false,
+  );
+  assert.equal(
+    fake.mensagens.some((m) => m.method === "Runtime.addBinding" && m.sessionId === "W3" && m.params?.name === HOOK_BINDING),
+    false,
+  );
+
+  controller.abort();
+  const result = await Promise.race([
+    rodando,
+    new Promise<never>((_, reject) => setTimeout(() => reject(new Error("timeout host workers")), 4000)),
   ]);
   assert.equal(result.codigo, 0);
 });

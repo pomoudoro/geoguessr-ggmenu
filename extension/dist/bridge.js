@@ -454,6 +454,20 @@
       }
     }
   }
+  function processarHook(bruto) {
+    if (bruto === null || typeof bruto !== "object" || Array.isArray(bruto)) return;
+    const ev = bruto;
+    if (ev.tipo !== "ws" && ev.tipo !== "api") return;
+    if (ev.tipo === "ws" && ev.direcao !== "recebido") return;
+    if (typeof ev.dados !== "string" || ev.dados === "" || ev.dados.length > 18e4) return;
+    const core = obterCore();
+    if (core === null || typeof core.entregarGameState !== "function") return;
+    try {
+      core.entregarGameState(ev.dados);
+    } catch (erro) {
+      registrarErro("entregarGameState", erro);
+    }
+  }
   try {
     window.addEventListener("message", (ev) => {
       try {
@@ -461,6 +475,7 @@
         const dados = ev.data;
         if (dados === null || typeof dados !== "object" || dados[MARCA] !== CANAL) return;
         if (dados.tipo === "pano") processarEventos(dados.eventos);
+        else if (dados.tipo === "hook") processarHook(dados.evento);
       } catch (erro) {
         registrarErro("message", erro);
       }

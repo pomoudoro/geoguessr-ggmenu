@@ -8,6 +8,11 @@
 export const HOOKS_VERSAO = 1;
 export const HOOKS_MARCA = "__GG_HOOKS__";
 export const HOOKS_CONFIG_GLOBAL = "__GG_HOOKS_CONFIG__";
+/**
+ * Teto de caracteres de `dados` em eventos `ws`/`api`. Mantem o payload JSON
+ * do binding bem abaixo de `MAX_PAYLOAD_HOOK_CHARS` mesmo com escapes.
+ */
+export const MAX_DADOS_EVENTO = 180_000;
 const MAX_FRAME_PADRAO = 262_144;
 const MAX_TEXTO_PADRAO = 700_000;
 function booleano(v, padrao) {

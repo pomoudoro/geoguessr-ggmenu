@@ -28,6 +28,7 @@ interface ApiCoreMin {
   readonly versao?: string;
   entregarPano(entrada: unknown): unknown;
   entregarResposta(entrada: unknown): unknown;
+  entregarGameState?(frame: unknown): unknown;
   estado(): EstadoCoreMin | null;
 }
 
@@ -574,6 +575,26 @@ function processarEventos(lista: unknown): void {
   }
 }
 
+/**
+ * Eventos crus dos hooks (ws/api) chegam do main hook pelo canal da extensao.
+ * Entrega o frame ao Core (`entregarGameState`) quando disponivel; o Core
+ * valida e mescla apenas o que for estado de partida.
+ */
+function processarHook(bruto: unknown): void {
+  if (bruto === null || typeof bruto !== "object" || Array.isArray(bruto)) return;
+  const ev = bruto as Record<string, unknown>;
+  if (ev.tipo !== "ws" && ev.tipo !== "api") return;
+  if (ev.tipo === "ws" && ev.direcao !== "recebido") return;
+  if (typeof ev.dados !== "string" || ev.dados === "" || ev.dados.length > 180_000) return;
+  const core = obterCore();
+  if (core === null || typeof core.entregarGameState !== "function") return;
+  try {
+    core.entregarGameState(ev.dados);
+  } catch (erro) {
+    registrarErro("entregarGameState", erro);
+  }
+}
+
 try {
   window.addEventListener("message", (ev) => {
     try {
@@ -581,6 +602,7 @@ try {
       const dados = ev.data as Record<string, unknown> | null;
       if (dados === null || typeof dados !== "object" || dados[MARCA] !== CANAL) return;
       if (dados.tipo === "pano") processarEventos(dados.eventos);
+      else if (dados.tipo === "hook") processarHook(dados.evento);
     } catch (erro) {
       registrarErro("message", erro);
     }

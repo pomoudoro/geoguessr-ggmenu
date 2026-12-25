@@ -61,7 +61,32 @@ export interface EventoHookPano {
   modo?: string;
 }
 
-export type EventoHook = EventoHookPronto | EventoHookPano;
+/** Frame bruto de WebSocket (recebido ou enviado pelo jogo), texto JSON. */
+export interface EventoHookWs {
+  tipo: "ws";
+  direcao: "recebido" | "enviado";
+  dados: string;
+  /** Origem/path da conexao (sem query string). */
+  url?: string;
+}
+
+/** Resposta de API do jogo (fetch/XHR) observada no main world. */
+export interface EventoHookApi {
+  tipo: "api";
+  origem: "fetch" | "xhr";
+  /** URL sem query string/hash (nao carrega tokens). */
+  url: string;
+  dados: string;
+  status?: number;
+}
+
+export type EventoHook = EventoHookPronto | EventoHookPano | EventoHookWs | EventoHookApi;
+
+/**
+ * Teto de caracteres de `dados` em eventos `ws`/`api`. Mantem o payload JSON
+ * do binding bem abaixo de `MAX_PAYLOAD_HOOK_CHARS` mesmo com escapes.
+ */
+export const MAX_DADOS_EVENTO = 180_000;
 
 /** Evento recebido pelo host (sempre com `tipo` validado). */
 export type EventoHookHost = EventoHook;

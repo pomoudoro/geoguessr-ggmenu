@@ -510,6 +510,10 @@ Estados e decisões aparecem em `data/logs/autoplay-*.jsonl`.
 | `--duration-ms <n>` | `0` | Duração máxima do host (0 = até Ctrl+C) |
 | `--connect-timeout-ms <n>` | `15000` | Espera pelo CDP |
 | `--once` | desligado | Encerra após entregar 1 pano resolvido |
+| `--hooks` / `--no-hooks` | ligado | Hooks de main world via `Runtime.addBinding` + boot script em todas as frames/workers do jogo (WebSocket, fetch/XHR) |
+| `--fetch-intercept` / `--no-fetch-intercept` | ligado | Observa respostas fetch/XHR da API do jogo (pano/metadados/GameState) |
+| `--maps-hook` / `--no-maps-hook` | ligado | Instrumenta `google.maps`/StreetView no boot (projeção latLng↔pixel, yaw/pitch/zoom) |
+| `--ws-send` / `--no-ws-send` | ligado | Permite envio sintético pelo WebSocket do jogo (ações validadas) |
 | `--onde` / `--no-onde` | `--no-onde` nos iniciadores | Rótulo do Google Maps no HUD (o `--onde` usa um Chrome auxiliar; o iniciador padrão usa `--no-onde`) |
 | `--chrome <exe>` / `--maps-port <n>` / `--onde-timeout-ms <n>` | — | Opções do modo `--onde` |
 | `--auto-pin` / `--no-auto-pin` | desligado | Arma o AUTO-PIN no Core |

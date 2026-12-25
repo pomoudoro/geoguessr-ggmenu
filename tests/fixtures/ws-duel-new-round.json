@@ -1,0 +1,56 @@
+{
+  "code": "DuelNewRound",
+  "duel": {
+    "gameId": "fixture-game-1",
+    "state": {
+      "gameId": "fixture-game-1",
+      "status": "Started",
+      "currentRoundNumber": 2,
+      "totalRounds": 5,
+      "options": {
+        "isTeamDuels": false,
+        "disableHealing": false,
+        "healingRounds": [],
+        "maxNumberOfRounds": 5,
+        "roundTime": 180,
+        "isRated": false,
+        "competitiveGameMode": "StandardDuels",
+        "movementOptions": {
+          "forbidMoving": false,
+          "forbidZooming": false,
+          "forbidRotating": false
+        }
+      },
+      "teams": [
+        {
+          "id": "team-a",
+          "name": "Alpha",
+          "health": 5500,
+          "currentMultiplier": 1,
+          "players": [{ "playerId": "fixture-player-a", "guesses": [] }]
+        },
+        {
+          "id": "team-b",
+          "name": "Beta",
+          "health": 6000,
+          "currentMultiplier": 1,
+          "players": [{ "playerId": "fixture-player-b", "guesses": [] }]
+        }
+      ],
+      "rounds": [
+        {
+          "roundNumber": 1,
+          "panorama": { "panoId": "38677A635F3542502D41434244764353476F47466B77" },
+          "multiplier": 1,
+          "damageMultiplier": 1
+        },
+        {
+          "roundNumber": 2,
+          "panorama": { "panoId": "38677A635F3542502D41434244764353476F47466B77" },
+          "multiplier": 1,
+          "damageMultiplier": 1
+        }
+      ]
+    }
+  }
+}

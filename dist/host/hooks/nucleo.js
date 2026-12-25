@@ -16,7 +16,7 @@
  * Browser-safe: nao importa `node:*`, nao usa `process`.
  */
 import { extrairMetaDaRodada, extrairPanoIdDeLocationHealth, extrairPanoIdDeUrl, extrairPanoIdsDeFrameWS, extrairPanoIdsDeTexto, normalizarPanoIdFlexivel, } from "../node-cdp/parse.js";
-import { HOOKS_MARCA, HOOKS_VERSAO, copiarConfigHooks, normalizarConfigHooks, } from "./tipos.js";
+import { HOOKS_MARCA, HOOKS_VERSAO, MAX_DADOS_EVENTO, copiarConfigHooks, normalizarConfigHooks, } from "./tipos.js";
 const MAX_RECENTES_INTERNO = 256;
 const CLONE_HOSTS = [
     /(^|\.)openguessr\.com$/i,
@@ -26,6 +26,61 @@ const CLONE_HOSTS = [
     /(^|\.)geotastic\.net$/i,
 ];
 const REGEX_URL_API_JOGO = /(?:\/api\/|\/game|\/round|\/location|\/panorama|\/streetview|\/pano|\/duel|\/match|\/challenge|\/daily|\/multiplayer|getPanorama)/i;
+const REGEX_HOST_JOGO = /(^|\.)(?:geoguessr\.com|openguessr\.com|worldguessr\.com|freeguessr\.com|guesswhereyouare\.(?:com|info)|geotastic\.net)$/i;
+/** Rotas de API de jogo observadas nas respostas (evita perfis/config). */
+const REGEX_ROTA_API_JOGO = /\/(?:api\/(?:v\d+\/)?(?:games?|duels?|rounds?|challenges?|dailies|daily|matches?|multiplayer|competitions?|location-health|streaks?|guess|guesses|panoramas?|streetview)\b|\/game\b|\/round\b|\/duel\b|\/match\b|\/challenge\b|\/location-health\b|\/panorama\b|\/streetview\b|\/pano\b|getPanorama)/i;
+function pareceJson(texto) {
+    const t = texto.trimStart();
+    return t.length > 1 && (t[0] === "{" || t[0] === "[");
+}
+function ehHostJogo(host) {
+    return typeof host === "string" && host !== "" && REGEX_HOST_JOGO.test(host);
+}
+function ehDominioJogo(win) {
+    return ehHostJogo(hostnameDe(win));
+}
+/** URL sem query string/hash para nao vazar tokens em eventos/logs. */
+function urlSanitizada(win, url) {
+    try {
+        const URLC = win.URL;
+        if (typeof URLC === "function") {
+            const base = hrefDe(win);
+            const u = new URLC(url, base !== "" ? base : undefined);
+            const origem = u.origin === "null" ? "" : u.origin;
+            const saida = `${origem}${u.pathname}`;
+            return saida.slice(0, 400);
+        }
+    }
+    catch {
+        // URL relativa/atipica
+    }
+    return url.split(/[?#]/, 1)[0]?.slice(0, 400) ?? "";
+}
+function urlApiJogo(win, url) {
+    if (typeof url !== "string" || url === "" || url.length > 2048)
+        return false;
+    if (!REGEX_ROTA_API_JOGO.test(url))
+        return false;
+    try {
+        const URLC = win.URL;
+        if (typeof URLC === "function") {
+            const base = hrefDe(win);
+            const u = new URLC(url, base !== "" ? base : "https://gg.invalid/");
+            if (u.protocol !== "https:" && u.protocol !== "http:")
+                return false;
+            if (u.hostname === "gg.invalid")
+                return ehDominioJogo(win);
+            return ehHostJogo(u.hostname);
+        }
+    }
+    catch {
+        // cai na heuristica textual
+    }
+    const m = /^https?:\/\/([^/:?#]+)/i.exec(url);
+    if (m !== null)
+        return ehHostJogo(m[1] ?? "");
+    return url.startsWith("/") && ehDominioJogo(win);
+}
 function metaLimpa(meta) {
     const saida = {};
     if (typeof meta.rodada === "number" && Number.isFinite(meta.rodada))
@@ -184,20 +239,51 @@ export function instalarHooks(opcoes) {
             // URL atipica
         }
     };
-    const observarCorpoGenerico = (url, texto, origemEvento) => {
+    const anunciarWs = (direcao, dados, url) => {
         try {
-            if (!config.clones || !ehClone(win))
+            if (!pareceJson(dados) || dados.length > MAX_DADOS_EVENTO)
                 return;
-            if (typeof url !== "string" || !REGEX_URL_API_JOGO.test(url))
+            emitirSeguro(url !== undefined && url !== "" ? { tipo: "ws", direcao, dados, url } : { tipo: "ws", direcao, dados });
+        }
+        catch {
+            // frame atipico
+        }
+    };
+    const observarResposta = (url, texto, origemEvento, status) => {
+        try {
+            if (!ehDominioJogo(win))
+                return;
+            if (ehClone(win) && !config.clones)
+                return;
+            if (typeof url !== "string" || !urlApiJogo(win, url))
                 return;
             if (typeof texto !== "string" || texto === "" || texto.length > config.maxTexto)
                 return;
-            const ids = extrairPanoIdsDeTexto(texto, 2);
+            if (pareceJson(texto) && texto.length <= MAX_DADOS_EVENTO) {
+                const origemApi = origemEvento.startsWith("xhr") ? "xhr" : "fetch";
+                const eventoApi = {
+                    tipo: "api",
+                    origem: origemApi,
+                    url: urlSanitizada(win, url),
+                    dados: texto,
+                };
+                if (typeof status === "number" && Number.isFinite(status))
+                    eventoApi.status = Math.trunc(status);
+                emitirSeguro(eventoApi);
+            }
+            const ids = extrairPanoIdsDeTexto(texto, 4);
             if (ids.length === 0)
                 return;
+            let meta = {};
+            try {
+                meta = metaLimpa(extrairMetaDaRodada(texto));
+            }
+            catch {
+                meta = {};
+            }
             const eventos = [];
             for (const panoId of ids)
-                eventos.push({ tipo: "pano", panoId, origem: origemEvento });
+                eventos.push({ tipo: "pano", panoId, origem: origemEvento, ...meta });
             anunciar(eventos);
         }
         catch {
@@ -213,12 +299,35 @@ export function instalarHooks(opcoes) {
             const clone = ehClone(win);
             const Hook = function (url, protocols) {
                 const ws = protocols === undefined ? new Orig(url) : new Orig(url, protocols);
+                const urlConexao = urlSanitizada(win, String(url));
+                try {
+                    const enviarOrig = ws.send;
+                    if (typeof enviarOrig === "function") {
+                        ws.send = function (dados, ...rest) {
+                            try {
+                                if (typeof dados === "string" && dados.length > 0) {
+                                    if (dados.length <= MAX_DADOS_EVENTO)
+                                        anunciarWs("enviado", dados, urlConexao);
+                                }
+                            }
+                            catch {
+                                // observacao nunca bloqueia o envio
+                            }
+                            return enviarOrig.apply(ws, [dados, ...rest]);
+                        };
+                    }
+                }
+                catch {
+                    // envio original segue sem observacao
+                }
                 try {
                     ws.addEventListener("message", (ev) => {
                         try {
                             const dados = ev.data;
                             if (typeof dados !== "string" || dados === "" || dados.length > config.maxFrameChars)
                                 return;
+                            if (dados.length <= MAX_DADOS_EVENTO)
+                                anunciarWs("recebido", dados, urlConexao);
                             let ids = [];
                             if (clone) {
                                 if (!/pano|streetview|panoram|[?&]p=/i.test(dados))
@@ -307,7 +416,7 @@ export function instalarHooks(opcoes) {
                 try {
                     const input = args[0];
                     const url = urlDeFetch(win, input);
-                    if (config.clones && ehClone(win) && REGEX_URL_API_JOGO.test(url)) {
+                    if (ehDominioJogo(win) && urlApiJogo(win, url)) {
                         void promessa.then((resp) => {
                             try {
                                 if (resp === null || resp === undefined || typeof resp.clone !== "function")
@@ -316,7 +425,8 @@ export function instalarHooks(opcoes) {
                                 if (tipo !== "" && !/json|text|javascript|xml/i.test(tipo))
                                     return;
                                 const copia = resp.clone();
-                                void copia.text().then((texto) => observarCorpoGenerico(url, texto, "fetch-resposta"), () => undefined);
+                                const status = typeof resp.status === "number" ? resp.status : undefined;
+                                void copia.text().then((texto) => observarResposta(url, texto, "fetch-resposta", status), () => undefined);
                             }
                             catch {
                                 // corpo indisponivel
@@ -384,14 +494,16 @@ export function instalarHooks(opcoes) {
                             // listener de resposta nao instalado
                         }
                     }
-                    else if (config.clones && ehClone(win) && REGEX_URL_API_JOGO.test(url)) {
+                    else if (ehDominioJogo(win) && urlApiJogo(win, url)) {
                         try {
                             this.addEventListener("load", () => {
                                 try {
                                     if (this.responseType === "" || this.responseType === "text") {
                                         const texto = this.responseText;
-                                        if (typeof texto === "string" && texto !== "")
-                                            observarCorpoGenerico(url, texto, "xhr-resposta");
+                                        if (typeof texto === "string" && texto !== "") {
+                                            const status = typeof this.status === "number" ? this.status : undefined;
+                                            observarResposta(url, texto, "xhr-resposta", status);
+                                        }
                                     }
                                 }
                                 catch {

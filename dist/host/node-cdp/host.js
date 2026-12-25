@@ -5,6 +5,7 @@
  * do Core num isolated world do iframe www.geoguessr.com.
  * NÃO usa MCP, não usa API key, não adiciona dependências.
  */
+import { createHash } from "node:crypto";
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { normalizarIdioma } from "../../core/i18n.js";
@@ -19,9 +20,10 @@ import { GeoClipLocal, dirGeoClipPadrao, instalarGeoClip, removerGeoClip, status
 import { BuscadorOnde, ONDE_CHROME_PADRAO, ONDE_TIMEOUT_PADRAO_MS, escolherPortaOnde } from "./onde.js";
 import { CONFIG_REMOTA_PADRAO, URL_CONFIG_REMOTA_PADRAO, aplicarRotasRemotas, resolverConfigRemota, } from "./remote-config.js";
 import { API_RELEASE_PADRAO, aplicarAtualizacao, baixarAtualizacao, lerEstadoUpdates, lerVersaoPacote, rollbackAtualizacao, salvarEstadoUpdates, salvarPacoteBaixado, verificarAtualizacao, } from "./update.js";
-import { AUTO_PIN_BINDING, HOOK_BINDING, ONBOARDING_BINDING, extrairEmoteChatWS, extrairEventoDueloWS, extrairMetaDaRodada, extrairPanoIdDeLocationHealth, extrairPanoIdsDeFrameWS, mesclarMetaRodada, montarExpressaoAplicarConfigAuto, montarExpressaoCliqueDom, montarExpressaoConsumirAutoPins, montarExpressaoConsultarAutoplay, montarExpressaoDescobrirSelfId, montarExpressaoVisibilidade, montarExpressaoEntregarAutoplay, montarExpressaoEntregarGameState, montarExpressaoEntregarIa, montarExpressaoEntregarOnde, montarExpressaoEntregarOnboarding, montarExpressaoEntregarPalpite, montarExpressaoEntregarPistas, montarExpressaoEntregarPano, montarExpressaoEntregarResposta, montarExpressaoEntregarRespostaArmada, montarExpressaoEstadoPickerEmote, montarExpressaoInstalarAutoPin, montarExpressaoInstalarOnboarding, montarExpressaoLerTimerRodada, montarExpressaoProntidaoAuto, montarExpressaoSlotsEmote, montarExpressaoSondaTela, montarExpressaoVerificarCore, normalizarPanoIdFlexivel, selecionarAlvos, } from "./parse.js";
+import { AUTO_PIN_BINDING, HOOK_BINDING, ONBOARDING_BINDING, extrairEmoteChatWS, extrairEventoDueloWS, extrairMetaDaRodada, extrairPanoIdDeLocationHealth, extrairPanoIdsDeFrameWS, extrairPanoIdsDeTexto, mesclarMetaRodada, montarExpressaoAplicarConfigAuto, montarExpressaoCliqueDom, montarExpressaoConsumirAutoPins, montarExpressaoConsultarAutoplay, montarExpressaoDescobrirSelfId, montarExpressaoVisibilidade, montarExpressaoEntregarAutoplay, montarExpressaoEntregarGameState, montarExpressaoEntregarIa, montarExpressaoEntregarOnde, montarExpressaoEntregarOnboarding, montarExpressaoEntregarPalpite, montarExpressaoEntregarPistas, montarExpressaoEntregarPano, montarExpressaoEntregarResposta, montarExpressaoEntregarRespostaArmada, montarExpressaoEstadoPickerEmote, montarExpressaoInstalarAutoPin, montarExpressaoInstalarOnboarding, montarExpressaoLerTimerRodada, montarExpressaoProntidaoAuto, montarExpressaoSlotsEmote, montarExpressaoSondaTela, montarExpressaoVerificarCore, normalizarPanoIdFlexivel, selecionarAlvos, } from "./parse.js";
 import { EMOJI_GG, EMOJI_POR_HOTKEY, escolherSlotEmoji, normalizarConfigEmoji, normalizarEmote, planejarReacaoEmoji, podeEnviarEmojiAgora, } from "./emoji.js";
 import { normalizarSnapshotTela } from "../../core/tela.js";
+import { extrairGameStateV2 } from "../../core/gamestate.js";
 import { SondaModo } from "../../core/mode-probe.js";
 import { CAMINHO_HOOKS_RELATIVO, HOOKS_RELEASE_TIMEOUT_MS, configHooksHost, interpretarEventoHook, montarExpressaoInstalarHooksAgora, montarFonteBootHooks, urlRecebeHooks, } from "./hooks.js";
 import { decidirAutoplay, estadoAutoplayInicial, normalizarConfigAutoplay, pausarAutoplay, planejarPreAquecimento, registrarFalhaClique, registrarSucessoClique, resumoAutoplay, restaurarEstadoAutoplay, retomarAutoplay, serializarEstadoAutoplay, } from "../../core/autoplay.js";
@@ -129,6 +131,8 @@ const AUTO_SETTLE_POS_EXPANSAO_MS = 1000;
 const AUTO_ONDE_ATRASO_MS = 1200;
 /** Espera o pano renderizar antes do screenshot de OCR/IA (fora do caminho crítico). */
 const PANO_EXTRAS_ATRASO_MS = 450;
+/** Janela de dedupe de frames WS identicos (CDP Network x hooks). */
+const JANELA_DEDUPE_WS_MS = 1500;
 class HostSteam {
     #porta;
     #corePath;
@@ -242,6 +246,10 @@ class HostSteam {
     #hookSessoes = new Set();
     #hookBindingSessoes = new Set();
     #hookInstalando = new Map();
+    /** Dedupe de frames WS entre CDP Network e hooks (hash -> epoch ms). */
+    #framesWsVistos = new Map();
+    /** Ultimos frames WS enviados pelo jogo (validacao de acoes sinteticas Fase 4). */
+    #wsEnviados = [];
     #autoProntos = new Map();
     /** Janela curta apos andar com as setas: ignora o panoId do proprio deslocamento. */
     #ignorarPanoAteMs = 0;
@@ -1856,6 +1864,7 @@ class HostSteam {
         if (cdp === null)
             return;
         const ehPagina = alvo.type === "page" || alvo.type === "iframe";
+        const ehWorker = alvo.type === "worker" || alvo.type === "shared_worker";
         if (ehPagina) {
             try {
                 await cdp.enviar("Page.enable", {}, sid);
@@ -1864,7 +1873,7 @@ class HostSteam {
                 /* ignora */
             }
         }
-        if (ehPagina || alvo.type === "worker") {
+        if (ehPagina || ehWorker) {
             try {
                 await cdp.enviar("Runtime.enable", {}, sid);
             }
@@ -1882,6 +1891,15 @@ class HostSteam {
             }
         }
         if (ehPagina) {
+            // Auto-anexa iframes OOPIF e workers filhos desta pagina antes de
+            // liberar o alvo (waitForDebuggerOnStart); o registro dos hooks roda
+            // em seguida, ainda com o alvo pausado.
+            try {
+                await cdp.enviarBruto("Target.setAutoAttach", { autoAttach: true, waitForDebuggerOnStart: true, flatten: true }, sid, 3000);
+            }
+            catch {
+                /* alvo sem suporte a auto-attach de filhos */
+            }
             if (this.#hooksConfig.ativo && this.#hookTexto !== "") {
                 if (urlRecebeHooks(alvo.url)) {
                     await this.#instalarHooksSessao(sid, aguardando);
@@ -1896,6 +1914,11 @@ class HostSteam {
                 type: alvo.type,
                 url: alvo.url.slice(0, 140),
             });
+        }
+        else if (ehWorker) {
+            if (this.#hooksConfig.ativo && this.#hookTexto !== "" && urlRecebeHooks(alvo.url)) {
+                await this.#instalarHooksWorkerSessao(sid, aguardando, cdp);
+            }
         }
     }
     /**
@@ -1916,6 +1939,58 @@ class HostSteam {
             return;
         }
         const p = this.#instalarHooksSessaoInterno(sid, aguardando, cdp).finally(() => {
+            this.#hookInstalando.delete(sid);
+        });
+        this.#hookInstalando.set(sid, p);
+        await p;
+    }
+    /**
+     * Workers nao tem `Page.addScriptToEvaluateOnNewDocument`: adiciona o
+     * binding e avalia o bundle direto no global do worker (antes de
+     * `Runtime.runIfWaitingForDebugger` quando o alvo esta pausado no start).
+     */
+    async #instalarHooksWorkerSessao(sid, aguardando, cdp) {
+        if (this.#hookSessoes.has(sid))
+            return;
+        const emAndamento = this.#hookInstalando.get(sid);
+        if (emAndamento !== undefined) {
+            await emAndamento;
+            return;
+        }
+        const p = (async () => {
+            try {
+                if (!this.#hookBindingSessoes.has(sid)) {
+                    const rb = await cdp.enviarBruto("Runtime.addBinding", { name: HOOK_BINDING }, sid, 2500);
+                    if (rb.error !== undefined) {
+                        this.#log("hooks-sessao", {
+                            sessao: sid.slice(0, 8),
+                            ok: false,
+                            worker: true,
+                            onde: "Runtime.addBinding",
+                            motivo: rb.error.message ?? "erro",
+                        });
+                        return;
+                    }
+                    this.#hookBindingSessoes.add(sid);
+                }
+                const expr = montarExpressaoInstalarHooksAgora(this.#hookTexto, this.#hooksConfig);
+                const ev = await cdp.enviarBruto("Runtime.evaluate", { expression: expr, returnByValue: true }, sid, 3000);
+                const valor = ev.result?.result?.value;
+                const ok = ev.error === undefined && ev.result?.exceptionDetails === undefined && valor === true;
+                if (ok)
+                    this.#hookSessoes.add(sid);
+                this.#log("hooks-sessao", {
+                    sessao: sid.slice(0, 8),
+                    ok,
+                    worker: true,
+                    aguardando,
+                    avaliadoAtual: ok,
+                });
+            }
+            catch (erro) {
+                this.#log("error", { onde: "instalarHooksWorker", sessao: sid.slice(0, 8), motivo: mensagem(erro) });
+            }
+        })().finally(() => {
             this.#hookInstalando.delete(sid);
         });
         this.#hookInstalando.set(sid, p);
@@ -2568,34 +2643,13 @@ class HostSteam {
             if (method === "Network.webSocketFrameReceived") {
                 const resp = (params.response ?? {});
                 const payload = typeof resp.payloadData === "string" ? resp.payloadData : "";
-                if (payload === "")
-                    return;
-                const ids = extrairPanoIdsDeFrameWS(payload);
-                const eventoDuelo = extrairEventoDueloWS(payload);
-                if (eventoDuelo.duracaoRodadaS !== null && eventoDuelo.duracaoRodadaS > 0) {
-                    this.#duracaoPosPalpiteS = eventoDuelo.duracaoRodadaS;
-                }
-                if (eventoDuelo.codigo !== null)
-                    this.#processarEventoDuelo(eventoDuelo.codigo);
-                if (this.#emojiConfig.on || this.#autoplayConfig.on || this.#probeAtivo) {
-                    const emote = extrairEmoteChatWS(payload);
-                    if (emote !== null)
-                        this.#processarEmoteChat(emote);
-                }
-                let estadoJogo = null;
-                if (this.#probeAtivo || this.#autoplayConfig.on) {
-                    const r = this.#sonda.registrarWs(payload);
-                    this.#drenarSonda();
-                    if (r.estado !== null)
-                        estadoJogo = r.estado;
-                }
-                if (estadoJogo !== null)
-                    void this.#entregarGameStateNoCore(payload);
-                if (ids.length === 0)
-                    return;
-                const meta = extrairMetaDaRodada(payload);
-                for (const id of ids)
-                    this.#agendarPano(id, meta);
+                this.#processarFrameWebSocket(payload, "recebido");
+                return;
+            }
+            if (method === "Network.webSocketFrameSent") {
+                const resp = (params.response ?? {});
+                const payload = typeof resp.payloadData === "string" ? resp.payloadData : "";
+                this.#processarFrameWebSocket(payload, "enviado");
                 return;
             }
             if (method === "Network.requestWillBeSent") {
@@ -2676,6 +2730,128 @@ class HostSteam {
             if (ev.modo !== undefined)
                 meta.modo = ev.modo;
             this.#agendarPano(ev.panoId, meta);
+            return;
+        }
+        if (ev.tipo === "ws") {
+            this.#processarFrameWebSocket(ev.dados, ev.direcao);
+            return;
+        }
+        if (ev.tipo === "api") {
+            this.#processarRespostaApi(ev);
+        }
+    }
+    /** Dedupe de frames WS vistos via CDP Network e via hooks no mesmo pano. */
+    #frameWsDuplicado(direcao, payload) {
+        const agora = Date.now();
+        const hash = createHash("sha1").update(payload).digest("hex");
+        const chave = `${direcao}|${payload.length}|${hash}`;
+        const anterior = this.#framesWsVistos.get(chave);
+        if (anterior !== undefined && agora - anterior < JANELA_DEDUPE_WS_MS)
+            return true;
+        this.#framesWsVistos.set(chave, agora);
+        if (this.#framesWsVistos.size > 1024) {
+            for (const [k, t] of this.#framesWsVistos) {
+                if (this.#framesWsVistos.size <= 512)
+                    break;
+                if (agora - t > JANELA_DEDUPE_WS_MS || this.#framesWsVistos.size > 768)
+                    this.#framesWsVistos.delete(k);
+            }
+        }
+        return false;
+    }
+    /**
+     * Processa um frame de WebSocket (recebido do jogo ou enviado pela pagina)
+     * independente da origem: CDP `Network.webSocketFrame*` ou hook de main
+     * world (binding), com dedupe entre os dois canais.
+     */
+    #processarFrameWebSocket(payload, direcao) {
+        if (typeof payload !== "string" || payload === "" || payload.length > 400_000)
+            return;
+        if (this.#frameWsDuplicado(direcao, payload))
+            return;
+        if (direcao === "enviado") {
+            this.#wsEnviados.push({ ts: Date.now(), dados: payload });
+            if (this.#wsEnviados.length > 64)
+                this.#wsEnviados.shift();
+            return;
+        }
+        const ids = extrairPanoIdsDeFrameWS(payload);
+        const eventoDuelo = extrairEventoDueloWS(payload);
+        if (eventoDuelo.duracaoRodadaS !== null && eventoDuelo.duracaoRodadaS > 0) {
+            this.#duracaoPosPalpiteS = eventoDuelo.duracaoRodadaS;
+        }
+        if (eventoDuelo.codigo !== null)
+            this.#processarEventoDuelo(eventoDuelo.codigo);
+        if (this.#emojiConfig.on || this.#autoplayConfig.on || this.#probeAtivo) {
+            const emote = extrairEmoteChatWS(payload);
+            if (emote !== null)
+                this.#processarEmoteChat(emote);
+        }
+        let entregarEstado = false;
+        if (this.#probeAtivo || this.#autoplayConfig.on) {
+            const r = this.#sonda.registrarWs(payload);
+            this.#drenarSonda();
+            if (r.estado !== null)
+                entregarEstado = true;
+        }
+        if (!entregarEstado) {
+            try {
+                // Estado de partida chega ao Core mesmo sem probe/autoplay (card "Partida atual").
+                if (extrairGameStateV2(payload) !== null)
+                    entregarEstado = true;
+            }
+            catch {
+                /* frame atipico */
+            }
+        }
+        if (entregarEstado)
+            void this.#entregarGameStateNoCore(payload);
+        if (ids.length === 0)
+            return;
+        const meta = extrairMetaDaRodada(payload);
+        for (const id of ids)
+            this.#agendarPano(id, meta);
+    }
+    /** Resposta de API do jogo capturada pelos hooks (fetch/XHR). */
+    #processarRespostaApi(ev) {
+        try {
+            const dados = ev.dados;
+            if (typeof dados !== "string" || dados === "")
+                return;
+            const ids = extrairPanoIdsDeTexto(dados, 4);
+            let estado = false;
+            try {
+                estado = extrairGameStateV2(dados) !== null;
+            }
+            catch {
+                estado = false;
+            }
+            if (ids.length > 0) {
+                const meta = extrairMetaDaRodada(dados);
+                for (const id of ids)
+                    this.#agendarPano(id, meta);
+                this.#log("hooks-api", {
+                    origem: ev.origem,
+                    rota: ev.url.slice(0, 120),
+                    chars: dados.length,
+                    panos: ids.length,
+                    estado,
+                });
+            }
+            else if (estado) {
+                this.#log("hooks-api", {
+                    origem: ev.origem,
+                    rota: ev.url.slice(0, 120),
+                    chars: dados.length,
+                    panos: 0,
+                    estado: true,
+                });
+            }
+            if (estado)
+                void this.#entregarGameStateNoCore(dados);
+        }
+        catch (erro) {
+            this.#log("error", { onde: "hooks-api", motivo: mensagem(erro) });
         }
     }
     #solicitarAutoPins() {
@@ -5240,6 +5416,8 @@ class HostSteam {
                 this.#bindingSessoes.clear();
                 this.#hookSessoes.clear();
                 this.#hookBindingSessoes.clear();
+                this.#framesWsVistos.clear();
+                this.#wsEnviados = [];
                 this.#log("error", { onde: "cdp", motivo: "conexao fechada; reconectando" });
                 await this.#dormir(1000);
                 if (this.#encerrar)

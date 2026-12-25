@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
+import { runInNewContext } from "node:vm";
 
 const RAIZ = process.cwd();
 const arquivo = (rel: string): string => path.resolve(RAIZ, rel);
@@ -130,4 +131,57 @@ test("extension/dist: artefatos batem com o manifesto, keyless, browser-safe e c
   );
   assert.ok(total > 20_000, `scripts presentes (${total} B)`);
   assert.ok(total < 150_000, `scripts leves (${total} B < 150 kB)`);
+});
+
+test("extension/dist/bridge: eventos hook (ws/api) alimentam entregarGameState do Core", () => {
+  const handlers = new Map<string, Array<(ev: unknown) => void>>();
+  const recebidos: string[] = [];
+  const win = {
+    addEventListener(tipo: string, cb: (ev: unknown) => void): void {
+      const lista = handlers.get(tipo) ?? [];
+      lista.push(cb);
+      handlers.set(tipo, lista);
+    },
+    postMessage(): void {},
+  };
+  const sandbox: Record<string, unknown> = {
+    window: win,
+    location: { href: "https://openguessr.com/game" },
+    document: { documentElement: { dataset: {} as Record<string, string> } },
+    chrome: {
+      runtime: {
+        connect: () => ({
+          onMessage: { addListener(): void {} },
+          onDisconnect: { addListener(): void {} },
+          postMessage(): void {},
+        }),
+      },
+    },
+    __GG_CORE__: {
+      versao: "teste",
+      entregarPano(): void {},
+      entregarResposta(): void {},
+      entregarGameState(frame: unknown): void {
+        if (typeof frame === "string") recebidos.push(frame);
+      },
+      estado: () => null,
+    },
+    setTimeout: () => 0,
+    clearTimeout: () => {},
+    console,
+  };
+  sandbox.globalThis = sandbox;
+  runInNewContext(ler("extension/dist/bridge.js"), sandbox, { timeout: 2000 });
+
+  const enviar = (data: Record<string, unknown>): void => {
+    for (const cb of handlers.get("message") ?? []) cb({ source: win, data });
+  };
+  const frameWs = JSON.stringify({ code: "DuelNewRound", duel: { state: { gameId: "g1" } } });
+  const frameApi = JSON.stringify({ code: "GetGameState", state: { gameId: "g2" } });
+  enviar({ __ggExt: "gg-ext-v1", tipo: "hook", evento: { tipo: "ws", direcao: "recebido", dados: frameWs } });
+  enviar({ __ggExt: "gg-ext-v1", tipo: "hook", evento: { tipo: "ws", direcao: "enviado", dados: frameWs } });
+  enviar({ __ggExt: "gg-ext-v1", tipo: "hook", evento: { tipo: "api", origem: "fetch", url: "/api/game", dados: frameApi } });
+  enviar({ __ggExt: "gg-ext-v1", tipo: "hook", evento: { tipo: "ws", direcao: "recebido", dados: "x".repeat(180_001) } });
+  enviar({ __ggExt: "gg-ext-v1", tipo: "hook", evento: null });
+  assert.deepEqual(recebidos, [frameWs, frameApi]);
 });
