@@ -568,3 +568,535 @@ test("host CDP: --no-hooks (hooks:false) nao injeta binding nem boot script", as
   ]);
   assert.equal(result.codigo, 0);
 });
+
+const PANO_META = "AbCdEfGhIjKlMnOpQrStUv";
+const URL_META_RPC = "https://maps.googleapis.com/$rpc/google.internal.maps.mapsjs.v1.MapsJsInternalService/GetMetadata";
+const URL_GTAG = "https://www.googletagmanager.com/gtag/js?id=G-FIXTURE";
+const URL_TRACKER = "https://tracker.example/collect?e=1";
+const URL_API_OK = "https://www.geoguessr.com/api/v3/games/ok/state";
+const URL_API_DEST = "https://www.geoguessr.com/api/v3/games/y/state";
+const FIXTURE_ROTA_B = readFileSync("tests/fixtures/fetch-rota-b.json", "utf8");
+
+function handlerComFetch(
+  evals: RegistroEval[],
+  extras: { corpoRotaB?: boolean; semCorpo?: string[]; erroContinueResponse?: string[]; erroFailRequest?: string[] } = {},
+) {
+  const base = criarHandler(evals);
+  return (msg: ComandoCdp): RespostaCdp => {
+    const params = msg.params ?? {};
+    const rid = typeof params.requestId === "string" ? params.requestId : "";
+    if (msg.method === "Fetch.enable") return {};
+    if (msg.method === "Fetch.getResponseBody") {
+      if (extras.semCorpo?.includes(rid)) return SEM_RESPOSTA;
+      if (extras.corpoRotaB === true && rid === "R_META") return { body: FIXTURE_ROTA_B, base64Encoded: false };
+      return { body: "", base64Encoded: false };
+    }
+    if (msg.method === "Fetch.continueResponse") {
+      if (extras.erroContinueResponse?.includes(rid)) throw new Error("falha continueResponse");
+      return {};
+    }
+    if (msg.method === "Fetch.failRequest") {
+      if (extras.erroFailRequest?.includes(rid)) throw new Error("falha failRequest");
+      return {};
+    }
+    if (msg.method === "Fetch.continueRequest") return {};
+    return base(msg);
+  };
+}
+
+test("host CDP: Fetch.enable por sessao com padroes explicitos e metadata da rota B prefere ao Resolver (once)", async (t) => {
+  const fake = new FakeCdpServer();
+  const evals: RegistroEval[] = [];
+  fake.aoComando = handlerComFetch(evals, { corpoRotaB: true });
+  await fake.iniciar();
+  t.after(() => fake.fechar());
+
+  const logs: Array<Record<string, unknown>> = [];
+  const chamadas: RequisicaoResolve[] = [];
+  const resolver: Resolver = {
+    resolver: async (req: RequisicaoResolve): Promise<RespostaResolve> => {
+      chamadas.push(req);
+      return {
+        v: 1,
+        reqId: req.reqId,
+        ok: true,
+        panoId: req.panoId,
+        lat: 1.5,
+        lng: 2.5,
+        pais: "AR",
+        fonte: "keyless-rpc",
+        latencia_ms: 33,
+        cache: "miss",
+        confianca: 0.9,
+        status: "OK",
+        ts: "2026-12-24T12:00:00.000Z",
+      };
+    },
+  } as unknown as Resolver;
+  const rodando = hostComFake(fake, logs, resolver, { once: true });
+  await aguardar(() => logs.some((l) => l.evento === "core-injected"), 6000, "core-injected fetch meta");
+
+  const fetchEnable = fake.mensagens.find((m) => m.method === "Fetch.enable" && m.sessionId === "S1");
+  assert.ok(fetchEnable !== undefined, "Fetch.enable enviado na sessao da pagina");
+  const padroes = fetchEnable.params?.patterns;
+  assert.ok(Array.isArray(padroes) && padroes.length > 0);
+  for (const p of padroes as Array<{ urlPattern?: unknown; requestStage?: unknown }>) {
+    assert.notEqual(p.urlPattern, "*");
+    assert.notEqual(p.urlPattern, "*://*/*");
+    assert.equal(p.requestStage, "Response");
+  }
+  assert.ok(
+    (padroes as Array<{ urlPattern?: unknown }>).some((p) => String(p.urlPattern).includes("MapsJsInternalService/GetMetadata")),
+  );
+
+  fake.enviarEvento(
+    "Fetch.requestPaused",
+    {
+      requestId: "R_META",
+      request: { url: URL_META_RPC, method: "POST", postData: `[[[2,${JSON.stringify(PANO_META)}]]]` },
+      resourceType: "XHR",
+      responseStatusCode: 200,
+    },
+    "S1",
+  );
+  await aguardar(
+    () => logs.some((l) => l.evento === "fetch-meta" && l.panoId === PANO_META),
+    3000,
+    "fetch-meta rota B",
+  );
+  assert.ok(fake.mensagens.some((m) => m.method === "Fetch.continueResponse" && m.params?.requestId === "R_META"));
+  // O pano chega pelo hook depois da metadata ja estar no store: resolve sem Resolver.
+  fake.enviarEvento(
+    "Runtime.bindingCalled",
+    {
+      name: HOOK_BINDING,
+      payload: JSON.stringify({ v: 1, tipo: "pano", panoId: PANO_META, origem: "ws", rodada: 2, total: 5, modo: "move" }),
+      executionContextId: 1,
+    },
+    "S1",
+  );
+
+  const result = await Promise.race([
+    rodando,
+    new Promise<never>((_, reject) => setTimeout(() => reject(new Error("timeout host fetch meta")), 6000)),
+  ]);
+  assert.equal(result.codigo, 0);
+  assert.equal(result.panos, 1);
+  assert.equal(result.entregues, 1);
+  assert.equal(chamadas.length, 0, "metadata interceptada evita chamada ao Resolver");
+
+  const resolveLog = logs.find((l) => l.evento === "resolve" && l.panoId === PANO_META);
+  assert.equal(resolveLog?.ok, true);
+  assert.equal(resolveLog?.origem, "metadata");
+  assert.equal(resolveLog?.origemMeta, "rpc");
+  assert.equal(resolveLog?.lat, -23.55);
+  assert.equal(resolveLog?.lng, -46.63);
+  assert.equal(resolveLog?.pais, "BR");
+
+  const fetchLog = logs.find((l) => l.evento === "fetch-cdp");
+  assert.ok(fetchLog !== undefined);
+  assert.equal(fetchLog?.rota, URL_META_RPC);
+  assert.equal(fetchLog?.coordenadas, true);
+  assert.equal(fetchLog?.pais, "BR");
+  assert.equal(fetchLog?.metadata, true);
+  const metaLog = logs.find((l) => l.evento === "fetch-meta");
+  assert.equal(metaLog?.panoId, PANO_META);
+  assert.equal(metaLog?.origem, "fetch-cdp");
+
+  assert.ok(fake.mensagens.some((m) => m.method === "Fetch.getResponseBody" && m.params?.requestId === "R_META"));
+  assert.ok(fake.mensagens.some((m) => m.method === "Fetch.continueResponse" && m.params?.requestId === "R_META"));
+  assert.equal(fake.mensagens.some((m) => m.method === "Fetch.continueRequest" && m.params?.requestId === "R_META"), false);
+  assert.equal(fake.mensagens.some((m) => m.method === "Fetch.failRequest" && m.params?.requestId === "R_META"), false);
+
+  const evalResp = evals.find((e) => e.expressao.includes("entregarResposta") && e.expressao.includes(PANO_META));
+  assert.ok(evalResp !== undefined);
+  assert.ok(evalResp.expressao.includes("-23.55"));
+  assert.ok(evalResp.expressao.includes("-46.63"));
+  assert.ok(evalResp.expressao.includes("BR"));
+});
+
+test("host CDP: Fetch.requestPaused sempre continua no timeout/erro (fail-safe, sem requisicao presa)", async (t) => {
+  const fake = new FakeCdpServer();
+  const evals: RegistroEval[] = [];
+  fake.aoComando = handlerComFetch(evals, { semCorpo: ["R2"], erroContinueResponse: ["R3"] });
+  await fake.iniciar();
+  t.after(() => fake.fechar());
+
+  const logs: Array<Record<string, unknown>> = [];
+  const controller = new AbortController();
+  const rodando = hostComFake(fake, logs, resolverFalso([]), {
+    fetchTimeoutMs: 200,
+    sinal: controller.signal,
+  });
+  await aguardar(() => logs.some((l) => l.evento === "core-injected"), 6000, "core-injected fail-safe");
+
+  // R2: getResponseBody nao responde; o timeout interno do corpo libera a pausa.
+  fake.enviarEvento(
+    "Fetch.requestPaused",
+    {
+      requestId: "R2",
+      request: { url: URL_API_OK },
+      responseStatusCode: 200,
+    },
+    "S1",
+  );
+  await aguardar(
+    () => fake.mensagens.some((m) => m.method === "Fetch.continueResponse" && m.params?.requestId === "R2"),
+    3000,
+    "continueResponse R2",
+  );
+  await new Promise((r) => setTimeout(r, 320));
+  const continuacoesR2 = fake.mensagens.filter(
+    (m) => m.method === "Fetch.continueResponse" && m.params?.requestId === "R2",
+  );
+  assert.equal(continuacoesR2.length, 1, "pausa finalizada uma unica vez; timer nao repete");
+  assert.equal(logs.some((l) => l.evento === "fetch-cdp" && l.rota === URL_API_OK), false, "sem corpo nao processa metadata");
+
+  // R3: continueResponse falha -> fallback continueRequest (nunca deixa preso).
+  fake.enviarEvento(
+    "Fetch.requestPaused",
+    {
+      requestId: "R3",
+      request: { url: "https://www.geoguessr.com/api/v3/games/r3/state" },
+      responseStatusCode: 200,
+    },
+    "S1",
+  );
+  await aguardar(
+    () => fake.mensagens.some((m) => m.method === "Fetch.continueRequest" && m.params?.requestId === "R3"),
+    3000,
+    "fallback continueRequest R3",
+  );
+  const idxR3Resp = fake.mensagens.findIndex(
+    (m) => m.method === "Fetch.continueResponse" && m.params?.requestId === "R3",
+  );
+  const idxR3Req = fake.mensagens.findIndex(
+    (m) => m.method === "Fetch.continueRequest" && m.params?.requestId === "R3",
+  );
+  assert.ok(idxR3Resp >= 0 && idxR3Req > idxR3Resp, "tenta continueResponse e cai para continueRequest");
+
+  // R4: pausa de erro de rede nao le body e continua a resposta.
+  fake.enviarEvento(
+    "Fetch.requestPaused",
+    {
+      requestId: "R4",
+      request: { url: URL_API_OK },
+      responseErrorReason: "Failed",
+    },
+    "S1",
+  );
+  await aguardar(
+    () => fake.mensagens.some((m) => m.method === "Fetch.continueResponse" && m.params?.requestId === "R4"),
+    3000,
+    "continueResponse R4",
+  );
+  assert.equal(fake.mensagens.some((m) => m.method === "Fetch.getResponseBody" && m.params?.requestId === "R4"), false);
+
+  controller.abort();
+  const result = await Promise.race([
+    rodando,
+    new Promise<never>((_, reject) => setTimeout(() => reject(new Error("timeout host fail-safe")), 4000)),
+  ]);
+  assert.equal(result.codigo, 0);
+});
+
+test("host CDP: bloqueio de telemetria/URLs e reescrita de pesquisa no estagio Request", async (t) => {
+  const fake = new FakeCdpServer();
+  const evals: RegistroEval[] = [];
+  fake.aoComando = handlerComFetch(evals, { erroFailRequest: ["RQ_GTAG2"] });
+  await fake.iniciar();
+  t.after(() => fake.fechar());
+
+  const logs: Array<Record<string, unknown>> = [];
+  const controller = new AbortController();
+  const rodando = hostComFake(fake, logs, resolverFalso([]), {
+    fetchBlockTelemetry: true,
+    fetchRewrite: true,
+    fetchRewrites: { "https://www.geoguessr.com/api/v3/games/x/state": URL_API_DEST },
+    fetchBlockUrls: ["https://tracker.example/collect*"],
+    fetchTimeoutMs: 500,
+    sinal: controller.signal,
+  });
+  await aguardar(() => logs.some((l) => l.evento === "core-injected"), 6000, "core-injected bloqueio");
+
+  const startLog = logs.find((l) => l.evento === "start");
+  const fetchCdp = startLog?.fetchCdp as Record<string, unknown> | undefined;
+  assert.equal(fetchCdp?.observar, true);
+  assert.equal(fetchCdp?.bloquearTelemetria, true);
+  assert.equal(fetchCdp?.bloquearScripts, false);
+  assert.equal(fetchCdp?.reescrever, true);
+  assert.equal(fetchCdp?.reescritas, 1);
+  assert.equal(fetchCdp?.urlsBloqueadas, 1);
+  assert.equal(fetchCdp?.timeoutMs, 500);
+  assert.ok(typeof fetchCdp?.padroes === "number" && (fetchCdp.padroes as number) > 0);
+
+  const fetchEnable = fake.mensagens.find((m) => m.method === "Fetch.enable" && m.sessionId === "S1");
+  const padroes = (fetchEnable?.params?.patterns ?? []) as Array<{ urlPattern: string; requestStage: string }>;
+  assert.ok(padroes.some((p) => p.requestStage === "Request" && p.urlPattern === "https://www.googletagmanager.com/gtag/js*"));
+  assert.ok(padroes.some((p) => p.requestStage === "Request" && p.urlPattern === "https://tracker.example/collect*"));
+  assert.ok(
+    padroes.some(
+      (p) => p.requestStage === "Request" && p.urlPattern === "https://www.geoguessr.com/api/v3/games/x/state",
+    ),
+  );
+  assert.ok(padroes.some((p) => p.requestStage === "Response"));
+
+  fake.enviarEvento(
+    "Fetch.requestPaused",
+    { requestId: "RQ_GTAG", request: { url: URL_GTAG }, resourceType: "Script" },
+    "S1",
+  );
+  await aguardar(
+    () => fake.mensagens.some((m) => m.method === "Fetch.failRequest" && m.params?.requestId === "RQ_GTAG"),
+    3000,
+    "failRequest gtag",
+  );
+  const failGtag = fake.mensagens.find((m) => m.method === "Fetch.failRequest" && m.params?.requestId === "RQ_GTAG");
+  assert.equal(failGtag?.params?.errorReason, "BlockedByClient");
+  await aguardar(
+    () => logs.some((l) => l.evento === "fetch-bloqueado" && l.rota === "https://www.googletagmanager.com/gtag/js"),
+    3000,
+    "log bloqueio gtag",
+  );
+
+  // failRequest falha -> fallback continueRequest (nao trava a pagina).
+  fake.enviarEvento(
+    "Fetch.requestPaused",
+    { requestId: "RQ_GTAG2", request: { url: URL_GTAG }, resourceType: "Script" },
+    "S1",
+  );
+  await aguardar(
+    () => fake.mensagens.some((m) => m.method === "Fetch.continueRequest" && m.params?.requestId === "RQ_GTAG2"),
+    3000,
+    "fallback bloqueio",
+  );
+
+  fake.enviarEvento(
+    "Fetch.requestPaused",
+    { requestId: "RQ_TRACK", request: { url: URL_TRACKER }, resourceType: "XHR" },
+    "S1",
+  );
+  await aguardar(
+    () => fake.mensagens.some((m) => m.method === "Fetch.failRequest" && m.params?.requestId === "RQ_TRACK"),
+    3000,
+    "failRequest tracker",
+  );
+  await aguardar(
+    () => logs.some((l) => l.evento === "fetch-bloqueado" && l.rota === "https://tracker.example/collect"),
+    3000,
+    "log bloqueio tracker",
+  );
+
+  const origem = "https://www.geoguessr.com/api/v3/games/x/state";
+  fake.enviarEvento(
+    "Fetch.requestPaused",
+    { requestId: "RQ_REW", request: { url: origem }, resourceType: "XHR" },
+    "S1",
+  );
+  await aguardar(
+    () => fake.mensagens.some((m) => m.method === "Fetch.continueRequest" && m.params?.requestId === "RQ_REW"),
+    3000,
+    "continueRequest reescrita",
+  );
+  const rew = fake.mensagens.find((m) => m.method === "Fetch.continueRequest" && m.params?.requestId === "RQ_REW");
+  assert.equal(rew?.params?.url, URL_API_DEST);
+  await aguardar(() => logs.some((l) => l.evento === "fetch-reescrita"), 3000, "log reescrita");
+  const rewLog = logs.find((l) => l.evento === "fetch-reescrita");
+  assert.equal(rewLog?.origem, origem);
+  assert.equal(rewLog?.destino, URL_API_DEST);
+  assert.equal(rewLog?.ok, true);
+
+  fake.enviarEvento(
+    "Fetch.requestPaused",
+    { requestId: "RQ_OK", request: { url: URL_API_OK }, resourceType: "XHR" },
+    "S1",
+  );
+  await aguardar(
+    () => fake.mensagens.some((m) => m.method === "Fetch.continueRequest" && m.params?.requestId === "RQ_OK"),
+    3000,
+    "continueRequest normal",
+  );
+  const normal = fake.mensagens.find((m) => m.method === "Fetch.continueRequest" && m.params?.requestId === "RQ_OK");
+  assert.equal(normal?.params?.url, undefined);
+  assert.equal(fake.mensagens.some((m) => m.method === "Fetch.failRequest" && m.params?.requestId === "RQ_OK"), false);
+
+  controller.abort();
+  const result = await Promise.race([
+    rodando,
+    new Promise<never>((_, reject) => setTimeout(() => reject(new Error("timeout host bloqueio")), 4000)),
+  ]);
+  assert.equal(result.codigo, 0);
+});
+
+test("host CDP: Fetch.enable cobre pagina/iframe/worker do jogo e respeita allowlist e --no-fetch-intercept", async (t) => {
+  const fake = new FakeCdpServer();
+  const evals: RegistroEval[] = [];
+  fake.aoComando = handlerComFetch(evals);
+  await fake.iniciar();
+  t.after(() => fake.fechar());
+
+  const logs: Array<Record<string, unknown>> = [];
+  const controller = new AbortController();
+  const rodando = hostComFake(fake, logs, resolverFalso([]), { hooks: false, sinal: controller.signal });
+  await aguardar(() => logs.some((l) => l.evento === "core-injected"), 6000, "core-injected sessoes");
+  assert.ok(
+    fake.mensagens.some((m) => m.method === "Fetch.enable" && m.sessionId === "S1"),
+    "Fetch.enable independe dos hooks de main world",
+  );
+
+  fake.enviarEvento("Target.attachedToTarget", {
+    sessionId: "S2",
+    waitingForDebugger: true,
+    targetInfo: { targetId: "P2", type: "iframe", url: "https://www.geoguessr.com/iframe" },
+  });
+  fake.enviarEvento("Target.attachedToTarget", {
+    sessionId: "W1",
+    waitingForDebugger: true,
+    targetInfo: { targetId: "P3", type: "worker", url: "https://www.geoguessr.com/worker.js" },
+  });
+  fake.enviarEvento("Target.attachedToTarget", {
+    sessionId: "W3",
+    waitingForDebugger: true,
+    targetInfo: { targetId: "P4", type: "worker", url: "https://evil.example/w.js" },
+  });
+  fake.enviarEvento("Target.attachedToTarget", {
+    sessionId: "S9",
+    waitingForDebugger: true,
+    targetInfo: { targetId: "P5", type: "page", url: "file:///C:/Program%20Files/GeoGuessr/app.asar/index.html" },
+  });
+  await aguardar(
+    () =>
+      ["S2", "W1", "W3", "S9"].every((sid) =>
+        fake.mensagens.some((m) => m.method === "Runtime.runIfWaitingForDebugger" && m.sessionId === sid),
+      ),
+    5000,
+    "liberacao sessoes",
+  );
+  for (const sid of ["S2", "W1"]) {
+    const idxEnable = fake.mensagens.findIndex((m) => m.method === "Fetch.enable" && m.sessionId === sid);
+    const idxRun = fake.mensagens.findIndex(
+      (m) => m.method === "Runtime.runIfWaitingForDebugger" && m.sessionId === sid,
+    );
+    assert.ok(idxEnable >= 0 && idxEnable < idxRun, `Fetch.enable antes de liberar ${sid}`);
+    const log = logs.find((l) => l.evento === "fetch-sessao" && l.sessao === sid);
+    assert.equal(log?.ok, true);
+  }
+  assert.equal(fake.mensagens.some((m) => m.method === "Fetch.enable" && m.sessionId === "W3"), false);
+  assert.equal(fake.mensagens.some((m) => m.method === "Fetch.enable" && m.sessionId === "S9"), false);
+
+  controller.abort();
+  const result = await Promise.race([
+    rodando,
+    new Promise<never>((_, reject) => setTimeout(() => reject(new Error("timeout host sessoes")), 4000)),
+  ]);
+  assert.equal(result.codigo, 0);
+
+  // --no-fetch-intercept desliga o Fetch.enable e ignora eventos Fetch.
+  const fake2 = new FakeCdpServer();
+  const evals2: RegistroEval[] = [];
+  fake2.aoComando = handlerComFetch(evals2);
+  await fake2.iniciar();
+  t.after(() => fake2.fechar());
+  const logs2: Array<Record<string, unknown>> = [];
+  const controller2 = new AbortController();
+  const rodando2 = hostComFake(fake2, logs2, resolverFalso([]), {
+    fetchIntercept: false,
+    sinal: controller2.signal,
+  });
+  await aguardar(() => logs2.some((l) => l.evento === "core-injected"), 6000, "core-injected no-fetch");
+  assert.equal(fake2.mensagens.some((m) => m.method === "Fetch.enable"), false);
+  const start2 = logs2.find((l) => l.evento === "start");
+  const fetch2 = start2?.fetchCdp as Record<string, unknown> | undefined;
+  assert.equal(fetch2?.observar, false);
+  assert.equal(fetch2?.padroes, 0);
+  fake2.enviarEvento(
+    "Fetch.requestPaused",
+    { requestId: "RX", request: { url: URL_API_OK }, responseStatusCode: 200 },
+    "S1",
+  );
+  await new Promise((r) => setTimeout(r, 150));
+  assert.equal(fake2.mensagens.some((m) => m.method === "Fetch.getResponseBody"), false);
+  assert.equal(fake2.mensagens.some((m) => m.method === "Fetch.continueResponse"), false);
+  assert.equal(fake2.mensagens.some((m) => m.method === "Fetch.continueRequest"), false);
+  controller2.abort();
+  const result2 = await Promise.race([
+    rodando2,
+    new Promise<never>((_, reject) => setTimeout(() => reject(new Error("timeout host no-fetch")), 4000)),
+  ]);
+  assert.equal(result2.codigo, 0);
+});
+
+test("host CDP: metadata tardia apos erro do Resolver promove para ok e reentrega ao Core", async (t) => {
+  const fake = new FakeCdpServer();
+  const evals: RegistroEval[] = [];
+  fake.aoComando = handlerComFetch(evals, { corpoRotaB: true });
+  await fake.iniciar();
+  t.after(() => fake.fechar());
+
+  const logs: Array<Record<string, unknown>> = [];
+  const controller = new AbortController();
+  const resolverErro: Resolver = {
+    resolver: async (req: RequisicaoResolve): Promise<RespostaResolve> => ({
+      v: 1,
+      reqId: req.reqId,
+      ok: false,
+      erro: "UPSTREAM",
+      latencia_ms: 2,
+    }),
+  } as unknown as Resolver;
+  const rodando = hostComFake(fake, logs, resolverErro, { sinal: controller.signal });
+  await aguardar(() => logs.some((l) => l.evento === "core-injected"), 6000, "core-injected upgrade");
+
+  fake.enviarEvento(
+    "Runtime.bindingCalled",
+    {
+      name: HOOK_BINDING,
+      payload: JSON.stringify({ v: 1, tipo: "pano", panoId: PANO_META, origem: "ws", rodada: 2, total: 5, modo: "move" }),
+      executionContextId: 1,
+    },
+    "S1",
+  );
+  await aguardar(
+    () => logs.some((l) => l.evento === "resolve" && l.panoId === PANO_META && l.ok === false),
+    4000,
+    "resolve erro",
+  );
+  await aguardar(
+    () => logs.some((l) => l.evento === "deliver" && l.panoId === PANO_META),
+    4000,
+    "deliver erro",
+  );
+
+  fake.enviarEvento(
+    "Fetch.requestPaused",
+    {
+      requestId: "R_META",
+      request: { url: URL_META_RPC, method: "POST", postData: `[[[2,${JSON.stringify(PANO_META)}]]]` },
+      resourceType: "XHR",
+      responseStatusCode: 200,
+    },
+    "S1",
+  );
+  await aguardar(
+    () => logs.some((l) => l.evento === "pano-enriquecido" && l.panoId === PANO_META && l.entregueResposta === true),
+    4000,
+    "pano-enriquecido upgrade",
+  );
+
+  const resolveOk = logs.find((l) => l.evento === "resolve" && l.panoId === PANO_META && l.ok === true);
+  assert.equal(resolveOk?.origem, "metadata");
+  assert.equal(resolveOk?.motivo, "upgrade-apos-erro");
+  assert.equal(resolveOk?.lat, -23.55);
+  assert.equal(resolveOk?.lng, -46.63);
+  assert.equal(resolveOk?.pais, "BR");
+  const respostas = evals.filter((e) => e.expressao.includes("entregarResposta") && e.expressao.includes(PANO_META));
+  assert.ok(respostas.length >= 2, "erro entregue e depois resposta ok reentregue");
+  assert.ok(respostas.some((e) => e.expressao.includes("-23.55") && e.expressao.includes("BR")));
+
+  controller.abort();
+  const result = await Promise.race([
+    rodando,
+    new Promise<never>((_, reject) => setTimeout(() => reject(new Error("timeout host upgrade")), 4000)),
+  ]);
+  assert.equal(result.codigo, 0);
+});

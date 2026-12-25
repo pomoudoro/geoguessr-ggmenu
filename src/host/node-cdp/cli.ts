@@ -5,6 +5,13 @@
  */
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { iniciarHost } from "./host.js";
+import {
+  FETCH_HOLD_TIMEOUT_MAX_MS,
+  FETCH_HOLD_TIMEOUT_MIN_MS,
+  FETCH_HOLD_TIMEOUT_PADRAO_MS,
+  padraoBloqueioValido,
+  urlPermitidaFetch,
+} from "./fetch-intercept.js";
 import { ONDE_CHROME_PADRAO, ONDE_PORTA_PADRAO, ONDE_TIMEOUT_PADRAO_MS } from "./onde.js";
 import { URL_CONFIG_REMOTA_PADRAO } from "./remote-config.js";
 
@@ -19,6 +26,12 @@ export interface ArgsHost {
   once: boolean;
   hooks: boolean;
   fetchIntercept: boolean;
+  fetchBlockTelemetry: boolean;
+  fetchBlockScripts: boolean;
+  fetchBlockUrls: string[];
+  fetchRewrite: boolean;
+  fetchRewrites: Record<string, string>;
+  fetchTimeoutMs: number;
   mapsHook: boolean;
   wsSend: boolean;
   onde: boolean;
@@ -91,7 +104,13 @@ export const USO_HOST = `Uso: node dist/host/node-cdp/cli.js [opcoes]
   --connect-timeout-ms <n>   espera pelo CDP em ms (default 15000)
   --once                     encerra apos entregar 1 pano resolvido
   --hooks / --no-hooks       hooks de main world no boot (WS/fetch/XHR; default: ligado)
-  --fetch-intercept / --no-fetch-intercept  observa fetch/XHR nos hooks (default: ligado)
+  --fetch-intercept / --no-fetch-intercept  observa fetch/XHR nos hooks e via Fetch.enable CDP (default: ligado)
+  --fetch-block-telemetry / --no-fetch-block-telemetry  bloqueia telemetria/analytics no Fetch.enable (default: desligado)
+  --fetch-block-scripts / --no-fetch-block-scripts  bloqueia scripts de tracker/anuncio no Fetch.enable (default: desligado)
+  --fetch-block-url <url>    URL extra para bloquear (http/https com host concreto; repetivel)
+  --fetch-rewrite / --no-fetch-rewrite  flag de pesquisa: habilita reescrita de URL mapeada (default: desligado)
+  --fetch-rewrite-rule <origem=destino>  regra exata de reescrita (requer --fetch-rewrite; repetivel)
+  --fetch-timeout-ms <n>     timeout de fail-safe do Fetch.enable em ms, ${FETCH_HOLD_TIMEOUT_MIN_MS}..${FETCH_HOLD_TIMEOUT_MAX_MS} (default ${FETCH_HOLD_TIMEOUT_PADRAO_MS})
   --maps-hook / --no-maps-hook  instrumenta google.maps quando disponivel (default: ligado)
   --ws-send / --no-ws-send   permite envio sintetico via WebSocket nos hooks (default: ligado)
   --onde / --no-onde         rotulo do Google Maps no HUD (default: ligado)
@@ -174,6 +193,12 @@ export function parseArgsHost(argv: readonly string[]): ResultadoArgsHost {
     once: false,
     hooks: true,
     fetchIntercept: true,
+    fetchBlockTelemetry: false,
+    fetchBlockScripts: false,
+    fetchBlockUrls: [],
+    fetchRewrite: false,
+    fetchRewrites: {},
+    fetchTimeoutMs: FETCH_HOLD_TIMEOUT_PADRAO_MS,
     mapsHook: true,
     wsSend: true,
     onde: true,
@@ -251,6 +276,12 @@ export function parseArgsHost(argv: readonly string[]): ResultadoArgsHost {
     if (arg === "--no-hooks") { args.hooks = false; continue; }
     if (arg === "--fetch-intercept") { args.fetchIntercept = true; continue; }
     if (arg === "--no-fetch-intercept") { args.fetchIntercept = false; continue; }
+    if (arg === "--fetch-block-telemetry") { args.fetchBlockTelemetry = true; continue; }
+    if (arg === "--no-fetch-block-telemetry") { args.fetchBlockTelemetry = false; continue; }
+    if (arg === "--fetch-block-scripts") { args.fetchBlockScripts = true; continue; }
+    if (arg === "--no-fetch-block-scripts") { args.fetchBlockScripts = false; continue; }
+    if (arg === "--fetch-rewrite") { args.fetchRewrite = true; continue; }
+    if (arg === "--no-fetch-rewrite") { args.fetchRewrite = false; continue; }
     if (arg === "--maps-hook") { args.mapsHook = true; continue; }
     if (arg === "--no-maps-hook") { args.mapsHook = false; continue; }
     if (arg === "--ws-send") { args.wsSend = true; continue; }
@@ -694,6 +725,40 @@ export function parseArgsHost(argv: readonly string[]): ResultadoArgsHost {
         args.dataDir = v.trim();
         break;
       }
+      case "--fetch-block-url": {
+        const v = pegar();
+        if (v === null) return { ok: false, erro: "faltou valor para --fetch-block-url" };
+        const valido = padraoBloqueioValido(v);
+        if (valido === null) return { ok: false, erro: `--fetch-block-url invalido: ${v}` };
+        if (args.fetchBlockUrls.length >= 32) return { ok: false, erro: "--fetch-block-url: maximo de 32 URLs" };
+        if (!args.fetchBlockUrls.includes(valido)) args.fetchBlockUrls.push(valido);
+        break;
+      }
+      case "--fetch-rewrite-rule": {
+        const v = pegar();
+        if (v === null) return { ok: false, erro: "faltou valor para --fetch-rewrite-rule" };
+        const sep = v.indexOf("=");
+        if (sep <= 0 || sep >= v.length - 1) return { ok: false, erro: `--fetch-rewrite-rule invalido: ${v}` };
+        const origem = padraoBloqueioValido(v.slice(0, sep));
+        const destino = padraoBloqueioValido(v.slice(sep + 1));
+        if (origem === null || destino === null) return { ok: false, erro: `--fetch-rewrite-rule invalido: ${v}` };
+        if (!urlPermitidaFetch(origem) || !urlPermitidaFetch(destino)) {
+          return { ok: false, erro: `--fetch-rewrite-rule fora da allowlist: ${v}` };
+        }
+        if (Object.keys(args.fetchRewrites).length >= 16 && !(origem in args.fetchRewrites)) {
+          return { ok: false, erro: "--fetch-rewrite-rule: maximo de 16 regras" };
+        }
+        args.fetchRewrites[origem] = destino;
+        break;
+      }
+      case "--fetch-timeout-ms": {
+        const v = pegar();
+        if (v === null) return { ok: false, erro: "faltou valor para --fetch-timeout-ms" };
+        const n = inteiro(v, FETCH_HOLD_TIMEOUT_MIN_MS, FETCH_HOLD_TIMEOUT_MAX_MS);
+        if (n === null) return { ok: false, erro: `--fetch-timeout-ms invalido: ${v}` };
+        args.fetchTimeoutMs = n;
+        break;
+      }
       default:
         return { ok: false, erro: `argumento desconhecido: ${arg}` };
     }
@@ -731,6 +796,12 @@ async function main(): Promise<void> {
     once: args.once,
     hooks: args.hooks,
     fetchIntercept: args.fetchIntercept,
+    fetchBlockTelemetry: args.fetchBlockTelemetry,
+    fetchBlockScripts: args.fetchBlockScripts,
+    fetchBlockUrls: args.fetchBlockUrls,
+    fetchRewrite: args.fetchRewrite,
+    fetchRewrites: args.fetchRewrites,
+    fetchTimeoutMs: args.fetchTimeoutMs,
     mapsHook: args.mapsHook,
     wsSend: args.wsSend,
     onde: args.onde,

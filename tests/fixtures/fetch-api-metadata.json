@@ -1,0 +1,16 @@
+{
+  "gameId": "fixture-game-3",
+  "currentRoundNumber": 2,
+  "totalRounds": 5,
+  "rounds": [
+    {
+      "roundNumber": 2,
+      "panorama": {
+        "panoId": "QWERTYUIOPASDFGHJKLZXC",
+        "lat": 48.8566,
+        "lng": 2.3522,
+        "countryCode": "FR"
+      }
+    }
+  ]
+}

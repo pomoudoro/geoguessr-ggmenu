@@ -13,6 +13,7 @@ import { CacheResolver } from "../../resolver/cache.js";
 import { FileStorage } from "../../resolver/cache-file.js";
 import { Resolver } from "../../resolver/resolver.js";
 import { ClienteCDP } from "./cdp.js";
+import { MAX_CORPO_FETCH, configFetchHost, deveBloquearFetch, extrairMetadataResposta, extrairPanoIdDaRequisicaoFetch, metadataTemCoordenadas, montarPadroesFetch, respostaOkDeMetadata, reescritaPermitidaFetch, urlPermitidaFetch, urlSanitizadaFetch, } from "./fetch-intercept.js";
 import { estadoMapaCalibracao, expandirMiniMapaDom, executarAutoPinNoDom, geoParaPixelMiniMapa, geoParaPixelMiniMapaTransformado, interpretarEstadoMapa, interpretarSetasPano, montarExpressaoEstadoMapaMiniMapa, montarExpressaoRestaurarMapaMiniMapa, montarExpressaoSetasPano, pixelCliqueEfetivo, pixelParaGeoMiniMapa, pixelParaGeoMiniMapaTransformado, sondarMiniMapaDom, validarPinoAuto, validarSeletoresAuto, } from "./dom.js";
 import { decodificarPngBase64 } from "./png.js";
 import { OcrLocal } from "./ocr.js";
@@ -143,6 +144,14 @@ class HostSteam {
     #connectTimeoutMs;
     #once;
     #hooksConfig;
+    #fetchConfig;
+    #fetchPadroes;
+    #fetchSessoes = new Set();
+    #fetchPausas = new Map();
+    /** Metadados (lat/lng/pais/rodada) capturados de respostas de API/Maps, por panoId. */
+    #fetchMetas = new Map();
+    /** Dedupe de corpos de API entre hooks (fetch/XHR) e `Fetch.enable` do CDP. */
+    #corposApiVistos = new Map();
     #hookTextoInjetado;
     #hookPathCustom;
     #hookReleaseTimeoutMs;
@@ -299,6 +308,17 @@ class HostSteam {
             mapsHook: opcoes.mapsHook,
             wsSend: opcoes.wsSend,
         });
+        const fetchAtivo = opcoes.fetchIntercept !== false;
+        this.#fetchConfig = configFetchHost({
+            observar: fetchAtivo,
+            bloquearTelemetria: fetchAtivo && opcoes.fetchBlockTelemetry === true,
+            bloquearScripts: fetchAtivo && opcoes.fetchBlockScripts === true,
+            reescrever: fetchAtivo && opcoes.fetchRewrite === true,
+            reescritas: opcoes.fetchRewrites ?? null,
+            urlsBloqueadas: opcoes.fetchBlockUrls ?? null,
+            timeoutMs: opcoes.fetchTimeoutMs,
+        });
+        this.#fetchPadroes = montarPadroesFetch(this.#fetchConfig);
         this.#hookTextoInjetado = typeof opcoes.hooksTexto === "string" ? opcoes.hooksTexto : null;
         const hp = typeof opcoes.hooksPath === "string" ? opcoes.hooksPath.trim() : "";
         this.#hookPathCustom = hp !== "" ? hp : null;
@@ -1889,6 +1909,9 @@ class HostSteam {
             catch (erro) {
                 this.#log("error", { onde: "Network.enable", sessao: sid.slice(0, 8), motivo: mensagem(erro) });
             }
+            if (this.#fetchPadroes.length > 0 && urlRecebeHooks(alvo.url)) {
+                await this.#habilitarFetchSessao(sid);
+            }
         }
         if (ehPagina) {
             // Auto-anexa iframes OOPIF e workers filhos desta pagina antes de
@@ -2045,6 +2068,381 @@ class HostSteam {
         }
         catch (erro) {
             this.#log("error", { onde: "instalarHooksSessao", sessao: sid.slice(0, 8), motivo: mensagem(erro) });
+        }
+    }
+    async #habilitarFetchSessao(sid) {
+        if (this.#fetchSessoes.has(sid) || this.#fetchPadroes.length === 0)
+            return;
+        const cdp = this.#cdp;
+        if (cdp === null)
+            return;
+        try {
+            const r = await cdp.enviarBruto("Fetch.enable", { patterns: this.#fetchPadroes }, sid, 3000);
+            if (r.error !== undefined) {
+                this.#log("fetch-sessao", { sessao: sid.slice(0, 8), ok: false, motivo: r.error.message ?? "erro" });
+                return;
+            }
+            this.#fetchSessoes.add(sid);
+            this.#log("fetch-sessao", { sessao: sid.slice(0, 8), ok: true, padroes: this.#fetchPadroes.length });
+        }
+        catch (erro) {
+            this.#log("error", { onde: "Fetch.enable", sessao: sid.slice(0, 8), motivo: mensagem(erro) });
+        }
+    }
+    #limparFetchSessao(sid) {
+        this.#fetchSessoes.delete(sid);
+        for (const [chave, pausa] of this.#fetchPausas) {
+            if (pausa.sessionId !== sid)
+                continue;
+            clearTimeout(pausa.timer);
+            pausa.finalizada = true;
+            this.#fetchPausas.delete(chave);
+        }
+    }
+    #limparFetchPausas() {
+        for (const pausa of this.#fetchPausas.values()) {
+            clearTimeout(pausa.timer);
+            pausa.finalizada = true;
+        }
+        this.#fetchPausas.clear();
+        this.#fetchSessoes.clear();
+    }
+    #aoTimeoutFetchPausa(pausa) {
+        if (pausa.finalizada)
+            return;
+        const acao = pausa.estagio === "response" ? "continuarResposta" : "continuar";
+        this.#log("fetch-pausa-timeout", { rota: pausa.rota, estagio: pausa.estagio });
+        void this.#continuarFetchPausa(pausa, acao).then((ok) => {
+            if (!ok)
+                this.#log("fetch-pausa-erro", { rota: pausa.rota, acao: "timeout" });
+        });
+    }
+    /**
+     * Finaliza uma pausa do `Fetch.enable` exatamente uma vez (marca antes do
+     * await para o timer de fail-safe nunca continuar em dobro). Sempre tenta o
+     * fallback mais permissivo (`continueRequest`) se o comando principal falhar.
+     */
+    async #continuarFetchPausa(pausa, acao, urlReescrita) {
+        if (pausa.finalizada)
+            return false;
+        pausa.finalizada = true;
+        clearTimeout(pausa.timer);
+        if (this.#fetchPausas.get(pausa.chave) === pausa)
+            this.#fetchPausas.delete(pausa.chave);
+        const cdp = this.#cdp;
+        if (cdp === null)
+            return false;
+        const sid = pausa.sessionId;
+        const rid = pausa.requestId;
+        let r;
+        if (acao === "bloquear") {
+            r = await cdp.enviarBruto("Fetch.failRequest", { requestId: rid, errorReason: "BlockedByClient" }, sid, 2000);
+            if (r.error !== undefined) {
+                r = await cdp.enviarBruto("Fetch.continueRequest", { requestId: rid }, sid, 2000);
+            }
+        }
+        else if (acao === "continuarResposta") {
+            r = await cdp.enviarBruto("Fetch.continueResponse", { requestId: rid }, sid, 2000);
+            if (r.error !== undefined) {
+                r = await cdp.enviarBruto("Fetch.continueRequest", { requestId: rid }, sid, 2000);
+            }
+        }
+        else {
+            const params = { requestId: rid };
+            if (urlReescrita !== undefined)
+                params.url = urlReescrita;
+            r = await cdp.enviarBruto("Fetch.continueRequest", params, sid, 2000);
+            if (r.error !== undefined && urlReescrita !== undefined) {
+                r = await cdp.enviarBruto("Fetch.continueRequest", { requestId: rid }, sid, 2000);
+            }
+        }
+        if (r.error !== undefined) {
+            this.#log("fetch-pausa-erro", { rota: pausa.rota, acao, motivo: r.error.message ?? "erro" });
+            return false;
+        }
+        return true;
+    }
+    async #lerCorpoFetch(sessionId, requestId, cdp) {
+        const timeout = Math.max(80, Math.min(2000, this.#fetchConfig.timeoutMs - 100));
+        try {
+            const r = await cdp.enviarBruto("Fetch.getResponseBody", { requestId }, sessionId, timeout);
+            if (r.error !== undefined || r.result === undefined)
+                return null;
+            const bruto = typeof r.result.body === "string" ? r.result.body : "";
+            if (bruto === "")
+                return null;
+            const b64 = r.result.base64Encoded === true;
+            if (b64 && bruto.length > Math.ceil(MAX_CORPO_FETCH * 1.4))
+                return null;
+            const texto = b64 ? Buffer.from(bruto, "base64").toString("utf8") : bruto;
+            if (texto === "" || texto.length > MAX_CORPO_FETCH)
+                return null;
+            return texto;
+        }
+        catch {
+            return null;
+        }
+    }
+    async #processarFetchPausado(sessionId, params) {
+        const cdp = this.#cdp;
+        if (cdp === null)
+            return;
+        const requestId = typeof params.requestId === "string" ? params.requestId : "";
+        if (requestId === "")
+            return;
+        const chave = `${sessionId}|${requestId}`;
+        if (this.#fetchPausas.has(chave))
+            return;
+        const req = (params.request ?? {});
+        const resp = (params.response ?? {});
+        const url = typeof req.url === "string" ? req.url : "";
+        const resourceType = typeof params.resourceType === "string" ? params.resourceType : "";
+        // CDP real manda `responseStatusCode` no topo do evento; `response.status` e
+        // aceito como sinonimo para fakes/testes.
+        const statusBruto = params.responseStatusCode ?? resp.status;
+        const responseStatusCode = typeof statusBruto === "number" && Number.isFinite(statusBruto) ? Math.trunc(statusBruto) : null;
+        const responseErrorReason = typeof params.responseErrorReason === "string" ? params.responseErrorReason : null;
+        const estagio = responseStatusCode !== null || responseErrorReason !== null ? "response" : "request";
+        const pausa = {
+            chave,
+            sessionId,
+            requestId,
+            rota: urlSanitizadaFetch(url),
+            estagio,
+            timer: setTimeout(() => this.#aoTimeoutFetchPausa(pausa), this.#fetchConfig.timeoutMs),
+            finalizada: false,
+        };
+        pausa.timer.unref?.();
+        this.#fetchPausas.set(chave, pausa);
+        try {
+            if (estagio === "request") {
+                if (deveBloquearFetch(url, this.#fetchConfig)) {
+                    const ok = await this.#continuarFetchPausa(pausa, "bloquear");
+                    this.#log("fetch-bloqueado", { rota: pausa.rota, tipo: resourceType, ok });
+                    return;
+                }
+                const destino = reescritaPermitidaFetch(url, this.#fetchConfig);
+                if (destino !== null) {
+                    const ok = await this.#continuarFetchPausa(pausa, "continuar", destino);
+                    this.#log("fetch-reescrita", { origem: pausa.rota, destino: urlSanitizadaFetch(destino), ok });
+                    return;
+                }
+                await this.#continuarFetchPausa(pausa, "continuar");
+                return;
+            }
+            const postData = typeof req.postData === "string" ? req.postData : null;
+            let corpo = null;
+            const podeObservar = this.#fetchConfig.observar && responseErrorReason === null && urlPermitidaFetch(url);
+            if (podeObservar)
+                corpo = await this.#lerCorpoFetch(sessionId, requestId, cdp);
+            if (pausa.finalizada)
+                return;
+            await this.#continuarFetchPausa(pausa, "continuarResposta");
+            if (corpo !== null && corpo !== "") {
+                this.#processarCorpoJogo({
+                    canal: "fetch-cdp",
+                    origem: "fetch-cdp",
+                    url,
+                    dados: corpo,
+                    status: responseStatusCode,
+                    postData,
+                });
+            }
+        }
+        catch (erro) {
+            if (!pausa.finalizada) {
+                await this.#continuarFetchPausa(pausa, estagio === "response" ? "continuarResposta" : "continuar");
+            }
+            this.#log("error", { onde: "fetch-requestPaused", motivo: mensagem(erro) });
+        }
+    }
+    #respostaApiDuplicada(corpo) {
+        const agora = Date.now();
+        const hash = createHash("sha1").update(corpo).digest("hex");
+        const chave = `${corpo.length}|${hash}`;
+        const anterior = this.#corposApiVistos.get(chave);
+        if (anterior !== undefined && agora - anterior < JANELA_DEDUPE_WS_MS)
+            return true;
+        this.#corposApiVistos.set(chave, agora);
+        if (this.#corposApiVistos.size > 512) {
+            for (const [k, t] of this.#corposApiVistos) {
+                if (this.#corposApiVistos.size <= 256)
+                    break;
+                if (agora - t > JANELA_DEDUPE_WS_MS || this.#corposApiVistos.size > 384)
+                    this.#corposApiVistos.delete(k);
+            }
+        }
+        return false;
+    }
+    /**
+     * Guarda metadados interceptados (Maps/jogo) por panoId. Se o pano atual ja
+     * foi entregue com erro, promove para RespostaOk e reentrega; se so faltou
+     * `pais`, reenvia a resposta enriquecida sem rearmar AUTO-PIN.
+     */
+    #registrarMetaFetch(panoId, meta, origem, rota) {
+        const normalizado = normalizarPanoIdFlexivel(panoId);
+        if (normalizado === null)
+            return;
+        const anterior = this.#fetchMetas.get(normalizado);
+        const fundida = {
+            panoId: normalizado,
+            panoIds: [...new Set([...(anterior?.panoIds ?? []), ...meta.panoIds, normalizado])].slice(0, 8),
+            lat: meta.lat ?? anterior?.lat ?? null,
+            lng: meta.lng ?? anterior?.lng ?? null,
+            pais: meta.pais ?? anterior?.pais ?? null,
+            rodada: meta.rodada ?? anterior?.rodada ?? null,
+            total: meta.total ?? anterior?.total ?? null,
+            modo: meta.modo ?? anterior?.modo ?? null,
+            origem: meta.origem,
+        };
+        this.#fetchMetas.delete(normalizado);
+        this.#fetchMetas.set(normalizado, fundida);
+        while (this.#fetchMetas.size > 512) {
+            const primeiro = this.#fetchMetas.keys().next().value;
+            if (primeiro === undefined)
+                break;
+            this.#fetchMetas.delete(primeiro);
+        }
+        this.#log("fetch-meta", {
+            panoId: normalizado,
+            origem,
+            rota,
+            coordenadas: metadataTemCoordenadas(fundida),
+            pais: fundida.pais,
+            rodada: fundida.rodada,
+        });
+        const existente = this.#respostas.get(normalizado);
+        if (existente === undefined || normalizado !== this.#ultimoPano)
+            return;
+        if (!existente.ok) {
+            const nova = respostaOkDeMetadata(normalizado, fundida, ++this.#reqId, new Date());
+            if (nova === null)
+                return;
+            this.#respostas.set(normalizado, nova);
+            this.#log("resolve", {
+                panoId: normalizado,
+                reqId: nova.reqId,
+                ok: true,
+                lat: nova.lat,
+                lng: nova.lng,
+                pais: nova.pais,
+                fonte: nova.fonte,
+                confianca: nova.confianca,
+                cache: nova.cache,
+                latencia_ms: nova.latencia_ms,
+                origem: "metadata",
+                motivo: "upgrade-apos-erro",
+            });
+            this.#fila = this.#fila
+                .then(() => this.#reenriquecer(normalizado))
+                .catch((erro) => {
+                this.#log("error", { onde: "reenriquecer", motivo: mensagem(erro) });
+            });
+            return;
+        }
+        if (existente.pais === null && fundida.pais !== null) {
+            const atualizada = { ...existente, pais: fundida.pais };
+            this.#respostas.set(normalizado, atualizada);
+            this.#fila = this.#fila
+                .then(() => this.#reenviarRespostaPais(normalizado, atualizada))
+                .catch((erro) => {
+                this.#log("error", { onde: "reenviarRespostaPais", motivo: mensagem(erro) });
+            });
+        }
+    }
+    async #reenviarRespostaPais(panoId, resposta) {
+        if (this.#encerrar || !resposta.ok)
+            return;
+        const r = await this.#avaliar(montarExpressaoEntregarResposta(this.#montarRespostaPayload(panoId, resposta)));
+        this.#log("fetch-meta-pais", {
+            panoId,
+            pais: resposta.pais,
+            entregue: r.ok && r.valor !== null && r.valor !== undefined,
+            motivo: r.ok ? null : r.motivo,
+        });
+    }
+    /**
+     * Processa corpo de API/WS (game state, panos, metadados) independente do
+     * canal (hooks fetch/XHR ou `Fetch.enable` do CDP), com dedupe por hash.
+     */
+    #processarCorpoJogo(entrada) {
+        try {
+            const dados = entrada.dados;
+            if (typeof dados !== "string" || dados === "")
+                return;
+            if (this.#respostaApiDuplicada(dados))
+                return;
+            const ids = extrairPanoIdsDeTexto(dados, 4);
+            let estado = false;
+            try {
+                estado = extrairGameStateV2(dados) !== null;
+            }
+            catch {
+                estado = false;
+            }
+            const rota = urlSanitizadaFetch(entrada.url);
+            const panoReq = extrairPanoIdDaRequisicaoFetch(entrada.url, entrada.postData);
+            const contextoPano = panoReq ?? (ids.length === 1 ? (ids[0] ?? null) : null);
+            let metadata = null;
+            try {
+                metadata = extrairMetadataResposta(dados, { panoId: contextoPano });
+            }
+            catch {
+                metadata = null;
+            }
+            let metadataAplicada = false;
+            if (metadata !== null) {
+                const panoMeta = metadata.panoId;
+                if (panoMeta !== null && (metadataTemCoordenadas(metadata) || metadata.pais !== null)) {
+                    this.#registrarMetaFetch(panoMeta, metadata, entrada.origem, rota);
+                    metadataAplicada = true;
+                }
+            }
+            const meta = extrairMetaDaRodada(dados);
+            if (metadata !== null) {
+                if (meta.rodada === undefined && metadata.rodada !== null)
+                    meta.rodada = metadata.rodada;
+                if (meta.total === undefined && metadata.total !== null)
+                    meta.total = metadata.total;
+                if (meta.modo === undefined && metadata.modo !== null)
+                    meta.modo = metadata.modo;
+            }
+            if (ids.length > 0) {
+                for (const id of ids)
+                    this.#agendarPano(id, meta);
+            }
+            if (entrada.canal === "hooks") {
+                if (ids.length > 0 || estado || metadataAplicada) {
+                    this.#log("hooks-api", {
+                        origem: entrada.origem,
+                        rota: entrada.url.slice(0, 120),
+                        chars: dados.length,
+                        panos: ids.length,
+                        estado,
+                        metadata: metadataAplicada,
+                    });
+                }
+            }
+            else if (ids.length > 0 || estado || metadataAplicada) {
+                this.#log("fetch-cdp", {
+                    rota,
+                    status: entrada.status,
+                    chars: dados.length,
+                    panos: ids.length,
+                    estado,
+                    metadata: metadataAplicada,
+                    coordenadas: metadata !== null && metadataTemCoordenadas(metadata),
+                    pais: metadata?.pais ?? null,
+                    rodada: metadata?.rodada ?? null,
+                    lat: metadata?.lat ?? null,
+                    lng: metadata?.lng ?? null,
+                });
+            }
+            if (estado)
+                void this.#entregarGameStateNoCore(dados);
+        }
+        catch (erro) {
+            this.#log("error", { onde: entrada.canal === "hooks" ? "hooks-api" : "fetch-cdp", motivo: mensagem(erro) });
         }
     }
     #sessaoAtual() {
@@ -2239,6 +2637,7 @@ class HostSteam {
                 this.#vistos.delete(k);
                 this.#metas.delete(k);
                 this.#respostas.delete(k);
+                this.#fetchMetas.delete(k);
                 if (this.#vistos.size <= 384)
                     break;
             }
@@ -2387,12 +2786,34 @@ class HostSteam {
             modo: metaInicial.modo ?? null,
         });
         let resposta;
-        try {
-            resposta = await resolver.resolver({ v: 1, tipo: "resolve", panoId, reqId });
+        let origemResposta = "resolver";
+        const metaFetchInicial = this.#fetchMetas.get(panoId);
+        const porMetaInicial = respostaOkDeMetadata(panoId, metaFetchInicial, reqId);
+        if (porMetaInicial !== null) {
+            resposta = porMetaInicial;
+            origemResposta = "metadata";
         }
-        catch (erro) {
-            this.#log("error", { onde: "resolver", panoId, motivo: mensagem(erro) });
-            return;
+        else {
+            try {
+                resposta = await resolver.resolver({ v: 1, tipo: "resolve", panoId, reqId });
+            }
+            catch (erro) {
+                this.#log("error", { onde: "resolver", panoId, motivo: mensagem(erro) });
+                return;
+            }
+            const metaAgora = this.#fetchMetas.get(panoId);
+            if (!resposta.ok) {
+                // Metadados capturados durante a resolucao (ou antes) tem prioridade
+                // sobre a falha do Resolver.
+                const porMeta = respostaOkDeMetadata(panoId, metaAgora, reqId);
+                if (porMeta !== null) {
+                    resposta = porMeta;
+                    origemResposta = "metadata";
+                }
+            }
+            else if (resposta.pais === null && metaAgora?.pais !== null && metaAgora?.pais !== undefined) {
+                resposta = { ...resposta, pais: metaAgora.pais };
+            }
         }
         if (resposta.ok) {
             this.#log("resolve", {
@@ -2406,6 +2827,8 @@ class HostSteam {
                 confianca: resposta.confianca,
                 cache: resposta.cache,
                 latencia_ms: resposta.latencia_ms,
+                origem: origemResposta,
+                origemMeta: origemResposta === "metadata" ? (this.#fetchMetas.get(panoId)?.origem ?? null) : null,
             });
         }
         else {
@@ -2572,6 +2995,13 @@ class HostSteam {
                         if (type !== "")
                             s.type = type;
                         if (url !== urlAnterior &&
+                            (s.type === "page" || s.type === "iframe" || s.type === "worker" || s.type === "shared_worker") &&
+                            this.#fetchPadroes.length > 0 &&
+                            !this.#fetchSessoes.has(s.sessionId) &&
+                            urlRecebeHooks(url)) {
+                            void this.#habilitarFetchSessao(s.sessionId);
+                        }
+                        if (url !== urlAnterior &&
                             (s.type === "page" || s.type === "iframe") &&
                             this.#hooksConfig.ativo &&
                             this.#hookTexto !== "" &&
@@ -2590,6 +3020,7 @@ class HostSteam {
                     this.#bindingSessoes.delete(sid);
                     this.#hookSessoes.delete(sid);
                     this.#hookBindingSessoes.delete(sid);
+                    this.#limparFetchSessao(sid);
                     if (this.#sessaoCtx === sid)
                         this.#invalidarContexto();
                 }
@@ -2597,6 +3028,12 @@ class HostSteam {
             }
             if (sessionId === null || !this.#sessoes.has(sessionId))
                 return;
+            if (method === "Fetch.requestPaused") {
+                // So trata pausas de sessoes onde o Fetch.enable foi realmente aceito.
+                if (this.#fetchSessoes.has(sessionId))
+                    void this.#processarFetchPausado(sessionId, params);
+                return;
+            }
             if (method === "Runtime.bindingCalled") {
                 const nome = typeof params.name === "string" ? params.name : "";
                 if (nome === HOOK_BINDING) {
@@ -2814,45 +3251,14 @@ class HostSteam {
     }
     /** Resposta de API do jogo capturada pelos hooks (fetch/XHR). */
     #processarRespostaApi(ev) {
-        try {
-            const dados = ev.dados;
-            if (typeof dados !== "string" || dados === "")
-                return;
-            const ids = extrairPanoIdsDeTexto(dados, 4);
-            let estado = false;
-            try {
-                estado = extrairGameStateV2(dados) !== null;
-            }
-            catch {
-                estado = false;
-            }
-            if (ids.length > 0) {
-                const meta = extrairMetaDaRodada(dados);
-                for (const id of ids)
-                    this.#agendarPano(id, meta);
-                this.#log("hooks-api", {
-                    origem: ev.origem,
-                    rota: ev.url.slice(0, 120),
-                    chars: dados.length,
-                    panos: ids.length,
-                    estado,
-                });
-            }
-            else if (estado) {
-                this.#log("hooks-api", {
-                    origem: ev.origem,
-                    rota: ev.url.slice(0, 120),
-                    chars: dados.length,
-                    panos: 0,
-                    estado: true,
-                });
-            }
-            if (estado)
-                void this.#entregarGameStateNoCore(dados);
-        }
-        catch (erro) {
-            this.#log("error", { onde: "hooks-api", motivo: mensagem(erro) });
-        }
+        this.#processarCorpoJogo({
+            canal: "hooks",
+            origem: ev.origem,
+            url: ev.url,
+            dados: ev.dados,
+            status: typeof ev.status === "number" && Number.isFinite(ev.status) ? Math.trunc(ev.status) : null,
+            postData: null,
+        });
     }
     #solicitarAutoPins() {
         if (this.#encerrar)
@@ -4808,6 +5214,7 @@ class HostSteam {
     }
     #aoFecharWs() {
         this.#invalidarContexto();
+        this.#limparFetchPausas();
         const acordar = this.#acordarFecha;
         this.#acordarFecha = null;
         if (acordar !== null)
@@ -5269,6 +5676,7 @@ class HostSteam {
             this.#emojiTimer = null;
         }
         this.#emojiPendente = null;
+        this.#limparFetchPausas();
         try {
             this.#cdp?.fechar();
         }
@@ -5374,6 +5782,16 @@ class HostSteam {
                 maps: this.#hooksConfig.maps,
                 wsSend: this.#hooksConfig.wsSend,
             },
+            fetchCdp: {
+                observar: this.#fetchConfig.observar,
+                bloquearTelemetria: this.#fetchConfig.bloquearTelemetria,
+                bloquearScripts: this.#fetchConfig.bloquearScripts,
+                reescrever: this.#fetchConfig.reescrever,
+                reescritas: this.#fetchConfig.reescritas.length,
+                urlsBloqueadas: this.#fetchConfig.urlsBloqueadas.length,
+                timeoutMs: this.#fetchConfig.timeoutMs,
+                padroes: this.#fetchPadroes.length,
+            },
             durationMs: this.#durationMs,
             connectTimeoutMs: this.#connectTimeoutMs,
             streamer: this.#streamerAtivo,
@@ -5416,6 +5834,9 @@ class HostSteam {
                 this.#bindingSessoes.clear();
                 this.#hookSessoes.clear();
                 this.#hookBindingSessoes.clear();
+                this.#limparFetchPausas();
+                this.#fetchMetas.clear();
+                this.#corposApiVistos.clear();
                 this.#framesWsVistos.clear();
                 this.#wsEnviados = [];
                 this.#log("error", { onde: "cdp", motivo: "conexao fechada; reconectando" });
