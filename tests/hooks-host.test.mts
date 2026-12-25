@@ -183,7 +183,7 @@ test("host CDP: boot script + binding dos hooks antes do fallback e entrega via 
         versao: 1,
         origem: "host",
         config: { ws: true, fetch: true },
-        recursos: { ws: true, fetch: true, xhr: true, clones: false },
+        recursos: { ws: true, fetch: true, xhr: true, maps: true, clones: false },
       }),
       executionContextId: 1,
     },
@@ -1097,6 +1097,332 @@ test("host CDP: metadata tardia apos erro do Resolver promove para ok e reentreg
   const result = await Promise.race([
     rodando,
     new Promise<never>((_, reject) => setTimeout(() => reject(new Error("timeout host upgrade")), 4000)),
+  ]);
+  assert.equal(result.codigo, 0);
+});
+
+const MAPS_FIXTURE = JSON.parse(readFileSync("tests/fixtures/maps-state.json", "utf8")) as {
+  panorama: {
+    panoId: string;
+    heading: number;
+    pitch: number;
+    zoom: number;
+    lat: number;
+    lng: number;
+    links: Array<{ heading: number; panoId?: string }>;
+  };
+  outroPano: string;
+  map: { lat: number; lng: number; zoom: number };
+  eventos: Array<Record<string, unknown>>;
+};
+
+function enviarHook(fake: FakeCdpServer, payload: unknown, sessionId = "S1"): void {
+  fake.enviarEvento(
+    "Runtime.bindingCalled",
+    {
+      name: HOOK_BINDING,
+      payload: typeof payload === "string" ? payload : JSON.stringify(payload),
+      executionContextId: 1,
+    },
+    sessionId,
+  );
+}
+
+test("host CDP: eventos mapa dos hooks alimentam pano, dedupe e logs hooks-mapa", async (t) => {
+  const fake = new FakeCdpServer();
+  const evals: RegistroEval[] = [];
+  fake.aoComando = criarHandler(evals);
+  await fake.iniciar();
+  t.after(() => fake.fechar());
+
+  const logs: Array<Record<string, unknown>> = [];
+  const chamadas: RequisicaoResolve[] = [];
+  const controller = new AbortController();
+  const rodando = hostComFake(fake, logs, resolverFalso(chamadas), { sinal: controller.signal });
+  await aguardar(() => logs.some((l) => l.evento === "core-injected"), 6000, "core-injected mapa");
+
+  const pano1 = MAPS_FIXTURE.panorama.panoId;
+  const pano2 = MAPS_FIXTURE.outroPano;
+  const eventosInstalados = MAPS_FIXTURE.eventos.filter((e) => e.evento === "instalado");
+  const eventoPano = MAPS_FIXTURE.eventos.find((e) => e.tipoMapa === "panorama" && e.evento === "pano")!;
+  const eventoLinks = MAPS_FIXTURE.eventos.find((e) => e.tipoMapa === "panorama" && e.evento === "links")!;
+  const eventoPosicao = MAPS_FIXTURE.eventos.find((e) => e.tipoMapa === "panorama" && e.evento === "posicao")!;
+  const eventoPov = MAPS_FIXTURE.eventos.find((e) => e.tipoMapa === "panorama" && e.evento === "pov")!;
+  const eventoCentro = MAPS_FIXTURE.eventos.find((e) => e.tipoMapa === "map" && e.evento === "centro")!;
+  const eventoZoom = MAPS_FIXTURE.eventos.find((e) => e.tipoMapa === "map" && e.evento === "zoom")!;
+
+  for (const ev of eventosInstalados) enviarHook(fake, ev);
+  enviarHook(fake, eventoPano);
+  await aguardar(
+    () => logs.some((l) => l.evento === "resolve" && l.panoId === pano1) &&
+      logs.some((l) => l.evento === "deliver" && l.panoId === pano1),
+    4000,
+    "resolve/deliver pano mapa",
+  );
+  assert.equal(chamadas.length, 1);
+  assert.equal(chamadas[0]?.panoId, pano1);
+  const evalPano1 = evals.find((e) => e.expressao.includes("entregarPano") && e.expressao.includes(pano1));
+  assert.ok(evalPano1 !== undefined, "pano do hook mapa entregue ao Core");
+
+  const logsMapa = () => logs.filter((l) => l.evento === "hooks-mapa");
+  const logPano = logsMapa().find((l) => l.panoId === pano1);
+  assert.ok(logPano !== undefined);
+  assert.equal(logPano?.fonte, "maps");
+  assert.equal(logPano?.tipoMapa, "panorama");
+  assert.equal(logPano?.eventoMapa, "pano");
+  assert.equal(logPano?.heading, MAPS_FIXTURE.panorama.heading);
+  assert.equal(logPano?.pitch, MAPS_FIXTURE.panorama.pitch);
+  assert.equal(logPano?.zoom, MAPS_FIXTURE.panorama.zoom);
+  assert.equal(logPano?.links, null);
+
+  // Dentro da janela de 500 ms, pov/posicao/links/centro/zoom sao processados mas nao geram log.
+  const antesJanela = logsMapa().length;
+  enviarHook(fake, eventoLinks);
+  enviarHook(fake, eventoPosicao);
+  enviarHook(fake, eventoPov);
+  enviarHook(fake, eventoCentro);
+  enviarHook(fake, eventoZoom);
+  await new Promise((r) => setTimeout(r, 80));
+  assert.equal(logsMapa().length, antesJanela, "logs hooks-mapa limitados a 500 ms");
+
+  // Depois da janela, links aparece com contagem normalizada; pov logo em seguida e limitado.
+  await new Promise((r) => setTimeout(r, 520));
+  enviarHook(fake, eventoLinks);
+  await aguardar(() => logsMapa().some((l) => l.eventoMapa === "links"), 2000, "log links");
+  const logLinks = logsMapa().find((l) => l.eventoMapa === "links");
+  assert.equal(logLinks?.panoId, pano1);
+  assert.equal(logLinks?.links, MAPS_FIXTURE.panorama.links.length);
+  enviarHook(fake, eventoPov);
+  await new Promise((r) => setTimeout(r, 60));
+  assert.equal(logsMapa().some((l) => l.eventoMapa === "pov"), false, "pov limitado");
+
+  // Troca de pano forca o log e entrega o segundo pano mesmo dentro da janela.
+  enviarHook(fake, { v: 1, tipo: "mapa", tipoMapa: "panorama", evento: "pano", panoId: pano2 });
+  await aguardar(
+    () => logs.some((l) => l.evento === "deliver" && l.panoId === pano2),
+    4000,
+    "deliver pano 2",
+  );
+  const logPano2 = logsMapa().find((l) => l.eventoMapa === "pano" && l.panoId === pano2);
+  assert.ok(logPano2 !== undefined);
+  assert.equal(logPano2?.heading, null);
+  assert.equal(logPano2?.links, null);
+  assert.equal(chamadas.length, 2);
+  assert.equal(chamadas[1]?.panoId, pano2);
+
+  // Duplicatas por mapa ou hook pano nao geram nova resolucao; lixo e ignorado.
+  enviarHook(fake, { v: 1, tipo: "mapa", tipoMapa: "panorama", evento: "pano", panoId: pano1 });
+  enviarHook(fake, { v: 1, tipo: "pano", panoId: pano2, origem: "ws" });
+  enviarHook(fake, { v: 1, tipo: "mapa", tipoMapa: "panorama", evento: "pano", panoId: "curto" });
+  enviarHook(fake, "{lixo");
+  await new Promise((r) => setTimeout(r, 120));
+  assert.equal(chamadas.length, 2, "dedupe por panoId entre mapa/pano/ws");
+  assert.equal(logs.filter((l) => l.evento === "deliver").length, 2);
+
+  controller.abort();
+  const result = await Promise.race([
+    rodando,
+    new Promise<never>((_, reject) => setTimeout(() => reject(new Error("timeout host mapa")), 4000)),
+  ]);
+  assert.equal(result.codigo, 0);
+});
+
+interface EstadoMapsTeste {
+  maps: "ok" | "ausente" | "invalido";
+  pronto: boolean;
+}
+
+function handlerComMaps(evals: RegistroEval[], estado: EstadoMapsTeste) {
+  const base = criarHandler(evals);
+  return (msg: ComandoCdp): RespostaCdp => {
+    if (msg.method !== "Runtime.evaluate") return base(msg);
+    const expr = typeof msg.params?.expression === "string" ? msg.params.expression : "";
+    if (!expr.includes("globalThis.__GG_MAPS__") &&
+        !expr.includes("const armado = !!(cfg && cfg.auto && cfg.auto.pin === true)") &&
+        !expr.includes("candidatosMini") &&
+        !expr.includes("tReadyMs")) {
+      return base(msg);
+    }
+    evals.push({ expressao: expr, sessao: msg.sessionId, contexto: msg.params?.contextId });
+    const objeto = (value: unknown): RespostaCdp => ({ result: { type: "object", value } });
+    if (expr.includes("globalThis.__GG_MAPS__")) {
+      if (estado.maps === "ausente") return objeto(null);
+      if (expr.includes("m.projetar(")) {
+        if (estado.maps === "invalido") return objeto({ x: "ruim", y: 10, clampado: false, fonte: "x" });
+        return objeto({ x: 1500.4, y: 700.6, clampado: false, fonte: "projection-container" });
+      }
+      if (expr.includes("m.geoDePixel(")) {
+        if (estado.maps === "invalido") return objeto({ lat: "x", lng: 0 });
+        return objeto({ lat: -23.55, lng: -46.63 });
+      }
+      return objeto(null);
+    }
+    if (expr.includes("const armado = !!(cfg && cfg.auto && cfg.auto.pin === true)")) {
+      return objeto(
+        estado.pronto
+          ? { pronto: true, armado: true, motivo: "elegivel", modo: "move", atrasoMaxMs: 520 }
+          : { pronto: false, armado: false, motivo: "teste", modo: null, atrasoMaxMs: null },
+      );
+    }
+    if (expr.includes("candidatosMini")) {
+      return objeto({
+        ok: true,
+        mini: { x: 1312, y: 603.203125, width: 576, height: 416 },
+        candidatosMini: 1,
+        guess: { presente: true, habilitado: true, rect: { x: 1312, y: 1031, width: 576, height: 33 }, qtd: 1 },
+        autoPin: true,
+        morto: false,
+        viewport: { width: 1920, height: 1080 },
+        href: PAGINA,
+        agoraMs: Date.now(),
+      });
+    }
+    return objeto({ entregue: true, tReadyMs: Date.now(), respostaOk: true });
+  };
+}
+
+async function dormirCurto(ms: number): Promise<void> {
+  if (ms > 40) return;
+  await new Promise((r) => setTimeout(r, ms));
+}
+
+test("host CDP: --maps-direct projeta via __GG_MAPS__ no preparo AUTO e cai para DOM sem API", async (t) => {
+  const fake = new FakeCdpServer();
+  const evals: RegistroEval[] = [];
+  const estado: EstadoMapsTeste = { maps: "ok", pronto: true };
+  fake.aoComando = handlerComMaps(evals, estado);
+  await fake.iniciar();
+  t.after(() => fake.fechar());
+
+  const logs: Array<Record<string, unknown>> = [];
+  const chamadas: RequisicaoResolve[] = [];
+  const controller = new AbortController();
+  const rodando = hostComFake(fake, logs, resolverFalso(chamadas), {
+    mapsDirect: true,
+    selectorsPath: "data/selectors.json",
+    sinal: controller.signal,
+    sleep: dormirCurto,
+  });
+  await aguardar(() => logs.some((l) => l.evento === "core-injected"), 6000, "core-injected maps-direct");
+  const startLog = logs.find((l) => l.evento === "start");
+  assert.equal((startLog?.hooksConfig as Record<string, unknown>)?.mapsDirect, true);
+  assert.equal(logs.find((l) => l.evento === "hooks-config")?.mapsDirect, true);
+
+  const pano1 = MAPS_FIXTURE.panorama.panoId;
+  enviarHook(fake, { v: 1, tipo: "mapa", tipoMapa: "panorama", evento: "pano", panoId: pano1 });
+  await aguardar(
+    () => logs.some((l) => l.evento === "rodada-pronta" && l.panoId === pano1),
+    6000,
+    "rodada-pronta maps direto",
+  );
+  const mapaPronto1 = logs.find((l) => l.evento === "auto-mapa-pronto" && l.panoId === pano1);
+  assert.equal(mapaPronto1?.fonte, "maps");
+  assert.deepEqual(mapaPronto1?.pixel, { x: 1500, y: 701, clampado: false });
+  assert.deepEqual(mapaPronto1?.cursor, { lat: -23.55, lng: -46.63 });
+  assert.equal(mapaPronto1?.mousePre, true);
+  const mapsLogs1 = logs.filter((l) => l.evento === "maps-direto");
+  assert.equal(mapsLogs1.length, 1);
+  assert.equal(mapsLogs1[0]?.ok, true);
+  assert.equal(mapsLogs1[0]?.onde, "projecao");
+  assert.equal(mapsLogs1[0]?.modo, "direto");
+  assert.ok(
+    evals.some(
+      (e) => e.expressao.includes("m.projetar(") && e.expressao.includes("-23.55") && e.expressao.includes("-46.63"),
+    ),
+  );
+  assert.ok(evals.some((e) => e.expressao.includes("m.geoDePixel(1500,701,")));
+  assert.ok(
+    fake.mensagens.some(
+      (m) =>
+        m.method === "Input.dispatchMouseEvent" &&
+        m.params?.type === "mouseMoved" &&
+        m.params?.x === 1500 &&
+        m.params?.y === 701,
+    ),
+    "mouse pre-posicionado no pixel projetado",
+  );
+  assert.equal(logs.some((l) => l.evento === "rodada-pronta-falha"), false);
+  assert.ok(logs.find((l) => l.evento === "rodada-pronta")?.tReadyMs !== undefined);
+
+  // Sem API __GG_MAPS__: fallback silencioso para DOM/calibracao, log so na transicao.
+  estado.maps = "ausente";
+  const pano2 = MAPS_FIXTURE.outroPano;
+  enviarHook(fake, { v: 1, tipo: "mapa", tipoMapa: "panorama", evento: "pano", panoId: pano2 });
+  await aguardar(
+    () => logs.some((l) => l.evento === "rodada-pronta" && l.panoId === pano2),
+    6000,
+    "rodada-pronta fallback",
+  );
+  const mapaPronto2 = logs.find((l) => l.evento === "auto-mapa-pronto" && l.panoId === pano2);
+  assert.equal(mapaPronto2?.fonte, "dom");
+  const pixel2 = mapaPronto2?.pixel as { x?: unknown; y?: unknown } | undefined;
+  assert.equal(typeof pixel2?.x, "number");
+  assert.equal(typeof pixel2?.y, "number");
+  assert.ok(Number.isFinite(pixel2?.x) && Number.isFinite(pixel2?.y));
+  const mapsLogs2 = logs.filter((l) => l.evento === "maps-direto");
+  assert.equal(mapsLogs2.length, 2, "transicao ativo -> fallback logada uma vez");
+  assert.equal(mapsLogs2[1]?.ok, false);
+  assert.equal(mapsLogs2[1]?.onde, "projecao");
+  assert.equal(mapsLogs2[1]?.motivo, "sem api");
+
+  // Projecao invalida: continua em fallback sem repetir log nem falhar o preparo.
+  estado.maps = "invalido";
+  const pano3 = "TestPanoId000000000003";
+  enviarHook(fake, { v: 1, tipo: "mapa", tipoMapa: "panorama", evento: "pano", panoId: pano3 });
+  await aguardar(
+    () => logs.some((l) => l.evento === "rodada-pronta" && l.panoId === pano3),
+    6000,
+    "rodada-pronta projecao invalida",
+  );
+  assert.equal(logs.find((l) => l.evento === "auto-mapa-pronto" && l.panoId === pano3)?.fonte, "dom");
+  assert.equal(logs.filter((l) => l.evento === "maps-direto").length, 2, "sem spam de maps-direto no fallback");
+  assert.equal(chamadas.length, 3);
+
+  controller.abort();
+  const result = await Promise.race([
+    rodando,
+    new Promise<never>((_, reject) => setTimeout(() => reject(new Error("timeout host maps-direct")), 4000)),
+  ]);
+  assert.equal(result.codigo, 0);
+});
+
+test("host CDP: mapsDirect desligado (default) nao avalia __GG_MAPS__ e mantem projecao DOM", async (t) => {
+  const fake = new FakeCdpServer();
+  const evals: RegistroEval[] = [];
+  const estado: EstadoMapsTeste = { maps: "ok", pronto: true };
+  fake.aoComando = handlerComMaps(evals, estado);
+  await fake.iniciar();
+  t.after(() => fake.fechar());
+
+  const logs: Array<Record<string, unknown>> = [];
+  const chamadas: RequisicaoResolve[] = [];
+  const controller = new AbortController();
+  const rodando = hostComFake(fake, logs, resolverFalso(chamadas), {
+    selectorsPath: "data/selectors.json",
+    sinal: controller.signal,
+    sleep: dormirCurto,
+  });
+  await aguardar(() => logs.some((l) => l.evento === "core-injected"), 6000, "core-injected default");
+  const startLog = logs.find((l) => l.evento === "start");
+  assert.equal((startLog?.hooksConfig as Record<string, unknown>)?.mapsDirect, false);
+
+  const pano1 = MAPS_FIXTURE.panorama.panoId;
+  enviarHook(fake, { v: 1, tipo: "mapa", tipoMapa: "panorama", evento: "pano", panoId: pano1 });
+  await aguardar(
+    () => logs.some((l) => l.evento === "rodada-pronta" && l.panoId === pano1),
+    6000,
+    "rodada-pronta default",
+  );
+  const mapaPronto = logs.find((l) => l.evento === "auto-mapa-pronto" && l.panoId === pano1);
+  assert.equal(mapaPronto?.fonte, "dom");
+  assert.equal(logs.some((l) => l.evento === "maps-direto"), false);
+  assert.equal(evals.some((e) => e.expressao.includes("globalThis.__GG_MAPS__")), false);
+  assert.equal(chamadas.length, 1);
+
+  controller.abort();
+  const result = await Promise.race([
+    rodando,
+    new Promise<never>((_, reject) => setTimeout(() => reject(new Error("timeout host default")), 4000)),
   ]);
   assert.equal(result.codigo, 0);
 });

@@ -7,6 +7,7 @@
  *  - WebSocket: frames com `panoId` (hex-44/canonico; DuelStarted/DuelNewRound...)
  *    + metadados de rodada;
  *  - fetch/XHR: corpo de `location-health/loaded` e respostas;
+ *  - google.maps/StreetViewPanorama: instrumentacao no boot (`maps.ts`, Fase 3);
  *  - adaptadores de clones open-source (OpenGuessr/WorldGuessr/FreeGuessr/Geotastic).
  *
  * Tudo em try/catch: nunca lanca nem altera o comportamento do site. Sem API
@@ -17,6 +18,7 @@
  */
 import { extrairMetaDaRodada, extrairPanoIdDeLocationHealth, extrairPanoIdDeUrl, extrairPanoIdsDeFrameWS, extrairPanoIdsDeTexto, normalizarPanoIdFlexivel, } from "../node-cdp/parse.js";
 import { HOOKS_MARCA, HOOKS_VERSAO, MAX_DADOS_EVENTO, copiarConfigHooks, normalizarConfigHooks, } from "./tipos.js";
+import { instalarMapsHook } from "./maps.js";
 const MAX_RECENTES_INTERNO = 256;
 const CLONE_HOSTS = [
     /(^|\.)openguessr\.com$/i,
@@ -686,7 +688,7 @@ export function instalarHooks(opcoes) {
         }
     };
     // Marca a API antes de instalar para bloquear reentrada/dupla instalacao.
-    const recursos = { ws: false, fetch: false, xhr: false, clones: false };
+    const recursos = { ws: false, fetch: false, xhr: false, maps: false, clones: false };
     const api = {
         instalado: true,
         versao: HOOKS_VERSAO,
@@ -703,6 +705,7 @@ export function instalarHooks(opcoes) {
     recursos.ws = instalarWebSocket();
     recursos.fetch = instalarFetch();
     recursos.xhr = instalarXhr();
+    recursos.maps = instalarMapsHook({ win, config, emitir: emitirSeguro });
     recursos.clones = instalarAdaptadoresClones();
     emitirSeguro({
         tipo: "pronto",

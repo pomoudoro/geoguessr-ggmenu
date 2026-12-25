@@ -1,0 +1,57 @@
+{
+  "panorama": {
+    "panoId": "TestPanoId000000000001",
+    "heading": 10,
+    "pitch": -5.5,
+    "zoom": 0.5,
+    "lat": -23.55,
+    "lng": -46.63,
+    "links": [
+      { "heading": 42.5, "panoId": "TestPanoId000000000002" },
+      { "heading": 220 }
+    ]
+  },
+  "outroPano": "TestPanoId000000000002",
+  "map": {
+    "lat": -14.235,
+    "lng": -51.9253,
+    "zoom": 4.5
+  },
+  "eventos": [
+    { "v": 1, "tipo": "mapa", "tipoMapa": "panorama", "evento": "instalado", "instancias": 1 },
+    {
+      "v": 1,
+      "tipo": "mapa",
+      "tipoMapa": "panorama",
+      "evento": "pano",
+      "panoId": "TestPanoId000000000001",
+      "heading": 370,
+      "pitch": -5.5,
+      "zoom": 0.5
+    },
+    {
+      "v": 1,
+      "tipo": "mapa",
+      "tipoMapa": "panorama",
+      "evento": "links",
+      "panoId": "TestPanoId000000000001",
+      "links": [
+        { "heading": 42.5, "panoId": "TestPanoId000000000002" },
+        { "heading": 220 }
+      ]
+    },
+    { "v": 1, "tipo": "mapa", "tipoMapa": "panorama", "evento": "posicao", "lat": -23.55, "lng": -46.63 },
+    { "v": 1, "tipo": "mapa", "tipoMapa": "panorama", "evento": "pov", "heading": 10, "pitch": -5.5, "zoom": 0.5 },
+    { "v": 1, "tipo": "mapa", "tipoMapa": "panorama", "evento": "pano", "panoId": "TestPanoId000000000002" },
+    { "v": 1, "tipo": "mapa", "tipoMapa": "map", "evento": "instalado", "instancias": 1 },
+    { "v": 1, "tipo": "mapa", "tipoMapa": "map", "evento": "centro", "lat": -14.235, "lng": -51.9253, "zoom": 4.5 },
+    { "v": 1, "tipo": "mapa", "tipoMapa": "map", "evento": "zoom", "zoom": 5 }
+  ],
+  "invalidos": [
+    { "v": 1, "tipo": "mapa", "tipoMapa": "panorama", "evento": "pano" },
+    { "v": 1, "tipo": "mapa", "tipoMapa": "panorama", "evento": "pano", "panoId": "curto" },
+    { "v": 1, "tipo": "mapa", "tipoMapa": "panorama", "evento": "pov", "heading": 5, "pitch": 91 },
+    { "v": 1, "tipo": "mapa", "tipoMapa": "map", "evento": "centro", "lat": -14.235 },
+    { "v": 1, "tipo": "mapa", "tipoMapa": "map", "evento": "pano", "panoId": "TestPanoId000000000001" }
+  ]
+}

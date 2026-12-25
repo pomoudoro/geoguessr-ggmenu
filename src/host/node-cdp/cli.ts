@@ -33,6 +33,7 @@ export interface ArgsHost {
   fetchRewrites: Record<string, string>;
   fetchTimeoutMs: number;
   mapsHook: boolean;
+  mapsDirect: boolean;
   wsSend: boolean;
   onde: boolean;
   chromePath: string;
@@ -112,6 +113,7 @@ export const USO_HOST = `Uso: node dist/host/node-cdp/cli.js [opcoes]
   --fetch-rewrite-rule <origem=destino>  regra exata de reescrita (requer --fetch-rewrite; repetivel)
   --fetch-timeout-ms <n>     timeout de fail-safe do Fetch.enable em ms, ${FETCH_HOLD_TIMEOUT_MIN_MS}..${FETCH_HOLD_TIMEOUT_MAX_MS} (default ${FETCH_HOLD_TIMEOUT_PADRAO_MS})
   --maps-hook / --no-maps-hook  instrumenta google.maps quando disponivel (default: ligado)
+  --maps-direct / --no-maps-direct  usa projecao/gestos diretos via google.maps instrumentado (default: desligado; cai no DOM sem API)
   --ws-send / --no-ws-send   permite envio sintetico via WebSocket nos hooks (default: ligado)
   --onde / --no-onde         rotulo do Google Maps no HUD (default: ligado)
   --chrome <exe>             Chrome usado pelo onde (default ${ONDE_CHROME_PADRAO})
@@ -200,6 +202,7 @@ export function parseArgsHost(argv: readonly string[]): ResultadoArgsHost {
     fetchRewrites: {},
     fetchTimeoutMs: FETCH_HOLD_TIMEOUT_PADRAO_MS,
     mapsHook: true,
+    mapsDirect: false,
     wsSend: true,
     onde: true,
     chromePath: ONDE_CHROME_PADRAO,
@@ -284,6 +287,8 @@ export function parseArgsHost(argv: readonly string[]): ResultadoArgsHost {
     if (arg === "--no-fetch-rewrite") { args.fetchRewrite = false; continue; }
     if (arg === "--maps-hook") { args.mapsHook = true; continue; }
     if (arg === "--no-maps-hook") { args.mapsHook = false; continue; }
+    if (arg === "--maps-direct") { args.mapsDirect = true; continue; }
+    if (arg === "--no-maps-direct") { args.mapsDirect = false; continue; }
     if (arg === "--ws-send") { args.wsSend = true; continue; }
     if (arg === "--no-ws-send") { args.wsSend = false; continue; }
     if (arg === "--onde") {
@@ -803,6 +808,7 @@ async function main(): Promise<void> {
     fetchRewrites: args.fetchRewrites,
     fetchTimeoutMs: args.fetchTimeoutMs,
     mapsHook: args.mapsHook,
+    mapsDirect: args.mapsDirect,
     wsSend: args.wsSend,
     onde: args.onde,
     chromePath: args.chromePath,

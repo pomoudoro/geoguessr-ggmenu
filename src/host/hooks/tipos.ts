@@ -41,6 +41,7 @@ export interface HooksRecursos {
   ws: boolean;
   fetch: boolean;
   xhr: boolean;
+  maps: boolean;
   clones: boolean;
 }
 
@@ -80,7 +81,36 @@ export interface EventoHookApi {
   status?: number;
 }
 
-export type EventoHook = EventoHookPronto | EventoHookPano | EventoHookWs | EventoHookApi;
+/** Link de deslocamento do Street View (direcao relativa ao norte). */
+export interface EventoHookMapaLink {
+  heading: number;
+  panoId?: string;
+}
+
+/**
+ * Evento enxuto da instrumentacao `google.maps`/StreetViewPanorama (Fase 3).
+ * Sem geometria pesada: apenas estado escalar e links limitados.
+ */
+export interface EventoHookMapa {
+  tipo: "mapa";
+  tipoMapa: "panorama" | "map";
+  evento: "instalado" | "pano" | "pov" | "links" | "posicao" | "centro" | "zoom";
+  panoId?: string;
+  heading?: number;
+  pitch?: number;
+  zoom?: number;
+  lat?: number;
+  lng?: number;
+  links?: EventoHookMapaLink[];
+  instancias?: number;
+}
+
+export type EventoHook =
+  | EventoHookPronto
+  | EventoHookPano
+  | EventoHookWs
+  | EventoHookApi
+  | EventoHookMapa;
 
 /**
  * Teto de caracteres de `dados` em eventos `ws`/`api`. Mantem o payload JSON

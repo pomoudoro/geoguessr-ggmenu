@@ -457,6 +457,14 @@
   function processarHook(bruto) {
     if (bruto === null || typeof bruto !== "object" || Array.isArray(bruto)) return;
     const ev = bruto;
+    if (ev.tipo === "mapa") {
+      if (ev.tipoMapa !== "panorama" || ev.evento !== "pano") return;
+      if (typeof ev.panoId !== "string") return;
+      const panoId = normalizePanoId(ev.panoId.trim());
+      if (panoId === null) return;
+      tratarPano({ panoId, origem: "maps" });
+      return;
+    }
     if (ev.tipo !== "ws" && ev.tipo !== "api") return;
     if (ev.tipo === "ws" && ev.direcao !== "recebido") return;
     if (typeof ev.dados !== "string" || ev.dados === "" || ev.dados.length > 18e4) return;

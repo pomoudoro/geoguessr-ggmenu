@@ -583,6 +583,16 @@ function processarEventos(lista: unknown): void {
 function processarHook(bruto: unknown): void {
   if (bruto === null || typeof bruto !== "object" || Array.isArray(bruto)) return;
   const ev = bruto as Record<string, unknown>;
+  if (ev.tipo === "mapa") {
+    // Evento do hook google.maps (`__GG_MAPS__`): o panorama informa troca de
+    // pano; demais eventos ficam fora do bridge (sem API direta no isolated).
+    if (ev.tipoMapa !== "panorama" || ev.evento !== "pano") return;
+    if (typeof ev.panoId !== "string") return;
+    const panoId = normalizePanoId(ev.panoId.trim());
+    if (panoId === null) return;
+    tratarPano({ panoId, origem: "maps" });
+    return;
+  }
   if (ev.tipo !== "ws" && ev.tipo !== "api") return;
   if (ev.tipo === "ws" && ev.direcao !== "recebido") return;
   if (typeof ev.dados !== "string" || ev.dados === "" || ev.dados.length > 180_000) return;

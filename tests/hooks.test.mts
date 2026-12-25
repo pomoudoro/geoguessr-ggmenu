@@ -36,6 +36,7 @@ function criarCaixa(opcoes: {
   WebSocket?: unknown;
   fetch?: unknown;
   XMLHttpRequest?: unknown;
+  google?: unknown;
 } = {}): Caixa {
   const payloads: string[] = [];
   const timers = new Map<number, () => void>();
@@ -61,6 +62,7 @@ function criarCaixa(opcoes: {
   if (opcoes.WebSocket !== undefined) sandbox.WebSocket = opcoes.WebSocket;
   if (opcoes.fetch !== undefined) sandbox.fetch = opcoes.fetch;
   if (opcoes.XMLHttpRequest !== undefined) sandbox.XMLHttpRequest = opcoes.XMLHttpRequest;
+  if (opcoes.google !== undefined) sandbox.google = opcoes.google;
   const caixa: Caixa = {
     sandbox,
     payloads,
@@ -273,7 +275,7 @@ test("hooks: interpretarEventoHook valida pronto/pano e rejeita lixo", () => {
     assert.equal(pronto.config.fetch, false);
     assert.equal(pronto.config.maps, true);
     assert.equal(pronto.config.maxFrameChars, 262_144);
-    assert.deepEqual(pronto.recursos, { ws: true, fetch: false, xhr: false, clones: false });
+    assert.deepEqual(pronto.recursos, { ws: true, fetch: false, xhr: false, maps: false, clones: false });
   }
 
   const pano = interpretarEventoHook(
@@ -324,7 +326,7 @@ test("hooks bundle: boot instala WebSocket/fetch/XHR, emite pronto e e idempoten
   assert.equal(pronto.tipo, "pronto");
   assert.equal(pronto.versao, 1);
   assert.equal(pronto.origem, "host");
-  assert.deepEqual(pronto.recursos, { ws: true, fetch: true, xhr: true, clones: false });
+  assert.deepEqual(pronto.recursos, { ws: true, fetch: true, xhr: true, maps: true, clones: false });
   assert.deepEqual(pronto.config, {
     ws: true,
     fetch: true,
@@ -466,7 +468,7 @@ test("hooks bundle: flags desligam fetch/XHR e clones; fila de binding e limitad
   const ev = eventos(caixa);
   assert.equal(ev.length, 1);
   assert.equal(ev[0]?.tipo, "pronto");
-  assert.deepEqual(ev[0]?.recursos, { ws: true, fetch: false, xhr: false, clones: false });
+  assert.deepEqual(ev[0]?.recursos, { ws: true, fetch: false, xhr: false, maps: true, clones: false });
   assert.equal((ev[0]?.config as any)?.fetch, false);
   assert.equal((ev[0]?.config as any)?.wsSend, false);
   assert.equal(caixa.timers.size, 0);
@@ -631,6 +633,511 @@ test("hooks bundle: fetch/XHR de API do jogo emitem api (url sem query/token) e 
   assert.ok(panosXhr.some((p) => p.panoId === CANONICO2 && p.origem === "xhr-resposta"));
 });
 
+function criarDivFalso(rect: { x: number; y: number; width: number; height: number }): Record<string, unknown> {
+  return {
+    getBoundingClientRect: () => ({ ...rect, left: rect.x, top: rect.y, right: rect.x + rect.width, bottom: rect.y + rect.height }),
+  };
+}
+
+function coordLatLng(ll: any): { lat: number; lng: number } {
+  const lat = ll !== null && ll !== undefined && typeof ll.lat === "function" ? ll.lat() : ll?.lat;
+  const lng = ll !== null && ll !== undefined && typeof ll.lng === "function" ? ll.lng() : ll?.lng;
+  return { lat: Number(lat), lng: Number(lng) };
+}
+
+class FakeLatLng {
+  #lat: number;
+  #lng: number;
+  constructor(lat: number, lng: number) {
+    this.#lat = lat;
+    this.#lng = lng;
+  }
+  lat(): number {
+    return this.#lat;
+  }
+  lng(): number {
+    return this.#lng;
+  }
+}
+
+class FakePoint {
+  x: number;
+  y: number;
+  constructor(x: number, y: number) {
+    this.x = x;
+    this.y = y;
+  }
+}
+
+class FakeMap {
+  div: any;
+  #centro: FakeLatLng;
+  #zoom: number;
+  #projecao: boolean;
+  readonly listeners = new Map<string, Array<() => void>>();
+  constructor(div: any, opts: any = {}) {
+    this.div = div;
+    const c = opts.center ?? {};
+    this.#centro = new FakeLatLng(typeof c.lat === "number" ? c.lat : 0, typeof c.lng === "number" ? c.lng : 0);
+    this.#zoom = typeof opts.zoom === "number" ? opts.zoom : 2;
+    this.#projecao = opts.projecao !== false;
+  }
+  getDiv(): any {
+    return this.div;
+  }
+  getCenter(): FakeLatLng {
+    return this.#centro;
+  }
+  getZoom(): number {
+    return this.#zoom;
+  }
+  setCenter(ll: any): void {
+    const c = coordLatLng(ll);
+    this.#centro = new FakeLatLng(c.lat, c.lng);
+    this.disparar("center_changed");
+  }
+  setZoom(z: number): void {
+    this.#zoom = z;
+    this.disparar("zoom_changed");
+  }
+  getProjection(): any {
+    if (!this.#projecao) return null;
+    return {
+      fromLatLngToContainerPixel: (ll: any) => {
+        const c = coordLatLng(ll);
+        return { x: 128 + (c.lng - this.#centro.lng()) / 0.01, y: 100 - (c.lat - this.#centro.lat()) / 0.01 };
+      },
+      fromContainerPixelToLatLng: (pt: any) => {
+        const x = typeof pt.x === "number" ? pt.x : 0;
+        const y = typeof pt.y === "number" ? pt.y : 0;
+        return new FakeLatLng(this.#centro.lat() - (y - 100) * 0.01, this.#centro.lng() + (x - 128) * 0.01);
+      },
+    };
+  }
+  addListener(tipo: string, cb: () => void): { remove(): void } {
+    const arr = this.listeners.get(tipo) ?? [];
+    arr.push(cb);
+    this.listeners.set(tipo, arr);
+    return { remove: () => undefined };
+  }
+  disparar(tipo: string): void {
+    for (const cb of [...(this.listeners.get(tipo) ?? [])]) cb();
+  }
+}
+
+class FakePanorama {
+  div: any;
+  panoId: string;
+  #pov: { heading: number; pitch: number };
+  #zoom: number;
+  #pos: FakeLatLng;
+  #links: any[];
+  readonly listeners = new Map<string, Array<() => void>>();
+  constructor(div: any, opts: any = {}) {
+    this.div = div;
+    this.panoId = typeof opts.pano === "string" ? opts.pano : "";
+    const p = opts.pov ?? {};
+    this.#pov = {
+      heading: typeof p.heading === "number" ? p.heading : 0,
+      pitch: typeof p.pitch === "number" ? p.pitch : 0,
+    };
+    this.#zoom = typeof opts.zoom === "number" ? opts.zoom : 0;
+    const pos = opts.position ?? {};
+    this.#pos = new FakeLatLng(typeof pos.lat === "number" ? pos.lat : 0, typeof pos.lng === "number" ? pos.lng : 0);
+    this.#links = Array.isArray(opts.links) ? opts.links : [];
+  }
+  getPano(): string {
+    return this.panoId;
+  }
+  setPano(p: string): void {
+    this.panoId = p;
+    this.disparar("pano_changed");
+  }
+  getPov(): { heading: number; pitch: number } {
+    return { ...this.#pov };
+  }
+  setPov(pov: any): void {
+    const h = Number(pov?.heading);
+    const p = Number(pov?.pitch);
+    if (Number.isFinite(h)) this.#pov.heading = h;
+    if (Number.isFinite(p)) this.#pov.pitch = p;
+    this.disparar("pov_changed");
+  }
+  getZoom(): number {
+    return this.#zoom;
+  }
+  setZoom(z: number): void {
+    this.#zoom = z;
+    this.disparar("zoom_changed");
+  }
+  getPosition(): FakeLatLng {
+    return this.#pos;
+  }
+  getLinks(): any[] {
+    return this.#links;
+  }
+  addListener(tipo: string, cb: () => void): { remove(): void } {
+    const arr = this.listeners.get(tipo) ?? [];
+    arr.push(cb);
+    this.listeners.set(tipo, arr);
+    return { remove: () => undefined };
+  }
+  disparar(tipo: string): void {
+    for (const cb of [...(this.listeners.get(tipo) ?? [])]) cb();
+  }
+}
+
+function criarGoogleFalso(): { maps: Record<string, any>; modulo: Record<string, any> } {
+  const originalMapaImport = class MapaImport {
+    div: any;
+    constructor(div: any) {
+      this.div = div;
+    }
+    getDiv(): any {
+      return this.div;
+    }
+    getCenter(): { lat: number; lng: number } {
+      return { lat: 5, lng: 6 };
+    }
+    getZoom(): number {
+      return 2;
+    }
+    addListener(): { remove(): void } {
+      return { remove: () => undefined };
+    }
+  };
+  const modulo: Record<string, any> = { Map: originalMapaImport };
+  const maps: Record<string, any> = {
+    Map: FakeMap,
+    StreetViewPanorama: FakePanorama,
+    LatLng: FakeLatLng,
+    Point: FakePoint,
+    importLibrary: async (_nome: string): Promise<Record<string, any>> => modulo,
+  };
+  return { maps, modulo };
+}
+
+test("hooks: fixture maps-state.json tem eventos mapa validos e casos invalidos rejeitados", () => {
+  const fixture = JSON.parse(readFileSync("tests/fixtures/maps-state.json", "utf8")) as {
+    panorama: { panoId: string; heading: number; links: Array<{ heading: number; panoId?: string }> };
+    outroPano: string;
+    eventos: unknown[];
+    invalidos: unknown[];
+  };
+  assert.ok(Array.isArray(fixture.eventos) && fixture.eventos.length >= 8);
+  const eventos = fixture.eventos.map((ev) => interpretarEventoHook(JSON.stringify(ev)));
+  assert.ok(eventos.every((ev) => ev !== null && ev.tipo === "mapa"));
+  const pano = eventos.find((ev) => ev?.tipo === "mapa" && ev.evento === "pano");
+  assert.ok(pano && pano.tipo === "mapa" && pano.tipoMapa === "panorama");
+  assert.equal(pano?.panoId, fixture.panorama.panoId);
+  assert.equal(pano?.heading, fixture.panorama.heading);
+  const links = eventos.find((ev) => ev?.tipo === "mapa" && ev.evento === "links");
+  assert.ok(links && links.tipo === "mapa");
+  assert.deepEqual(links?.links, fixture.panorama.links);
+  const instalados = eventos.filter((ev) => ev?.tipo === "mapa" && ev.evento === "instalado");
+  assert.deepEqual(instalados.map((ev) => (ev?.tipo === "mapa" ? ev.tipoMapa : null)).sort(), ["map", "panorama"]);
+  for (const invalido of fixture.invalidos) {
+    assert.equal(interpretarEventoHook(JSON.stringify(invalido)), null, `rejeita ${JSON.stringify(invalido)}`);
+  }
+});
+
+test("hooks: interpretarEventoHook valida eventos mapa (panorama/map) e rejeita lixo", () => {
+  const pano = interpretarEventoHook(
+    JSON.stringify({
+      v: 1,
+      tipo: "mapa",
+      tipoMapa: "panorama",
+      evento: "pano",
+      panoId: HEX44,
+      heading: 370,
+      pitch: -5.12345,
+      zoom: 0.5,
+    }),
+  );
+  assert.deepEqual(pano, {
+    tipo: "mapa",
+    tipoMapa: "panorama",
+    evento: "pano",
+    panoId: CANONICO,
+    heading: 10,
+    pitch: -5.123,
+    zoom: 0.5,
+  });
+
+  const pov = interpretarEventoHook(
+    JSON.stringify({ v: 1, tipo: "mapa", tipoMapa: "panorama", evento: "pov", heading: 360, pitch: 10, zoom: 1 }),
+  );
+  assert.deepEqual(pov, { tipo: "mapa", tipoMapa: "panorama", evento: "pov", heading: 0, pitch: 10, zoom: 1 });
+  assert.deepEqual(
+    interpretarEventoHook(JSON.stringify({ tipo: "mapa", tipoMapa: "panorama", evento: "pov", zoom: -1.5 })),
+    { tipo: "mapa", tipoMapa: "panorama", evento: "pov", zoom: -1.5 },
+  );
+
+  const links = interpretarEventoHook(
+    JSON.stringify({
+      v: 1,
+      tipo: "mapa",
+      tipoMapa: "panorama",
+      evento: "links",
+      panoId: CANONICO,
+      links: [{ heading: 400, panoId: HEX44 }, { heading: "x" }, null, { heading: -10 }],
+    }),
+  );
+  assert.deepEqual(links, {
+    tipo: "mapa",
+    tipoMapa: "panorama",
+    evento: "links",
+    panoId: CANONICO,
+    links: [{ heading: 40, panoId: CANONICO }, { heading: 350 }],
+  });
+
+  const posicao = interpretarEventoHook(
+    JSON.stringify({ v: 1, tipo: "mapa", tipoMapa: "panorama", evento: "posicao", lat: -23.55, lng: -46.63 }),
+  );
+  assert.deepEqual(posicao, {
+    tipo: "mapa",
+    tipoMapa: "panorama",
+    evento: "posicao",
+    lat: -23.55,
+    lng: -46.63,
+  });
+
+  const instalado = interpretarEventoHook(
+    JSON.stringify({ v: 1, tipo: "mapa", tipoMapa: "map", evento: "instalado", instancias: 2.9 }),
+  );
+  assert.deepEqual(instalado, { tipo: "mapa", tipoMapa: "map", evento: "instalado", instancias: 2 });
+
+  assert.deepEqual(
+    interpretarEventoHook(JSON.stringify({ tipo: "mapa", tipoMapa: "map", evento: "centro", lat: 1.5, lng: 2.5, zoom: 4 })),
+    { tipo: "mapa", tipoMapa: "map", evento: "centro", lat: 1.5, lng: 2.5, zoom: 4 },
+  );
+  assert.deepEqual(
+    interpretarEventoHook(JSON.stringify({ tipo: "mapa", tipoMapa: "map", evento: "zoom", zoom: 22 })),
+    { tipo: "mapa", tipoMapa: "map", evento: "zoom", zoom: 22 },
+  );
+
+  for (const payload of [
+    JSON.stringify({ v: 1, tipo: "mapa", tipoMapa: "outro", evento: "pano", panoId: CANONICO }),
+    JSON.stringify({ v: 1, tipo: "mapa", tipoMapa: "map", evento: "pano", panoId: CANONICO }),
+    JSON.stringify({ v: 1, tipo: "mapa", tipoMapa: "panorama", evento: "centro", lat: 1, lng: 2 }),
+    JSON.stringify({ v: 1, tipo: "mapa", tipoMapa: "panorama", evento: "pano", heading: 10 }),
+    JSON.stringify({ v: 1, tipo: "mapa", tipoMapa: "panorama", evento: "pano", panoId: "curto" }),
+    JSON.stringify({ v: 1, tipo: "mapa", tipoMapa: "panorama", evento: "pov" }),
+    JSON.stringify({ v: 1, tipo: "mapa", tipoMapa: "panorama", evento: "posicao", lat: 1 }),
+    JSON.stringify({ v: 1, tipo: "mapa", tipoMapa: "panorama", evento: "links", panoId: CANONICO }),
+    JSON.stringify({ v: 1, tipo: "mapa", tipoMapa: "panorama", evento: "pov", pitch: 100 }),
+    JSON.stringify({ v: 1, tipo: "mapa", tipoMapa: "panorama", evento: "posicao", lat: 95, lng: 0 }),
+    JSON.stringify({ v: 1, tipo: "mapa", tipoMapa: "map", evento: "centro", lat: 1 }),
+    JSON.stringify({ v: 1, tipo: "mapa", tipoMapa: "map", evento: "zoom" }),
+    JSON.stringify({ v: 1, tipo: "mapa", tipoMapa: "map", evento: "zoom", zoom: 50 }),
+    JSON.stringify({ v: 1, tipo: "mapa", tipoMapa: "map", evento: "instalado", instancias: -1 }),
+    JSON.stringify({ v: 1, tipo: "mapa", tipoMapa: "map", evento: "instalado", instancias: "x" }),
+  ]) {
+    assert.equal(interpretarEventoHook(payload), null, `rejeita ${payload.slice(0, 80)}`);
+  }
+});
+
+test("hooks bundle: maps instrumenta google.maps (estado, projecao, acoes e registry)", () => {
+  const google = criarGoogleFalso();
+  const caixa = criarCaixa({ google: { maps: google.maps } });
+  caixa.instalarBinding();
+  avaliar(caixa.sandbox, montarFonteBootHooks(HOOKS_BUNDLE, configHooksHost(), HOOK_BINDING, "host"));
+
+  const api = caixa.sandbox.__GG_MAPS__;
+  assert.equal(api?.instalado, true);
+  assert.equal(api?.versao, 1);
+  assert.deepEqual(api?.recursos, { map: true, panorama: true, importLibrary: true });
+  assert.equal(caixa.timers.size, 0, "com google presente nao agenda polling");
+
+  const pronto = eventos(caixa).find((e) => e.tipo === "pronto");
+  assert.equal((pronto?.recursos as any)?.maps, true);
+  const mapaEvs = caixa.payloads.filter((p) => (JSON.parse(p) as Record<string, unknown>).tipo === "mapa");
+  assert.ok(mapaEvs.length >= 2);
+  for (const payload of mapaEvs) {
+    assert.notEqual(interpretarEventoHook(payload), null, `payload mapa valido: ${payload.slice(0, 80)}`);
+  }
+  const instalados = eventos(caixa).filter((e) => e.tipo === "mapa" && e.evento === "instalado");
+  assert.deepEqual(instalados.map((e) => e.tipoMapa).sort(), ["map", "panorama"]);
+
+  const rectMapa = { x: 100, y: 50, width: 256, height: 200 };
+  const rectPano = { x: 400, y: 60, width: 320, height: 220 };
+  const mapa = new caixa.sandbox.google.maps.Map(criarDivFalso(rectMapa), {
+    center: { lat: -23.55, lng: -46.63 },
+    zoom: 4,
+  });
+  assert.ok(mapa instanceof caixa.sandbox.google.maps.Map);
+
+  const pano = new caixa.sandbox.google.maps.StreetViewPanorama(criarDivFalso(rectPano), {
+    pano: CANONICO,
+    pov: { heading: 0, pitch: 0 },
+    zoom: 0,
+    position: { lat: -23.5, lng: -46.6 },
+    links: [{ heading: 10, pano: CANONICO2 }, { heading: 180, pano: "OutroPano1234" }],
+  });
+  assert.ok(pano instanceof caixa.sandbox.google.maps.StreetViewPanorama);
+
+  assert.equal(api.estados().length, 2);
+  assert.equal(api.instancias().length, 2);
+
+  const estMapa = api.estadoMapa(rectMapa);
+  assert.equal(estMapa?.zoom, 4);
+  assert.equal(estMapa?.lat, -23.55);
+  assert.equal(estMapa?.lng, -46.63);
+  assert.deepEqual(estMapa?.rect, rectMapa);
+  assert.equal(api.estado("map")?.tipo, "map");
+
+  // Projecao via projection-container e inversa geoDePixel.
+  const centro = api.mapa();
+  const projCentro = api.projetar(centro.lat, centro.lng, rectMapa);
+  assert.equal(projCentro?.fonte, "projection-container");
+  assert.equal(projCentro?.x, rectMapa.x + 128);
+  assert.equal(projCentro?.y, rectMapa.y + 100);
+  assert.equal(projCentro?.clampado, false);
+  const geoCentro = api.geoDePixel(projCentro.x, projCentro.y, rectMapa);
+  assert.ok(Math.abs(geoCentro.lat - centro.lat) < 1e-4);
+  assert.ok(Math.abs(geoCentro.lng - centro.lng) < 1e-4);
+  const projLonge = api.projetar(centro.lat + 10, centro.lng, rectMapa);
+  assert.equal(projLonge?.clampado, true);
+  assert.ok(projLonge.y >= rectMapa.y + 1 && projLonge.y <= rectMapa.y + rectMapa.height - 1);
+  assert.equal(api.projetar(95, 0, rectMapa), null);
+  assert.equal(api.geoDePixel(NaN, 10, rectMapa), null);
+
+  // Acoes diretas no mapa.
+  assert.equal(api.setCenter(-10, -50, rectMapa), true);
+  assert.equal(api.mapa(rectMapa).lat, -10);
+  assert.equal(api.setCenter(91, 0, rectMapa), false);
+  assert.equal(api.setZoom(7, "map", rectMapa), true);
+  assert.equal(api.mapa(rectMapa).zoom, 7);
+  assert.equal(api.zoomMapa(-100, rectMapa), true);
+  assert.equal(api.mapa(rectMapa).zoom, 8);
+  assert.equal(api.zoomMapa(100, rectMapa), true);
+  assert.equal(api.mapa(rectMapa).zoom, 7);
+  assert.equal(api.setZoom(0, "map", rectMapa), true);
+  assert.equal(api.zoomMapa(50, rectMapa), false, "zoom nao passa de 0");
+  assert.equal(api.setCenter(-23.55, -46.63, rectMapa), true);
+  assert.equal(api.arrastarMapa(10, -20, rectMapa), true);
+  const aposArrasto = api.mapa(rectMapa);
+  assert.ok(Math.abs(aposArrasto.lat - -23.75) < 1e-3);
+  assert.ok(Math.abs(aposArrasto.lng - -46.73) < 1e-3);
+  assert.equal(api.restaurarMapa({ zoom: 5, lat: -12.5, lng: 33.25 }, rectMapa), true);
+  const restaurado = api.mapa(rectMapa);
+  assert.equal(restaurado.zoom, 5);
+  assert.equal(restaurado.lat, -12.5);
+  assert.equal(restaurado.lng, 33.25);
+  assert.equal(api.restaurarMapa({ zoom: 5, lat: 200, lng: 0 }, rectMapa), false);
+
+  // Estado e acoes do panorama.
+  const estPano = api.panorama(rectPano);
+  assert.equal(estPano?.panoId, CANONICO);
+  assert.equal(estPano?.heading, 0);
+  assert.equal(estPano?.pitch, 0);
+  assert.equal(estPano?.lat, -23.5);
+  assert.equal(estPano?.lng, -46.6);
+  assert.equal(estPano?.links.length, 2);
+  assert.equal(estPano?.links[0]?.panoId, CANONICO2);
+  assert.equal(api.pov({ heading: 350, pitch: 5 }, rectPano), true);
+  assert.equal(api.girar(20, -3.5, rectPano), true);
+  const girado = api.panorama(rectPano);
+  assert.equal(girado.heading, 10);
+  assert.equal(girado.pitch, 1.5);
+  assert.equal(api.zoomPanorama(1, rectPano), true);
+  assert.equal(api.panorama(rectPano).zoom, 1);
+  assert.equal(api.pov({ zoom: 2 }, rectPano), true);
+  assert.equal(api.panorama(rectPano).zoom, 2);
+  assert.equal(api.pov({ zoom: 99 }, rectPano), true, "zoom limitado a faixa");
+  assert.equal(api.panorama(rectPano).zoom, 25);
+
+  const setas = api.setasPano(rectPano);
+  assert.equal(setas.length, 1);
+  assert.equal(setas[0]?.label, "Go (maps)");
+  assert.equal(setas[0]?.panoId, CANONICO2);
+  assert.ok(setas[0].x >= rectPano.x && setas[0].x <= rectPano.x + rectPano.width);
+  assert.ok(setas[0].y >= rectPano.y && setas[0].y <= rectPano.y + rectPano.height);
+
+  assert.equal(api.irParaLink(5, rectPano), false);
+  assert.equal(api.irParaLink("inexistente", rectPano), false);
+  assert.equal(api.irParaLink(0, rectPano), true);
+  assert.equal(api.panorama(rectPano).panoId, CANONICO2);
+
+  // Evento pano_changed vira evento `mapa` valido.
+  const CANONICO3 = "1B5eQeo_WrfGr4lLaZpoug";
+  const antesPano = eventos(caixa).filter((e) => e.tipo === "mapa" && e.evento === "pano").length;
+  pano.setPano(CANONICO3);
+  const depoisPano = eventos(caixa).filter((e) => e.tipo === "mapa" && e.evento === "pano");
+  assert.ok(depoisPano.length > antesPano);
+  assert.equal(depoisPano[depoisPano.length - 1]?.panoId, CANONICO3);
+
+  // Registry limitado a 8 instancias e usa a mais recente.
+  for (let i = 0; i < 10; i++) {
+    new caixa.sandbox.google.maps.Map(criarDivFalso({ x: i * 10, y: 10, width: 100, height: 100 }), {
+      center: { lat: i, lng: i },
+      zoom: 2,
+    });
+  }
+  assert.equal(api.instancias().length, 8);
+  assert.equal(api.estados().length, 8);
+  assert.equal(api.mapa().lat, 9);
+  assert.equal(api.panorama(), null, "panorama antigo saiu do registry");
+});
+
+test("hooks bundle: maps projecao Mercator sem getProjection e google tardio + importLibrary", async () => {
+  const caixa = criarCaixa();
+  caixa.instalarBinding();
+  avaliar(caixa.sandbox, montarFonteBootHooks(HOOKS_BUNDLE, configHooksHost(), HOOK_BINDING, "host"));
+  const api = caixa.sandbox.__GG_MAPS__;
+  assert.equal(api?.instalado, true);
+  assert.deepEqual(api?.recursos, { map: false, panorama: false, importLibrary: false });
+  assert.equal(caixa.timers.size, 0, "sem document nao agenda polling");
+
+  // google chega depois: setter em win.google instrumenta e emite instalado.
+  const google = criarGoogleFalso();
+  caixa.sandbox.google = google;
+  assert.equal(api.recursos.map, true);
+  assert.equal(api.recursos.panorama, true);
+  const instalados = eventos(caixa).filter((e) => e.tipo === "mapa" && e.evento === "instalado");
+  assert.deepEqual(instalados.map((e) => e.tipoMapa).sort(), ["map", "panorama"]);
+
+  // importLibrary: modulo retornado e instrumentado e registra instancias.
+  const mapaImportOriginal = google.modulo.Map;
+  const modulo = await caixa.sandbox.google.maps.importLibrary("maps");
+  assert.equal(api.recursos.importLibrary, true);
+  assert.notEqual(modulo.Map, mapaImportOriginal);
+  assert.equal(modulo.Map.__ggMapsWrapped, true);
+  const rectImport = { x: 20, y: 30, width: 120, height: 80 };
+  new modulo.Map(criarDivFalso(rectImport));
+  assert.equal(api.estadoMapa(rectImport)?.lat, 5);
+  assert.equal(api.estadoMapa(rectImport)?.lng, 6);
+
+  // Fallback Mercator quando a instancia nao expoe getProjection.
+  const rectMerc = { x: 0, y: 0, width: 256, height: 256 };
+  new caixa.sandbox.google.maps.Map(criarDivFalso(rectMerc), {
+    center: { lat: 0, lng: 0 },
+    zoom: 2,
+    projecao: false,
+  });
+  const projMerc = api.projetar(0, 0, rectMerc);
+  assert.equal(projMerc?.fonte, "mercator");
+  assert.ok(Math.abs(projMerc.x - 128) < 1e-3);
+  assert.ok(Math.abs(projMerc.y - 128) < 1e-3);
+  const geoMerc = api.geoDePixel(128, 128, rectMerc);
+  assert.ok(Math.abs(geoMerc.lat) < 1e-4);
+  assert.ok(Math.abs(geoMerc.lng) < 1e-4);
+
+  // --no-maps-hook: nao instrumenta nem cria __GG_MAPS__.
+  const googleOff = criarGoogleFalso();
+  const caixaOff = criarCaixa({ google: { maps: googleOff.maps } });
+  caixaOff.instalarBinding();
+  avaliar(
+    caixaOff.sandbox,
+    montarFonteBootHooks(HOOKS_BUNDLE, configHooksHost({ mapsHook: false }), HOOK_BINDING, "host"),
+  );
+  const prontoOff = eventos(caixaOff).find((e) => e.tipo === "pronto");
+  assert.equal((prontoOff?.recursos as any)?.maps, false);
+  assert.equal(caixaOff.sandbox.__GG_MAPS__, undefined);
+  assert.equal(googleOff.maps.Map, FakeMap, "construtor original intacto sem maps hook");
+  assert.equal(eventos(caixaOff).some((e) => e.tipo === "mapa"), false);
+});
+
 test("parseArgsHost: flags dos hooks (default ligado, --no-* desliga, ajuda cita)", () => {
   const padrao = parseArgsHost([]);
   assert.equal(padrao.ok, true);
@@ -638,28 +1145,35 @@ test("parseArgsHost: flags dos hooks (default ligado, --no-* desliga, ajuda cita
     assert.equal(padrao.args.hooks, true);
     assert.equal(padrao.args.fetchIntercept, true);
     assert.equal(padrao.args.mapsHook, true);
+    assert.equal(padrao.args.mapsDirect, false);
     assert.equal(padrao.args.wsSend, true);
   }
-  const off = parseArgsHost(["--no-hooks", "--no-fetch-intercept", "--no-maps-hook", "--no-ws-send"]);
+  const off = parseArgsHost(["--no-hooks", "--no-fetch-intercept", "--no-maps-hook", "--maps-direct", "--no-ws-send"]);
   assert.equal(off.ok, true);
   if (off.ok) {
     assert.equal(off.args.hooks, false);
     assert.equal(off.args.fetchIntercept, false);
     assert.equal(off.args.mapsHook, false);
+    assert.equal(off.args.mapsDirect, true);
     assert.equal(off.args.wsSend, false);
   }
   const on = parseArgsHost([
     "--hooks", "--fetch-intercept", "--maps-hook", "--ws-send",
-    "--no-hooks", "--no-fetch-intercept", "--no-maps-hook", "--no-ws-send",
+    "--no-hooks", "--no-fetch-intercept", "--no-maps-hook", "--no-maps-direct", "--no-ws-send",
   ]);
   assert.equal(on.ok, true);
   if (on.ok) {
     assert.equal(on.args.hooks, false);
     assert.equal(on.args.fetchIntercept, false);
     assert.equal(on.args.mapsHook, false);
+    assert.equal(on.args.mapsDirect, false);
     assert.equal(on.args.wsSend, false);
   }
-  for (const flag of ["--hooks", "--no-hooks", "--fetch-intercept", "--no-fetch-intercept", "--maps-hook", "--no-maps-hook", "--ws-send", "--no-ws-send"]) {
+  for (const flag of [
+    "--hooks", "--no-hooks", "--fetch-intercept", "--no-fetch-intercept",
+    "--maps-hook", "--no-maps-hook", "--maps-direct", "--no-maps-direct",
+    "--ws-send", "--no-ws-send",
+  ]) {
     assert.ok(USO_HOST.includes(flag), `ajuda cita ${flag}`);
   }
   assert.equal(HOOKS_CONFIG_GLOBAL, "__GG_HOOKS_CONFIG__");

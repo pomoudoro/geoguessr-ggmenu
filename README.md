@@ -88,7 +88,7 @@ Em qualquer opção, a dica de primeira sessão aparece no HUD por ~10 s (`RShif
 - **Extensão também nos clones open-source**: o main hook detecta `panoId` em OpenGuessr, WorldGuessr, FreeGuessr e Geotastic (URLs de tile/embed/wrapper, JSON de WS/API, DOM e recursos, sem rede e sem copiar API key de URL); bridge e service worker continuam keyless e origin-agnósticos.
 - **Modo streamer e kill switch**: `--streamer` esconde HUD/painel/dica; `F9` derruba o overlay e para a operação na hora.
 - **Distribuição verificável**: ZIP determinístico com `ARQUIVOS.sha256` e instalador `.exe` com payload cifrado em **AES-256-CBC + HMAC-SHA256** (PBKDF2-HMAC-SHA256, 100 mil iterações), decifrado só em memória após validar o HMAC; os hashes do ZIP e do `.exe` acompanham os anexos da release.
-- **Qualidade**: 372 testes unitários (`node:test`, 371 pass + 1 opcional skipped), builds TypeScript/esbuild, CI no GitHub Actions (testes, builds, paridade `core.js`, guarda keyless/browser-safe), validação do menu e verificação ao vivo registrada em [docs/TESTES.md](docs/TESTES.md).
+- **Qualidade**: 380 testes unitários (`node:test`, 379 pass + 1 opcional skipped), builds TypeScript/esbuild, CI no GitHub Actions (testes, builds, paridade `core.js`, guarda keyless/browser-safe), validação do menu e verificação ao vivo registrada em [docs/TESTES.md](docs/TESTES.md).
 
 ---
 
@@ -124,7 +124,7 @@ Em qualquer opção, a dica de primeira sessão aparece no HUD por ~10 s (`RShif
 | **No Move / NMPZ** | `-NoMove` / `-NMPZ` ou `--human-profile nomove\|nmpz --no-auto-only-move` | Implementado e coberto por testes unitários + `-DryRun`; **não exercitado ao vivo** |
 | **Modo legit** | `-AutoLegit` / `--autoplay-legit` / controle `play.legit` | Implementado e coberto por testes unitários + `-DryRun`; **não exercitado ao vivo** (conta restrita em Multiplayer até 31/12/2026) |
 | **i18n PT/EN, aba META e hub local (v1.2.0)** | Seletor de idioma no painel (`cfg.lang`), 42 países na aba META, `POST /api/hub` + central no dashboard | Implementados e cobertos por testes unitários/HTTP (262 testes); verificação ao vivo conforme disponibilidade |
-| **Etapa 5 (PT/EN/ES/FR/DE, onboarding 3 cartões, tray, preset Competitivo, extensão clones)** | Seletor de idioma / `--lang`, wizard `gg_core_onboarding_v1`, iniciador com autodetecção/tray/aviso de update, preset `competitive` com confirmação, adapters OpenGuessr/WorldGuessr/FreeGuessr/Geotastic | Implementados e cobertos por testes unitários/estáticos (372 testes); **Competitive ao vivo bloqueado por assinatura**; clones sem validação ao vivo (sem conta/acesso); resumo da sessão em [docs/TESTES.md](docs/TESTES.md) §15 |
+| **Etapa 5 (PT/EN/ES/FR/DE, onboarding 3 cartões, tray, preset Competitivo, extensão clones)** | Seletor de idioma / `--lang`, wizard `gg_core_onboarding_v1`, iniciador com autodetecção/tray/aviso de update, preset `competitive` com confirmação, adapters OpenGuessr/WorldGuessr/FreeGuessr/Geotastic | Implementados e cobertos por testes unitários/estáticos (380 testes); **Competitive ao vivo bloqueado por assinatura**; clones sem validação ao vivo (sem conta/acesso); resumo da sessão em [docs/TESTES.md](docs/TESTES.md) §15 |
 | **Kill switch (F9)** | `matar()` no Core | Implementado e coberto por testes unitários; **exercitado ao vivo em 24/12/2026** (CDP F9 no desafio diário: `#gg-core-root` removido, `root:false`) |
 | **Linux / macOS** | Apenas o host Node e o Core são portáteis; os instaladores `.bat`/`.ps1` são só para Windows | Não testado fora do Windows |
 
@@ -518,7 +518,8 @@ Estados e decisões aparecem em `data/logs/autoplay-*.jsonl`.
 | `--fetch-rewrite` / `--no-fetch-rewrite` | desligado | Flag de pesquisa: habilita reescrita de URL mapeada em `--fetch-rewrite-rule` |
 | `--fetch-rewrite-rule <origem=destino>` | — | Regra exata de reescrita (origem e destino precisam estar na allowlist; repetível, máx. 16) |
 | `--fetch-timeout-ms <n>` | `2500` | Timeout de fail-safe (200–30000 ms) para auto-continuar qualquer pausa do `Fetch.enable` |
-| `--maps-hook` / `--no-maps-hook` | ligado | Instrumenta `google.maps`/StreetView no boot (projeção latLng↔pixel, yaw/pitch/zoom) |
+| `--maps-hook` / `--no-maps-hook` | ligado | Instrumenta `google.maps`/StreetView no boot e expõe `__GG_MAPS__` (projeção latLng↔pixel, yaw/pitch/zoom, links do pano, setas); eventos `mapa` (pano/links/pov/centro) alimentam o host |
+| `--maps-direct` / `--no-maps-direct` | desligado | Opt-in: usa `__GG_MAPS__` no preparo AUTO (projeção direta, gestos de câmera/mini-mapa e setas); sem API ou com resposta inválida cai silenciosamente para o caminho DOM/calibração (log `maps-direto` só na transição) |
 | `--ws-send` / `--no-ws-send` | ligado | Permite envio sintético pelo WebSocket do jogo (ações validadas) |
 | `--onde` / `--no-onde` | `--no-onde` nos iniciadores | Rótulo do Google Maps no HUD (o `--onde` usa um Chrome auxiliar; o iniciador padrão usa `--no-onde`) |
 | `--chrome <exe>` / `--maps-port <n>` / `--onde-timeout-ms <n>` | — | Opções do modo `--onde` |
@@ -564,7 +565,7 @@ Códigos de saída do host: `0` encerramento gracioso (inclui flag de parada/`--
 
 Resumo (detalhes, horários, contagens e limitações em [docs/TESTES.md](docs/TESTES.md)):
 
-- **Testes unitários**: `npm test` → **372 testes, 371 pass, 0 fail, 1 opcional** (o teste de inferência real do GeoCLIP roda com `GG_GEOCLIP_DIR` apontando para o pacote; sem a variável fica skipped). Inclui `tests/core.test.mts`, `tests/features.test.mts`, `tests/i18n-meta.test.mts`, `tests/host-cdp.test.mts`, `tests/host-modulos.test.mts`, `tests/resolver.test.mts`, `tests/etapa2.test.mts`, `tests/ocr.test.mts`, `tests/geoclip.test.mts`, `tests/pistas.test.mts`, `tests/extension-adapters.test.mts`, `tests/hooks.test.mts`, `tests/hooks-host.test.mts`, `tests/fetch-intercept.test.mts` e `tests/launchers.test.mts`; o OCR real também roda contra `dist/ocr/` + fixture `tests/fixtures/ocr-sample.png`. A validação ao vivo da Etapa 5 fica em [docs/TESTES.md](docs/TESTES.md) §15 e a das Fases S-tier em §18–§19.
+- **Testes unitários**: `npm test` → **380 testes, 379 pass, 0 fail, 1 opcional** (o teste de inferência real do GeoCLIP roda com `GG_GEOCLIP_DIR` apontando para o pacote; sem a variável fica skipped). Inclui `tests/core.test.mts`, `tests/features.test.mts`, `tests/i18n-meta.test.mts`, `tests/host-cdp.test.mts`, `tests/host-modulos.test.mts`, `tests/resolver.test.mts`, `tests/etapa2.test.mts`, `tests/ocr.test.mts`, `tests/geoclip.test.mts`, `tests/pistas.test.mts`, `tests/extension-adapters.test.mts`, `tests/hooks.test.mts`, `tests/hooks-host.test.mts`, `tests/fetch-intercept.test.mts` e `tests/launchers.test.mts`; o OCR real também roda contra `dist/ocr/` + fixture `tests/fixtures/ocr-sample.png`. A validação ao vivo da Etapa 5 fica em [docs/TESTES.md](docs/TESTES.md) §15 e a das Fases S-tier em §18–§20.
 - **i18n PT/EN, aba META, hub local e single-flight do Resolver (v1.2.0)**: cobertos por testes unitários e HTTP (validação de token/rate limit/corpo, allow-list, patch estrito, endpoints do dashboard e HTML da central), além dos 288 testes no total.
 - **Modo legit e perfis Team/No Move/NMPZ (2026-12-24)**: implementados e cobertos por testes unitários e `-DryRun` do iniciador; a verificação ao vivo ficou bloqueada pela restrição da conta em Multiplayer até 31/12/2026 (Quickplay/Competitive exigem conta liberada/assinatura), então o ciclo real desses modos ainda não foi observado em partida.
 - **Validação do menu**: `npm run validate:menu` → OK (artefatos de auditoria do plano de desenvolvimento; fora do pacote).
@@ -696,7 +697,7 @@ npm ci                                # instala devDependencies (esbuild, typesc
 npm run build                         # tsc -> dist/host, dist/resolver, dist/core (modulos)
 npm run build:core                    # esbuild -> dist/core/core.js (bundle IIFE)
 npm run build:ext                     # esbuild -> extension/dist/* + build-manifest.json (copia core.js)
-npm test                              # build:test + node --test (372 testes)
+npm test                              # build:test + node --test (380 testes)
 npm run empacotar                     # baixa/verifica Node portatil + staging limpo + release/geoguessr-menu-v<versao>.zip deterministico
 npm run build:installer               # empacota de novo + gera release/geoguessr-menu-v<versao>-setup.exe (payload AES-256 + HMAC-SHA256)
 ```

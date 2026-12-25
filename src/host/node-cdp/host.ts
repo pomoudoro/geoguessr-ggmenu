@@ -168,6 +168,7 @@ import {
   urlRecebeHooks,
   type ConfigHooksHost,
 } from "./hooks.js";
+import type { EventoHookMapa, EventoHookMapaLink } from "../hooks/tipos.js";
 import {
   decidirAutoplay,
   estadoAutoplayInicial,
@@ -328,6 +329,11 @@ export interface OpcoesHost {
   fetchTimeoutMs?: number;
   /** Instrumenta google.maps nos hooks: default true. */
   mapsHook?: boolean;
+  /**
+   * Modo direto opt-in via `__GG_MAPS__` (projecao/gestos usando a instancia
+   * google.maps instrumentada): default false. Sem API valida cai no DOM.
+   */
+  mapsDirect?: boolean;
   /** Permite envio sintetico via WebSocket nos hooks: default true. */
   wsSend?: boolean;
   /** Bundle de hooks injetado (testes); string vazia desliga. */
@@ -546,6 +552,47 @@ interface ResultadoPreparoRodada {
   rectExpandido: RetanguloPx | null;
   pixel: { x: number; y: number; clampado: boolean } | null;
   cursor: { lat: number; lng: number } | null;
+  /** Origem da projecao usada no preparo: `maps` (direto) ou `dom` (calibracao). */
+  fonte?: "maps" | "dom";
+}
+
+interface ProjecaoMapsDireta {
+  x: number;
+  y: number;
+  clampado: boolean;
+  fonte: string;
+}
+
+function interpretarProjecaoMaps(valor: unknown): ProjecaoMapsDireta | null {
+  if (valor === null || typeof valor !== "object" || Array.isArray(valor)) return null;
+  const o = valor as Record<string, unknown>;
+  if (typeof o.x !== "number" || !Number.isFinite(o.x)) return null;
+  if (typeof o.y !== "number" || !Number.isFinite(o.y)) return null;
+  if (typeof o.clampado !== "boolean") return null;
+  const fonte = typeof o.fonte === "string" ? o.fonte.slice(0, 32) : "";
+  return { x: o.x, y: o.y, clampado: o.clampado, fonte };
+}
+
+function interpretarGeoMaps(valor: unknown): { lat: number; lng: number } | null {
+  if (valor === null || typeof valor !== "object" || Array.isArray(valor)) return null;
+  const o = valor as Record<string, unknown>;
+  if (typeof o.lat !== "number" || !Number.isFinite(o.lat) || o.lat < -90 || o.lat > 90) return null;
+  if (typeof o.lng !== "number" || !Number.isFinite(o.lng) || o.lng < -180 || o.lng > 180) return null;
+  return { lat: o.lat, lng: o.lng };
+}
+
+function interpretarSetasMaps(valor: unknown): SetaPanoDom[] {
+  if (!Array.isArray(valor)) return [];
+  const saida: SetaPanoDom[] = [];
+  for (const bruto of valor.slice(0, 16)) {
+    if (bruto === null || typeof bruto !== "object" || Array.isArray(bruto)) continue;
+    const o = bruto as Record<string, unknown>;
+    if (typeof o.x !== "number" || !Number.isFinite(o.x) || o.x < -10000 || o.x > 20000) continue;
+    if (typeof o.y !== "number" || !Number.isFinite(o.y) || o.y < -10000 || o.y > 20000) continue;
+    const label = typeof o.label === "string" && o.label.trim() !== "" ? o.label.trim().slice(0, 40) : "Go (maps)";
+    saida.push({ label, x: Math.round(o.x), y: Math.round(o.y) });
+  }
+  return saida;
 }
 
 /** Dados pré-calculados no gate de rodada pronta para o clique rápido do timer. */
@@ -572,6 +619,21 @@ class HostSteam {
   readonly #connectTimeoutMs: number;
   readonly #once: boolean;
   readonly #hooksConfig: ConfigHooksHost;
+  readonly #mapsDirect: boolean;
+  /** Ultimo estado de panorama/mapa vindo dos eventos `mapa` dos hooks. */
+  #mapsPano: {
+    panoId: string;
+    heading?: number;
+    pitch?: number;
+    zoom?: number;
+    lat?: number;
+    lng?: number;
+    links: EventoHookMapaLink[];
+  } | null = null;
+  #mapsMapa: { lat?: number; lng?: number; zoom?: number } | null = null;
+  #mapsLogMs = 0;
+  #mapsPanoLog: string | null = null;
+  #mapsDiretoEstado: "desconhecido" | "ativo" | "fallback" = "desconhecido";
   readonly #fetchConfig: ConfigFetchHost;
   readonly #fetchPadroes: PadraoFetch[];
   #fetchSessoes = new Set<string>();
@@ -755,6 +817,7 @@ class HostSteam {
       mapsHook: opcoes.mapsHook,
       wsSend: opcoes.wsSend,
     });
+    this.#mapsDirect = opcoes.mapsDirect === true;
     const fetchAtivo = opcoes.fetchIntercept !== false;
     this.#fetchConfig = configFetchHost({
       observar: fetchAtivo,
@@ -2126,6 +2189,7 @@ class HostSteam {
     const resumo = {
       fetch: this.#hooksConfig.fetch,
       maps: this.#hooksConfig.maps,
+      mapsDirect: this.#mapsDirect,
       wsSend: this.#hooksConfig.wsSend,
       clones: this.#hooksConfig.clones,
     };
@@ -3583,7 +3647,73 @@ class HostSteam {
     }
     if (ev.tipo === "api") {
       this.#processarRespostaApi(ev);
+      return;
     }
+    if (ev.tipo === "mapa") {
+      this.#processarEventoMapa(sessionId, ev);
+    }
+  }
+
+  /**
+   * Eventos do hook `google.maps` (`__GG_MAPS__`): guarda o ultimo estado de
+   * panorama/mapa para diagnostico e usa o panoId do panorama como fonte de
+   * pano (passa pelo mesmo dedupe/filtro de `#agendarPano`). Log `hooks-mapa`
+   * e limitado a 1 por 500 ms, exceto `instalado` e troca de pano.
+   */
+  #processarEventoMapa(sessionId: string, ev: EventoHookMapa): void {
+    const curta = sessionId.slice(0, 8);
+    let forcar = ev.evento === "instalado";
+    if (ev.tipoMapa === "panorama") {
+      if (ev.evento === "pano" && ev.panoId !== undefined) {
+        const mudouPano = ev.panoId !== this.#mapsPano?.panoId;
+        this.#mapsPano = {
+          panoId: ev.panoId,
+          heading: ev.heading,
+          pitch: ev.pitch,
+          zoom: ev.zoom,
+          lat: mudouPano ? undefined : this.#mapsPano?.lat,
+          lng: mudouPano ? undefined : this.#mapsPano?.lng,
+          links: [],
+        };
+        this.#agendarPano(ev.panoId, {});
+        if (ev.panoId !== this.#mapsPanoLog) {
+          this.#mapsPanoLog = ev.panoId;
+          forcar = true;
+        }
+      } else if (ev.evento === "pov" && this.#mapsPano !== null) {
+        if (ev.heading !== undefined) this.#mapsPano.heading = ev.heading;
+        if (ev.pitch !== undefined) this.#mapsPano.pitch = ev.pitch;
+        if (ev.zoom !== undefined) this.#mapsPano.zoom = ev.zoom;
+      } else if (ev.evento === "links" && this.#mapsPano !== null) {
+        this.#mapsPano.links = (ev.links ?? []).slice(0, 16);
+      } else if (ev.evento === "posicao" && this.#mapsPano !== null) {
+        if (ev.lat !== undefined) this.#mapsPano.lat = ev.lat;
+        if (ev.lng !== undefined) this.#mapsPano.lng = ev.lng;
+      }
+    } else {
+      const mapa = this.#mapsMapa ?? {};
+      if (ev.lat !== undefined) mapa.lat = ev.lat;
+      if (ev.lng !== undefined) mapa.lng = ev.lng;
+      if (ev.zoom !== undefined) mapa.zoom = ev.zoom;
+      this.#mapsMapa = mapa;
+    }
+    const agora = Date.now();
+    if (!forcar && agora - this.#mapsLogMs < 500) return;
+    this.#mapsLogMs = agora;
+    this.#log("hooks-mapa", {
+      sessao: curta,
+      tipoMapa: ev.tipoMapa,
+      eventoMapa: ev.evento,
+      panoId: ev.panoId ?? null,
+      heading: ev.heading ?? null,
+      pitch: ev.pitch ?? null,
+      zoom: ev.zoom ?? null,
+      lat: ev.lat ?? null,
+      lng: ev.lng ?? null,
+      links: ev.links !== undefined ? ev.links.length : null,
+      instancias: ev.instancias ?? null,
+      fonte: "maps",
+    });
   }
 
   /** Dedupe de frames WS vistos via CDP Network e via hooks no mesmo pano. */
@@ -3727,7 +3857,45 @@ class HostSteam {
     }
   }
 
+  /** true quando o modo direto pode ser tentado (opt-in + hooks + maps hook + bundle). */
+  #mapsDiretoAtivo(): boolean {
+    return this.#mapsDirect && this.#hooksConfig.ativo && this.#hooksConfig.maps && this.#hookTexto !== "";
+  }
+
+  #exprMaps(corpo: string): string {
+    return `(function(){try{var m=globalThis.__GG_MAPS__;if(!m||m.instalado!==true)return null;${corpo}}catch(e){return null;}})()`;
+  }
+
+  /** Avalia um corpo na API `__GG_MAPS__` do mundo principal; null em qualquer falha. */
+  async #avaliarMapsCorpo(corpo: string): Promise<unknown> {
+    if (!this.#mapsDiretoAtivo()) return null;
+    try {
+      return await this.#avaliarMundoPrincipal(this.#exprMaps(corpo));
+    } catch {
+      return null;
+    }
+  }
+
+  /** Loga so na transicao direto ativo <-> fallback DOM (sem spam por acao). */
+  #logMapsDireto(ok: boolean, onde: string, motivo: string | null = null): void {
+    const estado = ok ? "ativo" : "fallback";
+    if (this.#mapsDiretoEstado === estado) return;
+    this.#mapsDiretoEstado = estado;
+    this.#log("maps-direto", { ok, onde, motivo, modo: "direto" });
+  }
+
   async #estadoMapaMiniMapa(): Promise<EstadoMapa | null> {
+    if (this.#mapsDiretoAtivo()) {
+      const valor = await this.#avaliarMapsCorpo(
+        `var e=m.estadoMapa();if(!e||typeof e!=='object')return null;return {zoom:e.zoom,lat:e.lat,lng:e.lng};`,
+      );
+      const estado = interpretarEstadoMapa(valor);
+      if (estado !== null) {
+        this.#logMapsDireto(true, "estado-mapa");
+        return estado;
+      }
+      this.#logMapsDireto(false, "estado-mapa", "sem api/estado invalido");
+    }
     const sel = this.#seletores;
     if (sel === null) return null;
     const valor = await this.#avaliarMundoPrincipal(montarExpressaoEstadoMapaMiniMapa(sel));
@@ -3735,6 +3903,16 @@ class HostSteam {
   }
 
   async #restaurarMapaMiniMapa(estado: EstadoMapa): Promise<boolean> {
+    if (this.#mapsDiretoAtivo()) {
+      const valor = await this.#avaliarMapsCorpo(
+        `return m.restaurarMapa(${JSON.stringify({ zoom: estado.zoom, lat: estado.lat, lng: estado.lng })})===true;`,
+      );
+      if (valor === true) {
+        this.#logMapsDireto(true, "restaurar-mapa");
+        return true;
+      }
+      this.#logMapsDireto(false, "restaurar-mapa", "restaurarMapa falhou");
+    }
     const sel = this.#seletores;
     if (sel === null) return false;
     const valor = await this.#avaliarMundoPrincipal(montarExpressaoRestaurarMapaMiniMapa(sel, estado));
@@ -3750,6 +3928,15 @@ class HostSteam {
       return { ok: false, motivo: "parametros invalidos" };
     }
     const curta = sessao.slice(0, 8);
+    if (this.#mapsDiretoAtivo()) {
+      const valor = await this.#avaliarMapsCorpo(`return m.zoomMapa(${deltaY})===true;`);
+      if (valor === true) {
+        this.#logMapsDireto(true, "zoom-mapa");
+        this.#log("mapa-gesto", { tipo: "zoom", ok: true, deltaY, passos: 1, x, y, motivo: null, sessao: curta, via: "maps" });
+        return { ok: true };
+      }
+      this.#logMapsDireto(false, "zoom-mapa", "zoomMapa falhou");
+    }
     const pos = await this.#moverPonteiroSuave({ x, y }, sessao);
     if (!pos.ok) return { ok: false, motivo: pos.motivo ?? "mouseMoved" };
     await this.#dormir(Math.round(45 + Math.random() * 70));
@@ -3793,7 +3980,22 @@ class HostSteam {
     const cdp = this.#cdp;
     const sessao = this.#sessaoCtx ?? this.#sessaoAtual()?.sessionId ?? null;
     if (cdp === null || sessao === null) return { ok: false, motivo: "sem sessao CDP" };
-    const r = await this.#arrastarCamera(inicio, fim, sessao, sessao.slice(0, 8), "mapa-arrasto");
+    const curta = sessao.slice(0, 8);
+    if (this.#mapsDiretoAtivo()) {
+      const dx = Math.round(fim.x - inicio.x);
+      const dy = Math.round(fim.y - inicio.y);
+      if (dx !== 0 || dy !== 0) {
+        const valor = await this.#avaliarMapsCorpo(`return m.arrastarMapa(${dx},${dy})===true;`);
+        if (valor === true) {
+          this.#logMapsDireto(true, "arrasto-mapa");
+          await this.#dormir(Math.round(40 + Math.random() * 80));
+          this.#log("human-acao", { tipo: "mapa-arrasto", ok: true, motivo: null, dx, dy, sessao: curta, via: "maps" });
+          return { ok: true };
+        }
+        this.#logMapsDireto(false, "arrasto-mapa", "arrastarMapa falhou");
+      }
+    }
+    const r = await this.#arrastarCamera(inicio, fim, sessao, curta, "mapa-arrasto");
     return r.ok ? { ok: true } : { ok: false, motivo: r.motivo ?? "arrasto falhou" };
   }
 
@@ -4102,6 +4304,20 @@ class HostSteam {
 
   /** Le as setas de deslocamento visiveis no Street View (path[role=button]). */
   async #escolherSetaPano(): Promise<SetaPanoDom | null> {
+    if (this.#mapsDiretoAtivo()) {
+      const valor = await this.#avaliarMapsCorpo(
+        `var s=m.setasPano();if(!Array.isArray(s))return null;return s.slice(0,16);`,
+      );
+      if (Array.isArray(valor)) {
+        const diretas = interpretarSetasMaps(valor);
+        if (diretas.length > 0) {
+          this.#logMapsDireto(true, "setas-pano");
+          return diretas[Math.floor(Math.random() * diretas.length)] ?? diretas[0] ?? null;
+        }
+      } else if (valor === null) {
+        this.#logMapsDireto(false, "setas-pano", "sem api");
+      }
+    }
     const r = await this.#avaliar(montarExpressaoSetasPano(), true);
     if (!r.ok) return null;
     const setas = interpretarSetasPano(r.valor);
@@ -4170,6 +4386,23 @@ class HostSteam {
   ): Promise<{ ok: boolean; passos?: number; duracaoMs?: number; motivo?: string }> {
     const cdp = this.#cdp;
     if (cdp === null) return { ok: false, motivo: "sem cdp" };
+    if (this.#mapsDiretoAtivo()) {
+      const dx = Math.round(fim.x - inicio.x);
+      const dy = Math.round(fim.y - inicio.y);
+      if (dx !== 0 || dy !== 0) {
+        const valor = await this.#avaliarMapsCorpo(
+          `var p=m.panorama();if(!p)return null;var r=p.rect;var w=r&&r.width>0?r.width:${this.#viewportAproximado().width};var z=typeof p.zoom==='number'?p.zoom:0;var hfov=Math.max(12,Math.min(175,90/Math.pow(2,z)));var deg=hfov/w;return m.girar(${-dx}*deg,${dy}*deg)===true;`,
+        );
+        if (valor === true) {
+          const passos = Math.max(1, Math.min(40, Math.round(Math.hypot(dx, dy) / 45)));
+          const duracaoMs = Math.round(90 + passos * 18 + Math.random() * 40);
+          this.#logMapsDireto(true, "arrastar-camera");
+          await this.#dormir(Math.min(220, 50 + Math.round(duracaoMs / 4)));
+          return { ok: true, passos, duracaoMs };
+        }
+        this.#logMapsDireto(false, "arrastar-camera", "girar falhou");
+      }
+    }
     const pos = await this.#moverPonteiroSuave(inicio, sessao);
     if (!pos.ok) return { ok: false, motivo: pos.motivo ?? "mouseMoved" };
     await this.#dormir(Math.round(35 + Math.random() * 70));
@@ -4232,6 +4465,16 @@ class HostSteam {
   ): Promise<{ ok: boolean; motivo?: string }> {
     const cdp = this.#cdp;
     if (cdp === null) return { ok: false, motivo: "sem cdp" };
+    if (this.#mapsDiretoAtivo() && Number.isFinite(deltaZoom) && deltaZoom !== 0) {
+      const niveis = -Math.sign(deltaZoom) * Math.max(1, Math.min(4, Math.round(Math.abs(deltaZoom) / 120)));
+      const valor = await this.#avaliarMapsCorpo(`return m.zoomPanorama(${niveis})===true;`);
+      if (valor === true) {
+        this.#logMapsDireto(true, "zoom-pano");
+        await this.#dormir(Math.round(50 + Math.random() * 70));
+        return { ok: true };
+      }
+      this.#logMapsDireto(false, "zoom-pano", "zoomPanorama falhou");
+    }
     const rodar = async (total: number): Promise<{ ok: boolean; motivo?: string }> => {
       const n = 3 + Math.floor(Math.random() * 4);
       const pesos: number[] = [];
@@ -4797,6 +5040,7 @@ class HostSteam {
               rectExpandido: r.rectExpandido,
               pixel: out.pixel,
               cursor: out.cursor,
+              fonte: out.fonte ?? "dom",
               mousePre: mov.ok,
               sondagens,
               ms: Date.now() - inicio,
@@ -4854,6 +5098,7 @@ class HostSteam {
               rectExpandido: s.mini,
               pixel: out.pixel,
               cursor: out.cursor,
+              fonte: out.fonte ?? "dom",
               mousePre: mov.ok,
               sondagens,
               ms: Date.now() - inicio,
@@ -4924,30 +5169,62 @@ class HostSteam {
         cursor: null,
       };
     }
-    const calibracao = this.#seletores.calibracao;
-    const estadoCalibracao = estadoMapaCalibracao(calibracao, r.rectExpandido);
-    const estadoVivo = await this.#estadoMapaMiniMapa();
-    const usaTransformado = estadoCalibracao !== null && estadoVivo !== null;
-    const bruto = usaTransformado
-      ? geoParaPixelMiniMapaTransformado(alvo.lat, alvo.lng, calibracao, r.rectExpandido, estadoVivo, estadoCalibracao)
-      : geoParaPixelMiniMapa(alvo.lat, alvo.lng, calibracao, r.rectExpandido);
-    // O Chromium entrega eventos de mouse com coordenada inteira (trunca a
-    // fracao); usamos o mesmo pixel arredondado que o clique final vai usar.
-    const efetivo = bruto !== null ? pixelCliqueEfetivo(bruto.x, bruto.y) : null;
-    const pixel =
-      bruto !== null && efetivo !== null
-        ? {
-            x: efetivo.x,
-            y: efetivo.y,
-            clampado: bruto.clampado,
-          }
-        : null;
-    const cursor =
-      pixel !== null
-        ? usaTransformado
-          ? pixelParaGeoMiniMapaTransformado(pixel.x, pixel.y, calibracao, r.rectExpandido, estadoVivo, estadoCalibracao)
-          : pixelParaGeoMiniMapa(pixel.x, pixel.y, calibracao, r.rectExpandido)
-        : null;
+    const rectExpandido = r.rectExpandido;
+    let pixel: { x: number; y: number; clampado: boolean } | null = null;
+    let cursor: { lat: number; lng: number } | null = null;
+    let fonte: "maps" | "dom" = "dom";
+    // Modo direto opt-in: projeta/alvo pelo `__GG_MAPS__` (instancia real do
+    // google.maps). So ativa com API valida; qualquer falha cai no DOM abaixo.
+    if (this.#mapsDiretoAtivo()) {
+      const rectJson = JSON.stringify(rectExpandido);
+      const valorProj = await this.#avaliarMapsCorpo(
+        `var p=m.projetar(${alvo.lat},${alvo.lng},${rectJson});if(!p)return null;return {x:p.x,y:p.y,clampado:p.clampado,fonte:p.fonte};`,
+      );
+      const proj = interpretarProjecaoMaps(valorProj);
+      if (proj === null) {
+        this.#logMapsDireto(false, "projecao", valorProj === null ? "sem api" : "projecao invalida");
+      } else {
+        const efetivo = pixelCliqueEfetivo(proj.x, proj.y);
+        const valorGeo = await this.#avaliarMapsCorpo(
+          `var g=m.geoDePixel(${efetivo.x},${efetivo.y},${rectJson});if(!g)return null;return {lat:g.lat,lng:g.lng};`,
+        );
+        const cursorMaps = interpretarGeoMaps(valorGeo);
+        if (cursorMaps !== null) {
+          pixel = { x: efetivo.x, y: efetivo.y, clampado: proj.clampado };
+          cursor = cursorMaps;
+          fonte = "maps";
+          this.#logMapsDireto(true, "projecao");
+        } else {
+          this.#logMapsDireto(false, "projecao", "geoDePixel falhou");
+        }
+      }
+    }
+    if (pixel === null || cursor === null) {
+      const calibracao = this.#seletores.calibracao;
+      const estadoCalibracao = estadoMapaCalibracao(calibracao, rectExpandido);
+      const estadoVivo = await this.#estadoMapaMiniMapa();
+      const usaTransformado = estadoCalibracao !== null && estadoVivo !== null;
+      const bruto = usaTransformado
+        ? geoParaPixelMiniMapaTransformado(alvo.lat, alvo.lng, calibracao, rectExpandido, estadoVivo, estadoCalibracao)
+        : geoParaPixelMiniMapa(alvo.lat, alvo.lng, calibracao, rectExpandido);
+      // O Chromium entrega eventos de mouse com coordenada inteira (trunca a
+      // fracao); usamos o mesmo pixel arredondado que o clique final vai usar.
+      const efetivo = bruto !== null ? pixelCliqueEfetivo(bruto.x, bruto.y) : null;
+      pixel =
+        bruto !== null && efetivo !== null
+          ? {
+              x: efetivo.x,
+              y: efetivo.y,
+              clampado: bruto.clampado,
+            }
+          : null;
+      cursor =
+        pixel !== null
+          ? usaTransformado
+            ? pixelParaGeoMiniMapaTransformado(pixel.x, pixel.y, calibracao, rectExpandido, estadoVivo, estadoCalibracao)
+            : pixelParaGeoMiniMapa(pixel.x, pixel.y, calibracao, rectExpandido)
+          : null;
+    }
     if (pixel === null || cursor === null) {
       this.#autoProntos.delete(panoId);
       return {
@@ -4978,7 +5255,7 @@ class HostSteam {
         if (chave !== panoId) this.#autoProntos.delete(chave);
       }
     }
-    return { ...base, ok: true, motivo: r.motivo, rectExpandido: r.rectExpandido, pixel, cursor };
+    return { ...base, ok: true, motivo: r.motivo, rectExpandido, pixel, cursor, fonte };
   }
 
   async #executarAutoPin(pinoBruto: unknown): Promise<void> {
@@ -6205,6 +6482,7 @@ class HostSteam {
       hooksConfig: {
         fetch: this.#hooksConfig.fetch,
         maps: this.#hooksConfig.maps,
+        mapsDirect: this.#mapsDirect,
         wsSend: this.#hooksConfig.wsSend,
       },
       fetchCdp: {

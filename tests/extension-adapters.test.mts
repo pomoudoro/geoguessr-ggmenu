@@ -185,3 +185,71 @@ test("extension/dist/bridge: eventos hook (ws/api) alimentam entregarGameState d
   enviar({ __ggExt: "gg-ext-v1", tipo: "hook", evento: null });
   assert.deepEqual(recebidos, [frameWs, frameApi]);
 });
+
+test("extension/dist/bridge: evento hook mapa (panorama pano) entrega pano com origem maps", () => {
+  const CANONICO = "8gzc_5BP-ACBDvCSGoGFkw";
+  const CANONICO2 = "KrdwoN2_7cY6VsTXz-415w";
+  const handlers = new Map<string, Array<(ev: unknown) => void>>();
+  const panos: Array<Record<string, unknown>> = [];
+  const enviadosPort: unknown[] = [];
+  const win = {
+    addEventListener(tipo: string, cb: (ev: unknown) => void): void {
+      const lista = handlers.get(tipo) ?? [];
+      lista.push(cb);
+      handlers.set(tipo, lista);
+    },
+    postMessage(): void {},
+  };
+  const sandbox: Record<string, unknown> = {
+    window: win,
+    location: { href: "https://www.geoguessr.com/duels" },
+    document: { documentElement: { dataset: {} as Record<string, string> } },
+    chrome: {
+      runtime: {
+        connect: () => ({
+          onMessage: { addListener(): void {} },
+          onDisconnect: { addListener(): void {} },
+          postMessage(msg: unknown): void {
+            enviadosPort.push(msg);
+          },
+        }),
+      },
+    },
+    __GG_CORE__: {
+      versao: "teste",
+      entregarPano(entrada: Record<string, unknown>): void {
+        panos.push(entrada);
+      },
+      entregarResposta(): void {},
+      entregarGameState(): void {},
+      estado: () => ({ ativo: true, morto: false, pano: null, contadores: {}, resposta: null }),
+    },
+    setTimeout: () => 0,
+    clearTimeout: () => {},
+    console,
+  };
+  sandbox.globalThis = sandbox;
+  runInNewContext(ler("extension/dist/bridge.js"), sandbox, { timeout: 2000 });
+
+  const enviar = (evento: unknown): void => {
+    for (const cb of handlers.get("message") ?? []) {
+      cb({ source: win, data: { __ggExt: "gg-ext-v1", tipo: "hook", evento } });
+    }
+  };
+  enviar({ tipo: "mapa", tipoMapa: "panorama", evento: "pano", panoId: CANONICO });
+  // Repetido nao duplica; outros eventos mapa nao viram pano.
+  enviar({ tipo: "mapa", tipoMapa: "panorama", evento: "pano", panoId: CANONICO });
+  enviar({ tipo: "mapa", tipoMapa: "panorama", evento: "pov", heading: 10 });
+  enviar({ tipo: "mapa", tipoMapa: "map", evento: "centro", lat: 1, lng: 2 });
+  enviar({ tipo: "mapa", tipoMapa: "panorama", evento: "pano", panoId: "curto" });
+  enviar({ tipo: "mapa", tipoMapa: "panorama", evento: "pano" });
+  enviar(null);
+  assert.equal(panos.length, 1);
+  assert.equal(panos[0]?.panoId, CANONICO);
+  assert.equal(panos[0]?.url, "https://www.geoguessr.com/duels");
+
+  enviar({ tipo: "mapa", tipoMapa: "panorama", evento: "pano", panoId: CANONICO2 });
+  assert.equal(panos.length, 2);
+  assert.equal(panos[1]?.panoId, CANONICO2);
+  assert.ok(enviadosPort.length >= 2, "resolve foi solicitado ao service worker");
+});

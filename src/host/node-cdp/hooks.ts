@@ -15,6 +15,8 @@ import {
   normalizarConfigHooks,
   type EventoHookApi,
   type EventoHookHost,
+  type EventoHookMapa,
+  type EventoHookMapaLink,
   type EventoHookPano,
   type EventoHookWs,
   type HooksRecursos,
@@ -156,7 +158,13 @@ function booleano(v: unknown): boolean {
 
 function recursosSanitizados(v: unknown): HooksRecursos {
   const o = v !== null && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : {};
-  return { ws: booleano(o.ws), fetch: booleano(o.fetch), xhr: booleano(o.xhr), clones: booleano(o.clones) };
+  return {
+    ws: booleano(o.ws),
+    fetch: booleano(o.fetch),
+    xhr: booleano(o.xhr),
+    maps: booleano(o.maps),
+    clones: booleano(o.clones),
+  };
 }
 
 function textoCurto(v: unknown, max: number): string | null {
@@ -170,6 +178,106 @@ function inteiroPositivo(v: unknown, max = 10_000): number | null {
   if (typeof v !== "number" || !Number.isFinite(v)) return null;
   const n = Math.trunc(v);
   return n >= 1 && n <= max ? n : null;
+}
+
+const EVENTOS_MAPA_POR_TIPO: Record<EventoHookMapa["tipoMapa"], readonly string[]> = {
+  panorama: ["instalado", "pano", "pov", "links", "posicao"],
+  map: ["instalado", "centro", "zoom"],
+};
+
+function numeroLimitado(v: unknown, min: number, max: number): number | null {
+  if (typeof v !== "number" || !Number.isFinite(v) || v < min || v > max) return null;
+  return v;
+}
+
+function arredHook(v: number, casas: number): number {
+  const f = 10 ** casas;
+  return Math.round(v * f) / f;
+}
+
+function normalizarHeadingHook(v: unknown): number | null {
+  const n = numeroLimitado(v, -720, 720);
+  if (n === null) return null;
+  const normalizado = ((n % 360) + 360) % 360;
+  return arredHook(normalizado === 360 ? 0 : normalizado, 3);
+}
+
+function interpretarLinkMapa(v: unknown): EventoHookMapaLink | null {
+  if (v === null || typeof v !== "object" || Array.isArray(v)) return null;
+  const o = v as Record<string, unknown>;
+  const heading = normalizarHeadingHook(o.heading);
+  if (heading === null) return null;
+  const link: EventoHookMapaLink = { heading };
+  if (o.panoId !== undefined) {
+    const panoId = normalizarPanoIdFlexivel(o.panoId);
+    if (panoId !== null) link.panoId = panoId;
+  }
+  return link;
+}
+
+function interpretarEventoMapa(obj: Record<string, unknown>): EventoHookMapa | null {
+  const tipoMapa = obj.tipoMapa === "panorama" || obj.tipoMapa === "map" ? obj.tipoMapa : null;
+  if (tipoMapa === null) return null;
+  const evento =
+    typeof obj.evento === "string" && EVENTOS_MAPA_POR_TIPO[tipoMapa].includes(obj.evento)
+      ? (obj.evento as EventoHookMapa["evento"])
+      : null;
+  if (evento === null) return null;
+  const ev: EventoHookMapa = { tipo: "mapa", tipoMapa, evento };
+  if (obj.panoId !== undefined) {
+    const panoId = normalizarPanoIdFlexivel(obj.panoId);
+    if (panoId === null) return null;
+    ev.panoId = panoId;
+  }
+  if (obj.heading !== undefined) {
+    const heading = normalizarHeadingHook(obj.heading);
+    if (heading === null) return null;
+    ev.heading = heading;
+  }
+  if (obj.pitch !== undefined) {
+    const pitch = numeroLimitado(obj.pitch, -90, 90);
+    if (pitch === null) return null;
+    ev.pitch = arredHook(pitch, 3);
+  }
+  if (obj.zoom !== undefined) {
+    const zoom = numeroLimitado(obj.zoom, -10, 30);
+    if (zoom === null) return null;
+    ev.zoom = arredHook(zoom, 3);
+  }
+  if (obj.lat !== undefined) {
+    const lat = numeroLimitado(obj.lat, -90, 90);
+    if (lat === null) return null;
+    ev.lat = arredHook(lat, 6);
+  }
+  if (obj.lng !== undefined) {
+    const lng = numeroLimitado(obj.lng, -180, 180);
+    if (lng === null) return null;
+    ev.lng = arredHook(lng, 6);
+  }
+  if (obj.instancias !== undefined) {
+    if (typeof obj.instancias !== "number" || !Number.isFinite(obj.instancias)) return null;
+    const inst = Math.trunc(obj.instancias);
+    if (inst < 0 || inst > 64) return null;
+    ev.instancias = inst;
+  }
+  if (evento === "links") {
+    if (!Array.isArray(obj.links)) return null;
+    const links: EventoHookMapaLink[] = [];
+    for (const bruto of obj.links.slice(0, 16)) {
+      const link = interpretarLinkMapa(bruto);
+      if (link !== null) links.push(link);
+    }
+    ev.links = links;
+  }
+  if (tipoMapa === "panorama") {
+    if (evento === "pano" && ev.panoId === undefined) return null;
+    if (evento === "pov" && ev.heading === undefined && ev.pitch === undefined && ev.zoom === undefined) return null;
+    if (evento === "posicao" && (ev.lat === undefined || ev.lng === undefined)) return null;
+  } else {
+    if (evento === "centro" && (ev.lat === undefined || ev.lng === undefined)) return null;
+    if (evento === "zoom" && ev.zoom === undefined) return null;
+  }
+  return ev;
 }
 
 /**
@@ -239,5 +347,6 @@ export function interpretarEventoHook(payload: string): EventoHookHost | null {
     }
     return evento;
   }
+  if (tipo === "mapa") return interpretarEventoMapa(obj);
   return null;
 }

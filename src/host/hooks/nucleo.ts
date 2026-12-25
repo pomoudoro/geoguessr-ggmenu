@@ -7,6 +7,7 @@
  *  - WebSocket: frames com `panoId` (hex-44/canonico; DuelStarted/DuelNewRound...)
  *    + metadados de rodada;
  *  - fetch/XHR: corpo de `location-health/loaded` e respostas;
+ *  - google.maps/StreetViewPanorama: instrumentacao no boot (`maps.ts`, Fase 3);
  *  - adaptadores de clones open-source (OpenGuessr/WorldGuessr/FreeGuessr/Geotastic).
  *
  * Tudo em try/catch: nunca lanca nem altera o comportamento do site. Sem API
@@ -37,6 +38,7 @@ import {
   type HooksConfigParcial,
   type HooksRecursos,
 } from "./tipos.js";
+import { instalarMapsHook } from "./maps.js";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export type JanelaHooks = Record<string, any>;
@@ -673,7 +675,7 @@ export function instalarHooks(opcoes: OpcoesInstalarHooks): HooksApi {
   };
 
   // Marca a API antes de instalar para bloquear reentrada/dupla instalacao.
-  const recursos: HooksRecursos = { ws: false, fetch: false, xhr: false, clones: false };
+  const recursos: HooksRecursos = { ws: false, fetch: false, xhr: false, maps: false, clones: false };
   const api: HooksApi = {
     instalado: true,
     versao: HOOKS_VERSAO,
@@ -690,6 +692,7 @@ export function instalarHooks(opcoes: OpcoesInstalarHooks): HooksApi {
   recursos.ws = instalarWebSocket();
   recursos.fetch = instalarFetch();
   recursos.xhr = instalarXhr();
+  recursos.maps = instalarMapsHook({ win, config, emitir: emitirSeguro });
   recursos.clones = instalarAdaptadoresClones();
 
   emitirSeguro({
