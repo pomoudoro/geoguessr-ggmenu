@@ -606,7 +606,7 @@ var Resolver = class {
 };
 
 // src/host/extension/sw.ts
-var VERSAO_SW = "gg-ext-1.3.1";
+var VERSAO_SW = "gg-ext-1.4.0";
 var NOME_PORT = "gg-resolve";
 var CHAVE_CACHE = "gg_cache_v1";
 var MAX_EVENTOS = 200;

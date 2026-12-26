@@ -12,7 +12,7 @@ import { CacheResolver, type CacheStorage } from "../../resolver/cache.js";
 import type { RequisicaoResolve, RespostaResolve } from "../../resolver/contract.js";
 import { Resolver } from "../../resolver/resolver.js";
 
-export const VERSAO_SW = "gg-ext-1.3.1";
+export const VERSAO_SW = "gg-ext-1.4.0";
 const NOME_PORT = "gg-resolve";
 const CHAVE_CACHE = "gg_cache_v1";
 const MAX_EVENTOS = 200;

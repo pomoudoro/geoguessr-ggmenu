@@ -23,7 +23,7 @@ import {
 
 export { RANGES_HUMANO, type RangeHumano };
 
-export const VERSAO_CORE = "1.3.1";
+export const VERSAO_CORE = "1.4.0";
 export const CHAVE_CONFIG = "gg_core_cfg_v1";
 /** Marca que a dica de primeira sessão do HUD já foi exibida. */
 export const CHAVE_DICA = "gg_core_dica_v1";
@@ -2305,8 +2305,8 @@ export function montarDiagnostico(dados: DadosDiagnostico): string {
 // ---------------------------------------------------------------------------
 
 export const VERSOES_APP = {
-  exe: "1.3.1.0",
-  pacote: "1.3.1",
+  exe: "1.4.0.0",
+  pacote: "1.4.0",
   ipc: "1.1.143",
   sentry: "steam-app@1.1.143+3810171",
 } as const;

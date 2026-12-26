@@ -1,6 +1,6 @@
 {
   "name": "geoguessr-menu",
-  "version": "1.3.1",
+  "version": "1.4.0",
   "private": true,
   "type": "module",
   "description": "Overlay, painel, AUTO-PIN/GUESS, Humanizer e Autoplay para GeoGuessr Duels (Steam via CDP e extensao MV3 keyless no navegador)",
