@@ -6,7 +6,7 @@
 
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 
-export const ACOES_PONTE = ["emoji", "pausar", "retomar", "status"] as const;
+export const ACOES_PONTE = ["emoji", "ws-send", "pausar", "retomar", "status"] as const;
 export type AcaoPonte = (typeof ACOES_PONTE)[number];
 export const LIMITE_CORPO_PONTE_BYTES = 4096;
 export const LIMITE_PONTE_POR_MINUTO_PADRAO = 30;

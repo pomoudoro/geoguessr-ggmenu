@@ -37,6 +37,7 @@ import {
   reduzirPano,
   reduzirPistas,
   reduzirResposta,
+  sanitizarEventoHud,
   sanitizarIa,
   registrarAuto,
   registrarErroInterno,
@@ -59,6 +60,7 @@ import {
   type DecisaoAuto,
   type EntradaHistorico,
   type EstadoCore,
+  type EventoHudCore,
   type IaAtual,
   type PedidoAutoPin,
   type PistasAtuais,
@@ -131,6 +133,7 @@ export interface ApiCore {
   entregarGameState(frame: unknown): ResumoGameStateV2 | null;
   gamestate(): ResumoGameStateV2 | null;
   entregarAutoplay(entrada: unknown): ResumoAutoplayCore | null;
+  entregarEventoHud(entrada: unknown): EventoHudCore | null;
   pausadoAutoplay(): boolean;
   alternarPausaAutoplay(): boolean;
   entregarOnboarding(entrada: unknown): void;
@@ -189,6 +192,8 @@ export function iniciarCore(): ApiCore {
   let jogo: GameStateV2 | null = null;
   let pausadoPlay = false;
   let resumoAutoplayHost: ResumoAutoplayCore | null = null;
+  let eventoHud: EventoHudCore | null = null;
+  let eventoHudSeq = 0;
   let dicaHudPendente = dicaPendente(storage);
   let onboardingVisto = !onboardingPendente(storage);
   let onboardingDetectado: boolean | null = null;
@@ -218,6 +223,8 @@ export function iniciarCore(): ApiCore {
         jogo: resumoJogo,
         pausadoAutoplay: pausadoPlay,
         resumoAutoplay: resumoAutoplayHost,
+        eventoHud,
+        eventoHudSeq,
         dicaHud:
           dicaHudPendente && store.estado.ativo && !store.estado.morto ? textoDicaHud(config) : null,
         onboarding: {
@@ -490,12 +497,24 @@ export function iniciarCore(): ApiCore {
     return v.trim().slice(0, 256);
   }
 
+  function notificarInjecaoHost(ativo: boolean): void {
+    try {
+      const avisar = (globalThis as { __ggInjecaoHost?: (a: boolean) => unknown }).__ggInjecaoHost;
+      if (typeof avisar === "function") avisar(ativo);
+    } catch {
+      // host ausente/erro: o toggle local segue valendo
+    }
+  }
+
   function definirConfig(patch: unknown): ConfigCore {
     if (store.estado.morto) return clonarConfig(config);
     try {
       const antes = config;
       config = aplicarPatch(config, patch);
       salvarConfig(storage, config);
+      if ((config.cfg.injecao !== false) !== (antes.cfg.injecao !== false)) {
+        notificarInjecaoHost(config.cfg.injecao !== false);
+      }
       if (
         config.loc.on !== true ||
         config.auto.pin !== true ||
@@ -944,12 +963,32 @@ export function iniciarCore(): ApiCore {
     }
   }
 
+  function entregarEventoHud(entrada: unknown): EventoHudCore | null {
+    try {
+      const atual = store.estado;
+      if (!atual.ativo || atual.morto) return null;
+      const ev = sanitizarEventoHud(entrada);
+      if (ev === null) return null;
+      eventoHud = ev;
+      eventoHudSeq++;
+      render();
+      return { ...ev };
+    } catch (erro) {
+      contarErroInterno("entregarEventoHud", erro);
+      return null;
+    }
+  }
+
   function aplicarPresetNaConfig(id: string): void {
     if (store.estado.morto) return;
     try {
       cancelarAuto();
+      const antesInjecao = config.cfg.injecao !== false;
       config = aplicarPreset(config, id);
       salvarConfig(storage, config);
+      if ((config.cfg.injecao !== false) !== antesInjecao) {
+        notificarInjecaoHost(config.cfg.injecao !== false);
+      }
       render();
     } catch (erro) {
       contarErroInterno("aplicarPreset", erro);
@@ -1031,8 +1070,12 @@ export function iniciarCore(): ApiCore {
     mostrarVersao,
     resetarConfig() {
       cancelarAuto();
+      const antesInjecao = config.cfg.injecao !== false;
       config = clonarConfig(CONFIG_PADRAO);
       salvarConfig(storage, config);
+      if ((config.cfg.injecao !== false) !== antesInjecao) {
+        notificarInjecaoHost(config.cfg.injecao !== false);
+      }
       render();
     },
     fecharPainel() {
@@ -1093,6 +1136,8 @@ export function iniciarCore(): ApiCore {
       ui.atualizar(store.estado, config, {
         frames: 0,
         historico: [],
+        eventoHud,
+        eventoHudSeq,
         dicaHud: dicaHudPendente && store.estado.ativo && !store.estado.morto ? textoDicaHud(config) : null,
         onboarding: {
           pendente: !onboardingVisto,
@@ -1233,6 +1278,7 @@ export function iniciarCore(): ApiCore {
       return jogo ? resumoGameStateV2(jogo) : null;
     },
     entregarAutoplay,
+    entregarEventoHud,
     pausadoAutoplay() {
       return pausadoPlay;
     },

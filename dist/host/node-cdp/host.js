@@ -21,7 +21,7 @@ import { GeoClipLocal, dirGeoClipPadrao, instalarGeoClip, removerGeoClip, status
 import { BuscadorOnde, ONDE_CHROME_PADRAO, ONDE_TIMEOUT_PADRAO_MS, escolherPortaOnde } from "./onde.js";
 import { CONFIG_REMOTA_PADRAO, URL_CONFIG_REMOTA_PADRAO, aplicarRotasRemotas, resolverConfigRemota, } from "./remote-config.js";
 import { API_RELEASE_PADRAO, aplicarAtualizacao, baixarAtualizacao, lerEstadoUpdates, lerVersaoPacote, rollbackAtualizacao, salvarEstadoUpdates, salvarPacoteBaixado, verificarAtualizacao, } from "./update.js";
-import { AUTO_PIN_BINDING, HOOK_BINDING, ONBOARDING_BINDING, extrairEmoteChatWS, extrairEventoDueloWS, extrairMetaDaRodada, extrairPanoIdDeLocationHealth, extrairPanoIdsDeFrameWS, extrairPanoIdsDeTexto, mesclarMetaRodada, montarExpressaoAplicarConfigAuto, montarExpressaoCliqueDom, montarExpressaoConsumirAutoPins, montarExpressaoConsultarAutoplay, montarExpressaoDescobrirSelfId, montarExpressaoVisibilidade, montarExpressaoEntregarAutoplay, montarExpressaoEntregarGameState, montarExpressaoEntregarIa, montarExpressaoEntregarOnde, montarExpressaoEntregarOnboarding, montarExpressaoEntregarPalpite, montarExpressaoEntregarPistas, montarExpressaoEntregarPano, montarExpressaoEntregarResposta, montarExpressaoEntregarRespostaArmada, montarExpressaoEstadoPickerEmote, montarExpressaoInstalarAutoPin, montarExpressaoInstalarOnboarding, montarExpressaoLerTimerRodada, montarExpressaoProntidaoAuto, montarExpressaoSlotsEmote, montarExpressaoSondaTela, montarExpressaoVerificarCore, normalizarPanoIdFlexivel, selecionarAlvos, } from "./parse.js";
+import { AUTO_PIN_BINDING, HOOK_BINDING, INJECAO_BINDING, ONBOARDING_BINDING, construirFrameEmoteSintetico, extrairEmoteChatWS, extrairEventoDueloWS, extrairMetaDaRodada, extrairPanoIdDeLocationHealth, extrairPanoIdsDeFrameWS, extrairPanoIdsDeTexto, mesclarMetaRodada, montarExpressaoAplicarConfigAuto, montarExpressaoCliqueDom, montarExpressaoConsumirAutoPins, montarExpressaoConsultarAutoplay, montarExpressaoDescobrirSelfId, montarExpressaoEntregarEventoHud, montarExpressaoEnviarWsSintetico, montarExpressaoVisibilidade, montarExpressaoEntregarAutoplay, montarExpressaoEntregarGameState, montarExpressaoEntregarIa, montarExpressaoEntregarOnde, montarExpressaoEntregarOnboarding, montarExpressaoEntregarPalpite, montarExpressaoEntregarPistas, montarExpressaoEntregarPano, montarExpressaoEntregarResposta, montarExpressaoEntregarRespostaArmada, montarExpressaoEstadoPickerEmote, montarExpressaoInstalarAutoPin, montarExpressaoInstalarInjecao, montarExpressaoInstalarOnboarding, montarExpressaoLerTimerRodada, montarExpressaoProntidaoAuto, montarExpressaoSlotsEmote, montarExpressaoSondaTela, montarExpressaoVerificarCore, normalizarEmoteSintetico, normalizarPanoIdFlexivel, selecionarAlvos, } from "./parse.js";
 import { EMOJI_GG, EMOJI_POR_HOTKEY, escolherSlotEmoji, normalizarConfigEmoji, normalizarEmote, planejarReacaoEmoji, podeEnviarEmojiAgora, } from "./emoji.js";
 import { normalizarSnapshotTela } from "../../core/tela.js";
 import { extrairGameStateV2 } from "../../core/gamestate.js";
@@ -184,6 +184,7 @@ class HostSteam {
     #connectTimeoutMs;
     #once;
     #hooksConfig;
+    #injecaoAtiva;
     #mapsDirect;
     /** Ultimo estado de panorama/mapa vindo dos eventos `mapa` dos hooks. */
     #mapsPano = null;
@@ -301,11 +302,15 @@ class HostSteam {
     #bindingSessoes = new Set();
     #hookSessoes = new Set();
     #hookBindingSessoes = new Set();
+    /** Identificador de `Page.addScriptToEvaluateOnNewDocument` por sessao (para remover ao desligar). */
+    #hookBootScripts = new Map();
     #hookInstalando = new Map();
     /** Dedupe de frames WS entre CDP Network e hooks (hash -> epoch ms). */
     #framesWsVistos = new Map();
     /** Ultimos frames WS enviados pelo jogo (validacao de acoes sinteticas Fase 4). */
     #wsEnviados = [];
+    /** Ultimo ChatMessage/Emote recebido (topico/sala/contexto) para envio sintetico Fase 4. */
+    #ultimoEmoteChat = null;
     #autoProntos = new Map();
     /** Janela curta apos andar com as setas: ignora o panoId do proprio deslocamento. */
     #ignorarPanoAteMs = 0;
@@ -355,6 +360,7 @@ class HostSteam {
             mapsHook: opcoes.mapsHook,
             wsSend: opcoes.wsSend,
         });
+        this.#injecaoAtiva = opcoes.injecao !== false;
         this.#mapsDirect = opcoes.mapsDirect === true;
         const fetchAtivo = opcoes.fetchIntercept !== false;
         this.#fetchConfig = configFetchHost({
@@ -907,7 +913,11 @@ class HostSteam {
         };
     }
     #expressaoConfigCore() {
-        return montarExpressaoAplicarConfigAuto(this.#autoConfig, this.#humanConfig ?? undefined, this.#autoplayConfig, this.#customConfigHost(), { streamer: this.#streamerAtivo, lang: this.#lang });
+        return montarExpressaoAplicarConfigAuto(this.#autoConfig, this.#humanConfig ?? undefined, this.#autoplayConfig, this.#customConfigHost(), { streamer: this.#streamerAtivo, lang: this.#lang, injecao: this.#injecaoAtiva });
+    }
+    /** true quando a injeção profunda (hooks de main world) está efetivamente ligada. */
+    #injecaoProfundaAtiva() {
+        return this.#injecaoAtiva && this.#hooksConfig.ativo && this.#hookTexto !== "";
     }
     /** Reaplica AUTO/HUMAN/PLAY/CUSTOM/CFG no Core (usado pelo hub ao vivo). */
     async #sincronizarConfigCore() {
@@ -1737,6 +1747,13 @@ class HostSteam {
             mapsDirect: this.#mapsDirect,
             wsSend: this.#hooksConfig.wsSend,
             clones: this.#hooksConfig.clones,
+            injecao: this.#injecaoAtiva,
+        };
+        const logAtivo = (extra) => {
+            if (this.#injecaoAtiva)
+                this.#log("hooks-config", { ativo: true, ...extra, ...resumo });
+            else
+                this.#log("hooks-config", { ativo: false, motivo: "injecao-desligada", ...extra, ...resumo });
         };
         if (this.#hookTextoInjetado !== null) {
             if (this.#hookTextoInjetado.trim() === "") {
@@ -1745,7 +1762,7 @@ class HostSteam {
                 return;
             }
             this.#hookTexto = this.#hookTextoInjetado;
-            this.#log("hooks-config", { ativo: true, fonte: "injetado", bytes: this.#hookTexto.length, ...resumo });
+            logAtivo({ fonte: "injetado", bytes: this.#hookTexto.length });
             return;
         }
         const candidatos = [];
@@ -1771,7 +1788,7 @@ class HostSteam {
                 if (texto.trim() === "")
                     continue;
                 this.#hookTexto = texto;
-                this.#log("hooks-config", { ativo: true, fonte: "arquivo", caminho, bytes: texto.length, ...resumo });
+                logAtivo({ fonte: "arquivo", caminho, bytes: texto.length });
                 return;
             }
             catch (erro) {
@@ -1958,7 +1975,7 @@ class HostSteam {
             catch (erro) {
                 this.#log("error", { onde: "Network.enable", sessao: sid.slice(0, 8), motivo: mensagem(erro) });
             }
-            if (this.#fetchPadroes.length > 0 && urlRecebeHooks(alvo.url)) {
+            if (ehPagina && this.#injecaoAtiva && this.#fetchPadroes.length > 0 && urlRecebeHooks(alvo.url)) {
                 await this.#habilitarFetchSessao(sid);
             }
         }
@@ -1972,7 +1989,7 @@ class HostSteam {
             catch {
                 /* alvo sem suporte a auto-attach de filhos */
             }
-            if (this.#hooksConfig.ativo && this.#hookTexto !== "") {
+            if (this.#injecaoProfundaAtiva()) {
                 if (urlRecebeHooks(alvo.url)) {
                     await this.#instalarHooksSessao(sid, aguardando);
                 }
@@ -1988,7 +2005,7 @@ class HostSteam {
             });
         }
         else if (ehWorker) {
-            if (this.#hooksConfig.ativo && this.#hookTexto !== "" && urlRecebeHooks(alvo.url)) {
+            if (this.#injecaoProfundaAtiva() && urlRecebeHooks(alvo.url)) {
                 await this.#instalarHooksWorkerSessao(sid, aguardando, cdp);
             }
         }
@@ -2022,7 +2039,7 @@ class HostSteam {
      * `Runtime.runIfWaitingForDebugger` quando o alvo esta pausado no start).
      */
     async #instalarHooksWorkerSessao(sid, aguardando, cdp) {
-        if (this.#hookSessoes.has(sid))
+        if (!this.#injecaoAtiva || this.#hookSessoes.has(sid))
             return;
         const emAndamento = this.#hookInstalando.get(sid);
         if (emAndamento !== undefined) {
@@ -2031,6 +2048,8 @@ class HostSteam {
         }
         const p = (async () => {
             try {
+                if (!this.#injecaoAtiva)
+                    return;
                 if (!this.#hookBindingSessoes.has(sid)) {
                     const rb = await cdp.enviarBruto("Runtime.addBinding", { name: HOOK_BINDING }, sid, 2500);
                     if (rb.error !== undefined) {
@@ -2048,7 +2067,7 @@ class HostSteam {
                 const expr = montarExpressaoInstalarHooksAgora(this.#hookTexto, this.#hooksConfig);
                 const ev = await cdp.enviarBruto("Runtime.evaluate", { expression: expr, returnByValue: true }, sid, 3000);
                 const valor = ev.result?.result?.value;
-                const ok = ev.error === undefined && ev.result?.exceptionDetails === undefined && valor === true;
+                const ok = ev.error === undefined && ev.result?.exceptionDetails === undefined && valor === true && this.#injecaoAtiva;
                 if (ok)
                     this.#hookSessoes.add(sid);
                 this.#log("hooks-sessao", {
@@ -2070,6 +2089,8 @@ class HostSteam {
     }
     async #instalarHooksSessaoInterno(sid, aguardando, cdp) {
         try {
+            if (!this.#injecaoAtiva)
+                return;
             if (!this.#hookBindingSessoes.has(sid)) {
                 const rb = await cdp.enviarBruto("Runtime.addBinding", { name: HOOK_BINDING }, sid, 2500);
                 if (rb.error !== undefined) {
@@ -2083,6 +2104,8 @@ class HostSteam {
                 }
                 this.#hookBindingSessoes.add(sid);
             }
+            if (!this.#injecaoAtiva)
+                return;
             const fonte = montarFonteBootHooks(this.#hookTexto, this.#hooksConfig);
             const rs = await cdp.enviarBruto("Page.addScriptToEvaluateOnNewDocument", { source: fonte }, sid, 3000);
             if (rs.error !== undefined) {
@@ -2092,6 +2115,22 @@ class HostSteam {
                     onde: "Page.addScriptToEvaluateOnNewDocument",
                     motivo: rs.error.message ?? "erro",
                 });
+                return;
+            }
+            const identificadorBruto = rs.result?.identifier;
+            const identificador = typeof identificadorBruto === "string" && identificadorBruto !== "" ? identificadorBruto : null;
+            if (identificador !== null)
+                this.#hookBootScripts.set(sid, identificador);
+            if (!this.#injecaoAtiva) {
+                if (identificador !== null) {
+                    try {
+                        await cdp.enviarBruto("Page.removeScriptToEvaluateOnNewDocument", { identifier: identificador }, sid, 2000);
+                    }
+                    catch {
+                        /* sessao pode ter sumido */
+                    }
+                    this.#hookBootScripts.delete(sid);
+                }
                 return;
             }
             this.#hookSessoes.add(sid);
@@ -2120,7 +2159,7 @@ class HostSteam {
         }
     }
     async #habilitarFetchSessao(sid) {
-        if (this.#fetchSessoes.has(sid) || this.#fetchPadroes.length === 0)
+        if (!this.#injecaoAtiva || this.#fetchSessoes.has(sid) || this.#fetchPadroes.length === 0)
             return;
         const cdp = this.#cdp;
         if (cdp === null)
@@ -2129,6 +2168,15 @@ class HostSteam {
             const r = await cdp.enviarBruto("Fetch.enable", { patterns: this.#fetchPadroes }, sid, 3000);
             if (r.error !== undefined) {
                 this.#log("fetch-sessao", { sessao: sid.slice(0, 8), ok: false, motivo: r.error.message ?? "erro" });
+                return;
+            }
+            if (!this.#injecaoAtiva) {
+                try {
+                    await cdp.enviarBruto("Fetch.disable", {}, sid, 2000);
+                }
+                catch {
+                    /* sessao pode ter sumido */
+                }
                 return;
             }
             this.#fetchSessoes.add(sid);
@@ -2155,6 +2203,86 @@ class HostSteam {
         }
         this.#fetchPausas.clear();
         this.#fetchSessoes.clear();
+    }
+    /**
+     * Desliga a injecao profunda nas sessoes ativas: solta pausas e chama
+     * `Fetch.disable`, remove os boot scripts dos hooks e passa a ignorar
+     * eventos dos hooks ja instalados no documento atual.
+     */
+    async #desligarInjecaoRuntime() {
+        this.#injecaoAtiva = false;
+        const cdp = this.#cdp;
+        const pausas = [...this.#fetchPausas.values()];
+        for (const pausa of pausas) {
+            void this.#continuarFetchPausa(pausa, pausa.estagio === "response" ? "continuarResposta" : "continuar");
+        }
+        const sessoesFetch = [...this.#fetchSessoes];
+        this.#limparFetchPausas();
+        if (cdp !== null) {
+            for (const sid of sessoesFetch) {
+                try {
+                    await cdp.enviarBruto("Fetch.disable", {}, sid, 2000);
+                }
+                catch {
+                    /* sessao pode ter sumido */
+                }
+            }
+            for (const [sid, identifier] of [...this.#hookBootScripts]) {
+                try {
+                    await cdp.enviarBruto("Page.removeScriptToEvaluateOnNewDocument", { identifier }, sid, 2000);
+                }
+                catch {
+                    /* sessao pode ter sumido */
+                }
+            }
+        }
+        this.#hookBootScripts.clear();
+        this.#hookSessoes.clear();
+        this.#mapsDiretoEstado = "desconhecido";
+    }
+    /** Religa a injecao profunda nas sessoes ativas (instalacao de hooks e idempotente). */
+    async #habilitarInjecaoRuntime() {
+        this.#injecaoAtiva = true;
+        const cdp = this.#cdp;
+        if (cdp === null)
+            return;
+        for (const s of [...this.#sessoes.values()]) {
+            if (!urlRecebeHooks(s.url))
+                continue;
+            const ehPagina = s.type === "page" || s.type === "iframe";
+            const ehWorker = s.type === "worker" || s.type === "shared_worker";
+            if (ehPagina && this.#fetchPadroes.length > 0) {
+                await this.#habilitarFetchSessao(s.sessionId);
+            }
+            if (ehPagina && this.#injecaoProfundaAtiva()) {
+                await this.#instalarHooksSessao(s.sessionId, false);
+            }
+            else if (ehWorker && this.#injecaoProfundaAtiva()) {
+                await this.#instalarHooksWorkerSessao(s.sessionId, false, cdp);
+            }
+        }
+    }
+    /**
+     * Troca a injecao profunda em tempo de execucao (painel CFG, hub ou CLI).
+     * O Core isolado segue rodando; so hooks/Fetch/maps/ws-send sao ligados/desligados.
+     */
+    async #definirInjecaoAtiva(ativo, origem, sincronizarCore = true) {
+        if (this.#injecaoAtiva === ativo)
+            return false;
+        if (ativo)
+            await this.#habilitarInjecaoRuntime();
+        else
+            await this.#desligarInjecaoRuntime();
+        this.#log("injecao", {
+            ativo: this.#injecaoAtiva,
+            origem,
+            hooks: this.#injecaoProfundaAtiva(),
+            fetch: this.#injecaoAtiva && this.#fetchSessoes.size > 0,
+        });
+        if (sincronizarCore && this.#cdp !== null)
+            await this.#sincronizarConfigCore();
+        this.#regenerarDashboard();
+        return true;
     }
     #aoTimeoutFetchPausa(pausa) {
         if (pausa.finalizada)
@@ -2541,7 +2669,7 @@ class HostSteam {
         try {
             if (!this.#bindingSessoes.has(sessao.sessionId)) {
                 let algumBinding = false;
-                for (const nome of [AUTO_PIN_BINDING, ONBOARDING_BINDING]) {
+                for (const nome of [AUTO_PIN_BINDING, ONBOARDING_BINDING, INJECAO_BINDING]) {
                     const rb = await cdp.enviarBruto("Runtime.addBinding", { name: nome }, sessao.sessionId, 3000);
                     if (rb.error !== undefined) {
                         logErro({ onde: "Runtime.addBinding", motivo: rb.error.message ?? "erro" });
@@ -2576,6 +2704,11 @@ class HostSteam {
             const hookOnb = await cdp.enviarBruto("Runtime.evaluate", { expression: montarExpressaoInstalarOnboarding(), contextId: ctx, returnByValue: true }, sessao.sessionId);
             if (hookOnb.error !== undefined || hookOnb.result?.exceptionDetails !== undefined) {
                 logErro({ onde: "instalarOnboarding", motivo: hookOnb.error?.message ?? "exceptionDetails" });
+            }
+            // Ponte Core -> host para ligar/desligar a injecao profunda em runtime.
+            const hookInj = await cdp.enviarBruto("Runtime.evaluate", { expression: montarExpressaoInstalarInjecao(), contextId: ctx, returnByValue: true }, sessao.sessionId);
+            if (hookInj.error !== undefined || hookInj.result?.exceptionDetails !== undefined) {
+                logErro({ onde: "instalarInjecao", motivo: hookInj.error?.message ?? "exceptionDetails" });
             }
             const bundle = await cdp.enviarBruto("Runtime.evaluate", { expression: this.#coreTexto, contextId: ctx, returnByValue: false }, sessao.sessionId);
             if (bundle.error !== undefined || bundle.result?.exceptionDetails !== undefined) {
@@ -3044,7 +3177,8 @@ class HostSteam {
                         if (type !== "")
                             s.type = type;
                         if (url !== urlAnterior &&
-                            (s.type === "page" || s.type === "iframe" || s.type === "worker" || s.type === "shared_worker") &&
+                            (s.type === "page" || s.type === "iframe") &&
+                            this.#injecaoAtiva &&
                             this.#fetchPadroes.length > 0 &&
                             !this.#fetchSessoes.has(s.sessionId) &&
                             urlRecebeHooks(url)) {
@@ -3052,8 +3186,7 @@ class HostSteam {
                         }
                         if (url !== urlAnterior &&
                             (s.type === "page" || s.type === "iframe") &&
-                            this.#hooksConfig.ativo &&
-                            this.#hookTexto !== "" &&
+                            this.#injecaoProfundaAtiva() &&
                             !this.#hookSessoes.has(s.sessionId) &&
                             urlRecebeHooks(url)) {
                             void this.#instalarHooksSessao(s.sessionId, false);
@@ -3069,6 +3202,8 @@ class HostSteam {
                     this.#bindingSessoes.delete(sid);
                     this.#hookSessoes.delete(sid);
                     this.#hookBindingSessoes.delete(sid);
+                    this.#hookBootScripts.delete(sid);
+                    this.#hookInstalando.delete(sid);
                     this.#limparFetchSessao(sid);
                     if (this.#sessaoCtx === sid)
                         this.#invalidarContexto();
@@ -3087,6 +3222,22 @@ class HostSteam {
                 const nome = typeof params.name === "string" ? params.name : "";
                 if (nome === HOOK_BINDING) {
                     this.#processarMensagemHook(sessionId, typeof params.payload === "string" ? params.payload : "");
+                    return;
+                }
+                if (nome === INJECAO_BINDING) {
+                    const payloadInj = typeof params.payload === "string" ? params.payload : "";
+                    let pedidoInj = null;
+                    try {
+                        pedidoInj = JSON.parse(payloadInj);
+                    }
+                    catch {
+                        pedidoInj = null;
+                    }
+                    const ativoInj = pedidoInj !== null && typeof pedidoInj === "object" && !Array.isArray(pedidoInj)
+                        ? pedidoInj.ativo
+                        : null;
+                    if (typeof ativoInj === "boolean")
+                        void this.#definirInjecaoAtiva(ativoInj, "core");
                     return;
                 }
                 if (nome === ONBOARDING_BINDING) {
@@ -3193,6 +3344,8 @@ class HostSteam {
     }
     /** Eventos dos hooks de main world (binding `__ggHooksHostNotify`). */
     #processarMensagemHook(sessionId, payload) {
+        if (!this.#injecaoAtiva)
+            return;
         const ev = interpretarEventoHook(payload);
         if (ev === null)
             return;
@@ -3346,10 +3499,19 @@ class HostSteam {
         }
         if (eventoDuelo.codigo !== null)
             this.#processarEventoDuelo(eventoDuelo.codigo);
-        if (this.#emojiConfig.on || this.#autoplayConfig.on || this.#probeAtivo) {
-            const emote = extrairEmoteChatWS(payload);
-            if (emote !== null)
-                this.#processarEmoteChat(emote);
+        // O ultimo ChatMessage/Emote recebido alimenta o envio sintetico (Fase 4)
+        // independente de emoji/autoplay/probe estarem ligados.
+        const emoteRecebido = extrairEmoteChatWS(payload);
+        if (emoteRecebido !== null) {
+            this.#ultimoEmoteChat = {
+                topic: emoteRecebido.topic,
+                roomId: emoteRecebido.roomId,
+                contexto: emoteRecebido.contexto,
+                ts: Date.now(),
+            };
+            if (this.#emojiConfig.on || this.#autoplayConfig.on || this.#probeAtivo) {
+                this.#processarEmoteChat(emoteRecebido);
+            }
         }
         let entregarEstado = false;
         if (this.#probeAtivo || this.#autoplayConfig.on) {
@@ -3461,7 +3623,7 @@ class HostSteam {
     }
     /** true quando o modo direto pode ser tentado (opt-in + hooks + maps hook + bundle). */
     #mapsDiretoAtivo() {
-        return this.#mapsDirect && this.#hooksConfig.ativo && this.#hooksConfig.maps && this.#hookTexto !== "";
+        return this.#injecaoAtiva && this.#mapsDirect && this.#hooksConfig.ativo && this.#hooksConfig.maps && this.#hookTexto !== "";
     }
     #exprMaps(corpo) {
         return `(function(){try{var m=globalThis.__GG_MAPS__;if(!m||m.instalado!==true)return null;${corpo}}catch(e){return null;}})()`;
@@ -4259,6 +4421,15 @@ class HostSteam {
         }
         catch {
             /* resumo e enriquecimento; nunca derruba o host */
+        }
+    }
+    /** Entrega um evento HUD transitorio ao Core (feedback curto de acoes, Fase 4). */
+    async #entregarEventoHudNoCore(entrada) {
+        try {
+            await this.#avaliar(montarExpressaoEntregarEventoHud(entrada), true);
+        }
+        catch {
+            /* evento HUD e transitorio; nunca derruba o host */
         }
     }
     /** Clique real (mouse) via `Input.dispatchMouseEvent` na sessão do iframe. */
@@ -5551,6 +5722,7 @@ class HostSteam {
             sessao: this.#sessaoHumana?.snapshot(new Date()) ?? null,
             streamer: this.#streamerAtivo,
             lang: this.#lang,
+            injecao: this.#injecaoAtiva,
             legit: { legit: play.legit, legit_mode: play.legit_mode, legit_cada: play.legit_cada },
             config: {
                 auto: { ...this.#autoConfig },
@@ -5717,6 +5889,110 @@ class HostSteam {
             this.#sessaoHumana.atualizarRegras(regrasDaSessaoHumana(this.#humanConfig));
         }
     }
+    #resultadoEnvioWsNormalizado(valor, emote) {
+        const base = { ok: false, motivo: "sem-hook", emote, enviados: 0, conexoes: 0 };
+        if (valor === null || typeof valor !== "object" || Array.isArray(valor))
+            return base;
+        const o = valor;
+        const motivos = new Set([
+            "enviado",
+            "ws-send-desligado",
+            "sem-conexao",
+            "conexao-fechada",
+            "invalido",
+            "falha-envio",
+        ]);
+        const motivo = typeof o.motivo === "string" && motivos.has(o.motivo) ? o.motivo : o.ok === true ? "enviado" : "falha-envio";
+        const inteiro = (v) => typeof v === "number" && Number.isFinite(v) && v >= 0 ? Math.min(1000, Math.trunc(v)) : 0;
+        const saida = {
+            ok: o.ok === true && motivo === "enviado",
+            motivo,
+            emote,
+            enviados: inteiro(o.enviados),
+            conexoes: inteiro(o.conexoes),
+        };
+        if (typeof o.bytes === "number" && Number.isFinite(o.bytes) && o.bytes >= 0) {
+            saida.bytes = Math.min(100_000, Math.trunc(o.bytes));
+        }
+        return saida;
+    }
+    /**
+     * Envio sintetico de `ChatMessage`/`Emote` pelo WebSocket observado (Fase 4).
+     * Monta o frame a partir da forma real recebida e de allowlist derivada dos
+     * frames observados; nunca loga topic/sourceId/roomId.
+     */
+    async #enviarWsSintetico(dados) {
+        const emoteBruto = typeof dados.emote === "string" && dados.emote.trim() !== "" ? dados.emote : EMOJI_GG;
+        const emote = normalizarEmoteSintetico(emoteBruto);
+        if (emote === null)
+            return { ok: false, motivo: "emote-invalido", emote: "?", enviados: 0, conexoes: 0 };
+        if (!this.#injecaoProfundaAtiva() || !this.#hooksConfig.wsSend) {
+            return { ok: false, motivo: "ws-send-desligado", emote, enviados: 0, conexoes: 0 };
+        }
+        if (this.#cdp === null)
+            return { ok: false, motivo: "sem-conexao", emote, enviados: 0, conexoes: 0 };
+        const ultimo = this.#ultimoEmoteChat;
+        if (ultimo === null || ultimo.roomId === null || ultimo.roomId === "") {
+            return { ok: false, motivo: "sem-sala", emote, enviados: 0, conexoes: 0 };
+        }
+        // Allowlist derivada da observacao: topico/sourceId so valem se vieram do
+        // ultimo ChatMessage recebido ou de frames ChatMessage enviados pelo jogo.
+        const padraoTopico = /^chat:[A-Za-z0-9:_-]{1,100}$/;
+        const topicosPermitidos = new Set();
+        const fontesPermitidas = new Set();
+        if (padraoTopico.test(ultimo.topic))
+            topicosPermitidos.add(ultimo.topic);
+        for (const enviado of this.#wsEnviados) {
+            const eco = extrairEmoteChatWS(enviado.dados);
+            if (eco === null)
+                continue;
+            if (padraoTopico.test(eco.topic))
+                topicosPermitidos.add(eco.topic);
+            if (eco.sourceId !== "")
+                fontesPermitidas.add(eco.sourceId);
+        }
+        if (topicosPermitidos.size === 0)
+            return { ok: false, motivo: "sem-topico", emote, enviados: 0, conexoes: 0 };
+        let sourceId = this.#playerId;
+        if (sourceId !== null && sourceId !== "")
+            fontesPermitidas.add(sourceId);
+        if (sourceId === null) {
+            try {
+                const r = await this.#avaliar(montarExpressaoDescobrirSelfId(), true);
+                if (r.ok && typeof r.valor === "string" && /^[a-f0-9]{16,40}$/i.test(r.valor)) {
+                    sourceId = r.valor;
+                    this.#playerId = r.valor;
+                    fontesPermitidas.add(r.valor);
+                }
+            }
+            catch {
+                // sem selfId: segue para a recusa
+            }
+        }
+        if (sourceId === null || !fontesPermitidas.has(sourceId)) {
+            return { ok: false, motivo: "sem-self", emote, enviados: 0, conexoes: 0 };
+        }
+        const topic = ultimo.topic;
+        if (!topicosPermitidos.has(topic))
+            return { ok: false, motivo: "sem-topico", emote, enviados: 0, conexoes: 0 };
+        const frame = construirFrameEmoteSintetico({
+            emote,
+            sourceId,
+            roomId: ultimo.roomId,
+            topic,
+            contexto: ultimo.contexto,
+        });
+        if (frame === null)
+            return { ok: false, motivo: "invalido", emote, enviados: 0, conexoes: 0 };
+        let valor = null;
+        try {
+            valor = await this.#avaliarMundoPrincipal(montarExpressaoEnviarWsSintetico(frame));
+        }
+        catch {
+            valor = null;
+        }
+        return this.#resultadoEnvioWsNormalizado(valor, emote);
+    }
     /** Executa uma acao da central de controle local (dashboard). */
     async #acaoHub(acao, dados) {
         if (acao === "status")
@@ -5782,7 +6058,7 @@ class HostSteam {
             this.#log("geoclip-remove", { ok: r.ok, motivo: r.motivo });
             return { ...this.#statusHub(), geoclip: this.#statusGeoClipHub() };
         }
-        if (acao === "pausar" || acao === "retomar" || acao === "emoji") {
+        if (acao === "pausar" || acao === "retomar" || acao === "emoji" || acao === "ws-send") {
             const r = await this.#acaoPonte(acao, dados);
             this.#log("hub-acao", { acao, ok: r.ok === true, motivo: typeof r.motivo === "string" ? r.motivo : null });
             return r;
@@ -5803,6 +6079,10 @@ class HostSteam {
             patch = v.patch;
         }
         this.#aplicarPatchConfigHub(patch);
+        const injecaoPatch = patch.cfg?.injecao;
+        if (typeof injecaoPatch === "boolean") {
+            await this.#definirInjecaoAtiva(injecaoPatch, "hub", false);
+        }
         if (this.#cdp !== null) {
             await this.#sincronizarConfigCore();
             await this.#entregarAutoplayNoCore();
@@ -5819,6 +6099,7 @@ class HostSteam {
             play: this.#autoplayConfig.on,
             legit: this.#autoplayConfig.legit,
             lang: this.#lang,
+            injecao: this.#injecaoAtiva,
         });
         return this.#statusHub();
     }
@@ -5833,6 +6114,7 @@ class HostSteam {
                 autoplay: resumoAutoplay(this.#autoplayEstado, this.#autoplayConfig),
                 sessao: this.#sessaoHumana?.snapshot(new Date()) ?? null,
                 streamer: this.#streamerAtivo,
+                injecao: this.#injecaoAtiva,
             };
         }
         if (acao === "pausar" || acao === "retomar") {
@@ -5855,6 +6137,23 @@ class HostSteam {
             this.#salvarEstadoPersistido();
             await this.#entregarAutoplayNoCore();
             return { ok: true, pausado: this.#autoplayEstado.pausado, antes, fase: this.#autoplayEstado.fase };
+        }
+        if (acao === "ws-send") {
+            if (this.#encerrar)
+                return { ok: false, motivo: "encerrando" };
+            const r = await this.#enviarWsSintetico(dados);
+            this.#log("ponte-ws-send", {
+                ok: r.ok,
+                motivo: r.motivo,
+                emote: r.emote,
+                enviados: r.enviados,
+                conexoes: r.conexoes,
+                bytes: r.bytes ?? null,
+            });
+            await this.#entregarEventoHudNoCore(r.ok
+                ? { texto: `Emote ${r.emote} enviado via WS`, tom: "ok" }
+                : { texto: `ws-send recusado (${r.motivo})`, tom: "erro" });
+            return r;
         }
         if (acao === "emoji") {
             if (this.#encerrar)
@@ -6042,8 +6341,10 @@ class HostSteam {
             cacheDir: this.#cacheDir,
             logDir: this.#logDir,
             once: this.#once,
-            hooks: this.#hooksConfig.ativo && this.#hookTexto !== "",
+            injecao: this.#injecaoAtiva,
+            hooks: this.#injecaoProfundaAtiva(),
             hooksConfig: {
+                injecao: this.#injecaoAtiva,
                 fetch: this.#hooksConfig.fetch,
                 maps: this.#hooksConfig.maps,
                 mapsDirect: this.#mapsDirect,
@@ -6101,11 +6402,14 @@ class HostSteam {
                 this.#bindingSessoes.clear();
                 this.#hookSessoes.clear();
                 this.#hookBindingSessoes.clear();
+                this.#hookBootScripts.clear();
+                this.#hookInstalando.clear();
                 this.#limparFetchPausas();
                 this.#fetchMetas.clear();
                 this.#corposApiVistos.clear();
                 this.#framesWsVistos.clear();
                 this.#wsEnviados = [];
+                this.#ultimoEmoteChat = null;
                 this.#log("error", { onde: "cdp", motivo: "conexao fechada; reconectando" });
                 await this.#dormir(1000);
                 if (this.#encerrar)

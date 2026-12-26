@@ -37,6 +37,8 @@ function criarCaixa(opcoes: {
   fetch?: unknown;
   XMLHttpRequest?: unknown;
   google?: unknown;
+  /** Simula documento de pagina; sem ele os hooks tratam como worker (sem location). */
+  documento?: boolean;
 } = {}): Caixa {
   const payloads: string[] = [];
   const timers = new Map<number, () => void>();
@@ -57,6 +59,7 @@ function criarCaixa(opcoes: {
       timers.delete(id);
     },
   };
+  if (opcoes.documento === true) sandbox.document = {};
   sandbox.window = sandbox;
   sandbox.globalThis = sandbox;
   if (opcoes.WebSocket !== undefined) sandbox.WebSocket = opcoes.WebSocket;
@@ -109,6 +112,7 @@ class FakeWS {
   readonly listeners = new Map<string, Array<(ev: any) => void>>();
   readonly enviados: Array<unknown> = [];
   fechado = false;
+  readyState: number | undefined = undefined;
   constructor(url: string | URL, protocols?: unknown) {
     this.url = String(url);
     this.protocolos = protocols;
@@ -275,7 +279,7 @@ test("hooks: interpretarEventoHook valida pronto/pano e rejeita lixo", () => {
     assert.equal(pronto.config.fetch, false);
     assert.equal(pronto.config.maps, true);
     assert.equal(pronto.config.maxFrameChars, 262_144);
-    assert.deepEqual(pronto.recursos, { ws: true, fetch: false, xhr: false, maps: false, clones: false });
+    assert.deepEqual(pronto.recursos, { ws: true, fetch: false, xhr: false, maps: false, wsSend: false, clones: false });
   }
 
   const pano = interpretarEventoHook(
@@ -326,7 +330,7 @@ test("hooks bundle: boot instala WebSocket/fetch/XHR, emite pronto e e idempoten
   assert.equal(pronto.tipo, "pronto");
   assert.equal(pronto.versao, 1);
   assert.equal(pronto.origem, "host");
-  assert.deepEqual(pronto.recursos, { ws: true, fetch: true, xhr: true, maps: true, clones: false });
+  assert.deepEqual(pronto.recursos, { ws: true, fetch: true, xhr: true, maps: true, wsSend: true, clones: false });
   assert.deepEqual(pronto.config, {
     ws: true,
     fetch: true,
@@ -388,6 +392,151 @@ test("hooks bundle: WebSocket recebe frame com panoId/meta e encaminha pela bind
   assert.doesNotThrow(() => ws.emitir("message", { data: "lixo" }));
 });
 
+test("hooks bundle: enviarWs sintetico valida frame, respeita config/conexao e envia pelo socket aberto", () => {
+  const sourceId = "694dcd81ff30ac86252f544d";
+  const roomId = "6b2c7cdbe1623555aa3042fd";
+  const frame = JSON.stringify({
+    code: "ChatMessage",
+    topic: `chat:InGame:EmotesOnly:${roomId}`,
+    payload: JSON.stringify({
+      id: "abc12345",
+      payloadType: "Emote",
+      textPayload: ":gg:",
+      sourceId,
+      roomId,
+      context: "InGame",
+    }),
+  });
+  const caixa = criarCaixa({ WebSocket: FakeWS });
+  caixa.instalarBinding();
+  avaliar(caixa.sandbox, montarFonteBootHooks(HOOKS_BUNDLE, configHooksHost(), HOOK_BINDING, "host"));
+  const api = caixa.sandbox[HOOKS_MARCA];
+  assert.equal(typeof api.enviarWs, "function");
+
+  // Sem conexao observada.
+  assert.deepEqual(api.enviarWs(frame), { ok: false, motivo: "sem-conexao", enviados: 0, conexoes: 0 });
+
+  // Frames invalidos (tipo errado, JSON ruim, forma errada, ciclo).
+  const ciclo: Record<string, unknown> = {};
+  ciclo.self = ciclo;
+  for (const invalido of [
+    null,
+    undefined,
+    42,
+    true,
+    [],
+    "",
+    "nao json",
+    "{}",
+    '{"code":"ChatMessage","topic":"chat:x","payload":"{}"}',
+    frame.slice(0, 40),
+    ciclo,
+  ]) {
+    const r = api.enviarWs(invalido);
+    assert.equal(r.ok, false, `rejeita ${String(invalido).slice(0, 40)}`);
+    assert.equal(r.motivo, "invalido");
+    assert.equal(r.enviados, 0);
+  }
+
+  // Conexao aberta: envia string e objeto; nao anuncia o envio sintetico como evento ws.
+  const ws1 = new caixa.sandbox.WebSocket("wss://game-server.geoguessr.com/ws") as FakeWS;
+  const r1 = api.enviarWs(frame);
+  assert.equal(r1.ok, true);
+  assert.equal(r1.motivo, "enviado");
+  assert.equal(r1.enviados, 1);
+  assert.equal(r1.conexoes, 1);
+  assert.equal(r1.bytes, frame.length);
+  assert.deepEqual(ws1.enviados, [frame]);
+  const r2 = api.enviarWs(JSON.parse(frame));
+  assert.equal(r2.ok, true);
+  assert.deepEqual(ws1.enviados, [frame, frame]);
+  assert.equal(eventos(caixa).some((e) => e.tipo === "ws"), false, "envio sintetico nao vira evento de observacao");
+
+  // readyState 3 ou evento close tornam a conexao fechada.
+  ws1.readyState = 3;
+  assert.deepEqual(api.enviarWs(frame), { ok: false, motivo: "conexao-fechada", enviados: 0, conexoes: 1 });
+  ws1.readyState = 1;
+  ws1.emitir("close", {});
+  assert.equal(api.enviarWs(frame).motivo, "conexao-fechada");
+
+  // Entre varias conexoes, escolhe a ultima aberta e ignora a fechada.
+  const ws2 = new caixa.sandbox.WebSocket("wss://game-server.geoguessr.com/ws2") as FakeWS;
+  const ws3 = new caixa.sandbox.WebSocket("wss://game-server.geoguessr.com/ws3") as FakeWS;
+  ws3.readyState = 3;
+  const r3 = api.enviarWs(frame);
+  assert.equal(r3.ok, true);
+  assert.equal(r3.conexoes, 3);
+  assert.equal(ws2.enviados.length, 1);
+  assert.equal(ws3.enviados.length, 0);
+
+  // Conexao que nasce CONNECTING (readyState 0) so recebe depois do evento open.
+  class FakeWSConectando extends FakeWS {
+    override readyState: number | undefined = 0;
+  }
+  const caixaConn = criarCaixa({ WebSocket: FakeWSConectando });
+  caixaConn.instalarBinding();
+  avaliar(caixaConn.sandbox, montarFonteBootHooks(HOOKS_BUNDLE, configHooksHost(), HOOK_BINDING, "host"));
+  const apiConn = caixaConn.sandbox[HOOKS_MARCA];
+  const wsConn = new caixaConn.sandbox.WebSocket("wss://game-server.geoguessr.com/ws") as FakeWSConectando;
+  const rConn1 = apiConn.enviarWs(frame);
+  assert.equal(rConn1.ok, false);
+  assert.equal(rConn1.motivo, "conexao-fechada");
+  assert.equal(rConn1.conexoes, 1);
+  assert.equal(wsConn.enviados.length, 0);
+  wsConn.emitir("open", {});
+  const rConn2 = apiConn.enviarWs(frame);
+  assert.equal(rConn2.ok, true);
+  assert.equal(wsConn.enviados.length, 1, "apos open, conexao conectando recebe");
+
+  // Sem "gg" fora do formato: frame valido aceito apenas com emote :nome:.
+  const rEmoteRuim = api.enviarWs(
+    JSON.stringify({
+      code: "ChatMessage",
+      topic: "chat:InGame:EmotesOnly:r1",
+      payload: JSON.stringify({ payloadType: "Emote", textPayload: "gg", sourceId }),
+    }),
+  );
+  assert.equal(rEmoteRuim.ok, false);
+  assert.equal(rEmoteRuim.motivo, "invalido");
+
+  // wsSend desligado na config: recusa antes de olhar conexoes.
+  const caixaOff = criarCaixa({ WebSocket: FakeWS });
+  caixaOff.instalarBinding();
+  avaliar(
+    caixaOff.sandbox,
+    montarFonteBootHooks(HOOKS_BUNDLE, configHooksHost({ wsSend: false }), HOOK_BINDING, "host"),
+  );
+  const apiOff = caixaOff.sandbox[HOOKS_MARCA];
+  assert.deepEqual(apiOff.enviarWs(frame), { ok: false, motivo: "ws-send-desligado", enviados: 0, conexoes: 0 });
+  assert.equal(apiOff.recursos.wsSend, false);
+
+  // Erro do send original vira falha-envio (nunca lanca).
+  class FakeWSFalho extends FakeWS {
+    override send(_dados: unknown): void {
+      throw new Error("boom");
+    }
+  }
+  const caixaFalha = criarCaixa({ WebSocket: FakeWSFalho });
+  caixaFalha.instalarBinding();
+  avaliar(caixaFalha.sandbox, montarFonteBootHooks(HOOKS_BUNDLE, configHooksHost(), HOOK_BINDING, "host"));
+  new caixaFalha.sandbox.WebSocket("wss://game-server.geoguessr.com/ws");
+  assert.deepEqual(caixaFalha.sandbox[HOOKS_MARCA].enviarWs(frame), {
+    ok: false,
+    motivo: "falha-envio",
+    enviados: 0,
+    conexoes: 1,
+  });
+
+  // Registro de conexoes e limitado (MAX_WS_REGISTRO = 16).
+  const caixaCap = criarCaixa({ WebSocket: FakeWS });
+  caixaCap.instalarBinding();
+  avaliar(caixaCap.sandbox, montarFonteBootHooks(HOOKS_BUNDLE, configHooksHost(), HOOK_BINDING, "host"));
+  for (let i = 0; i < 20; i++) new caixaCap.sandbox.WebSocket(`wss://game-server.geoguessr.com/${i}`);
+  const rCap = caixaCap.sandbox[HOOKS_MARCA].enviarWs(frame);
+  assert.equal(rCap.ok, true);
+  assert.equal(rCap.conexoes, 16);
+});
+
 test("hooks bundle: fetch observa location-health (request body) e resposta de clone", async () => {
   const corpo = JSON.stringify({ panoId: CANONICO });
   let respostaClone = "{}";
@@ -421,6 +570,7 @@ test("hooks bundle: fetch observa location-health (request body) e resposta de c
     hostname: "openguessr.com",
     href: "https://openguessr.com/game",
     fetch: fetchFalso,
+    documento: true,
   });
   caixaClone.instalarBinding();
   respostaClone = JSON.stringify({ game: { panorama: { panoId: CANONICO2 } } });
@@ -468,7 +618,7 @@ test("hooks bundle: flags desligam fetch/XHR e clones; fila de binding e limitad
   const ev = eventos(caixa);
   assert.equal(ev.length, 1);
   assert.equal(ev[0]?.tipo, "pronto");
-  assert.deepEqual(ev[0]?.recursos, { ws: true, fetch: false, xhr: false, maps: true, clones: false });
+  assert.deepEqual(ev[0]?.recursos, { ws: true, fetch: false, xhr: false, maps: true, wsSend: false, clones: false });
   assert.equal((ev[0]?.config as any)?.fetch, false);
   assert.equal((ev[0]?.config as any)?.wsSend, false);
   assert.equal(caixa.timers.size, 0);
@@ -584,7 +734,7 @@ test("hooks bundle: fetch/XHR de API do jogo emitem api (url sem query/token) e 
     }
     return new Response("no", { status: 404 });
   };
-  const caixa = criarCaixa({ fetch: fetchFalso });
+  const caixa = criarCaixa({ fetch: fetchFalso, documento: true });
   caixa.instalarBinding();
   avaliar(caixa.sandbox, montarFonteBootHooks(HOOKS_BUNDLE, configHooksHost(), HOOK_BINDING, "host"));
 
@@ -616,7 +766,7 @@ test("hooks bundle: fetch/XHR de API do jogo emitem api (url sem query/token) e 
   assert.equal(eventos(caixa).filter((e) => e.tipo === "api").length, 1);
 
   // XHR: resposta da API de jogo gera api + pano.
-  const caixaXhr = criarCaixa({ XMLHttpRequest: FakeXHR });
+  const caixaXhr = criarCaixa({ XMLHttpRequest: FakeXHR, documento: true });
   caixaXhr.instalarBinding();
   avaliar(caixaXhr.sandbox, montarFonteBootHooks(HOOKS_BUNDLE, configHooksHost(), HOOK_BINDING, "host"));
   const xhr = new caixaXhr.sandbox.XMLHttpRequest() as FakeXHR & { status?: number };

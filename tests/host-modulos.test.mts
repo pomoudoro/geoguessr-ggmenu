@@ -37,7 +37,7 @@ import {
 } from "../src/host/node-cdp/bridge.js";
 import { MAX_SNAPSHOTS_PADRAO, nomeArquivoSnapshot, podarSnapshots, salvarSnapshot } from "../src/host/node-cdp/snapshots.js";
 import { montarExpressaoAplicarConfigAuto, montarExpressaoCliqueDom, montarExpressaoVisibilidade } from "../src/host/node-cdp/parse.js";
-import { parseArgsHost } from "../src/host/node-cdp/cli.js";
+import { parseArgsHost, USO_HOST } from "../src/host/node-cdp/cli.js";
 
 function tempDir(t: TestContext, prefixo = "gg-mod-"): string {
   const dir = mkdtempSync(join(tmpdir(), prefixo));
@@ -301,6 +301,7 @@ test("hub: allow-list, validacao pura e patch de config estrito", () => {
     "retomar",
     "config",
     "emoji",
+    "ws-send",
     "update-check",
     "update-instalar",
     "update-rollback",
@@ -343,7 +344,7 @@ test("hub: allow-list, validacao pura e patch de config estrito", () => {
     human: { on: true, perfil: "nmpz" },
     custom: { on: true, mode: "gg", chance: 100, cooldown_s: 5 },
     auto: { pin: true, submit: false, only_move: true, delay: 3000, jitter: 0 },
-    cfg: { lang: "en", streamer: true },
+    cfg: { lang: "en", streamer: true, injecao: false },
     lixo: 1,
   });
   assert.equal(ok.ok, true);
@@ -354,6 +355,7 @@ test("hub: allow-list, validacao pura e patch de config estrito", () => {
     assert.equal(ok.patch.custom?.mode, "gg");
     assert.equal(ok.patch.auto?.delay, 3000);
     assert.equal(ok.patch.cfg?.lang, "en");
+    assert.equal(ok.patch.cfg?.injecao, false);
   }
   assert.equal(validarPatchConfigHub({ preset: "outro" }).ok, false);
   assert.equal(validarPatchConfigHub({ play: "x" }).ok, false);
@@ -375,6 +377,9 @@ test("hub: allow-list, validacao pura e patch de config estrito", () => {
   assert.equal(validarPatchConfigHub({ cfg: { lang: "de" } }).ok, true);
   assert.equal(validarPatchConfigHub({ cfg: { lang: "it" } }).ok, false);
   assert.equal(validarPatchConfigHub({ cfg: { streamer: 1 } }).ok, false);
+  assert.equal(validarPatchConfigHub({ cfg: { injecao: true } }).ok, true);
+  assert.equal(validarPatchConfigHub({ cfg: { injecao: false } }).ok, true);
+  assert.equal(validarPatchConfigHub({ cfg: { injecao: "false" } }).ok, false);
   // Preset competitivo (opt-in) e modo de fila ranqueada aceitos pelo hub.
   const comp = validarPatchConfigHub({ preset: "competitive" });
   assert.equal(comp.ok, true);
@@ -410,6 +415,12 @@ test("hub: dashboard POST /api/hub executa acoes com token/rate limit e HTML tem
   const html = await (await fetch(srv.url)).text();
   assert.match(html, /id="hub"/);
   assert.match(html, /\/api\/hub/);
+  assert.match(html, /id="hubWsEmote"/);
+  assert.match(html, /id="hubEnviarWs"/);
+  assert.ok(html.includes('hub("ws-send"'), "botao ws-send chama a acao do hub");
+  assert.match(html, /id="hubEmote"/);
+  assert.match(html, /data-hub-campo="injecao"/);
+  assert.match(html, /injecao: val\("injecao"\) === true/);
 
   assert.equal((await fetch(`${srv.url}api/hub`)).status, 405);
   const semToken = await fetch(`${srv.url}api/hub`, { method: "POST", headers: { "content-type": "application/json" }, body: '{"acao":"status"}' });
@@ -523,9 +534,10 @@ test("webhook: validacao de URL e POST JSON com sucesso, HTTP ruim, erro de rede
 // --- bridge -----------------------------------------------------------------
 
 test("ponte: allow-list, rate limit, token e validacao pura", () => {
-  assert.deepEqual([...ACOES_PONTE], ["emoji", "pausar", "retomar", "status"]);
+  assert.deepEqual([...ACOES_PONTE], ["emoji", "ws-send", "pausar", "retomar", "status"]);
   assert.equal(LIMITE_CORPO_PONTE_BYTES, 4096);
   assert.equal(acaoPonteValida("emoji"), true);
+  assert.equal(acaoPonteValida("ws-send"), true);
   assert.equal(acaoPonteValida("exec"), false);
   assert.equal(acaoPonteValida(1), false);
 
@@ -710,6 +722,14 @@ test("parse: expressoes de clique DOM, visibilidade e cfg streamer", () => {
     { streamer: true },
   );
   assert.match(cfg, /cfg: \{"streamer":true\}/);
+  const cfgInj = montarExpressaoAplicarConfigAuto(
+    { pin: false, submit: false, only_move: true, delay: 400, jitter: 120 },
+    undefined,
+    undefined,
+    undefined,
+    { streamer: false, lang: "pt", injecao: false },
+  );
+  assert.match(cfgInj, /"injecao":false/);
   const semCfg = montarExpressaoAplicarConfigAuto({ pin: false, submit: false, only_move: true, delay: 400, jitter: 120 });
   assert.doesNotMatch(semCfg, /"cfg"/);
 });
@@ -727,6 +747,7 @@ test("cli host: flags novas de streamer, webhook, ponte, dashboard, snapshots e 
   assert.equal(padrao.args.dashboardPort, 0);
   assert.equal(padrao.args.snapshots, false);
   assert.equal(padrao.args.dataDir, "data");
+  assert.equal(padrao.args.injecao, true);
 
   const cheio = parseArgsHost([
     "--streamer",
@@ -747,12 +768,17 @@ test("cli host: flags novas de streamer, webhook, ponte, dashboard, snapshots e 
   assert.equal(cheio.args.snapshots, true);
   assert.equal(cheio.args.dataDir, "data-teste");
 
-  const desliga = parseArgsHost(["--streamer", "--no-streamer", "--snapshots", "--no-snapshots"]);
+  const desliga = parseArgsHost(["--streamer", "--no-streamer", "--snapshots", "--no-snapshots", "--no-injecao", "--injecao"]);
   assert.equal(desliga.ok, true);
   if (desliga.ok) {
     assert.equal(desliga.args.streamer, false);
     assert.equal(desliga.args.snapshots, false);
+    assert.equal(desliga.args.injecao, true, "ultima flag vence");
   }
+  const semInjecao = parseArgsHost(["--no-injecao"]);
+  assert.equal(semInjecao.ok, true);
+  if (semInjecao.ok) assert.equal(semInjecao.args.injecao, false);
+  assert.match(USO_HOST, /--injecao \/ --no-injecao/);
   const erros: string[][] = [
     ["--webhook-url", "ftp://x"],
     ["--webhook-url"],

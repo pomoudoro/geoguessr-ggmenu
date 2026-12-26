@@ -12,7 +12,7 @@
 
 > **100% keyless** · sem API key · sem injeção · sem telemetria · zero admin · **PT/EN** · [English README](README.en.md)
 
-| `329` testes unitários | `Node 24.15.0` portátil embutido | `Steam` app 3478870 | `Chrome/Edge` ≥ 116 |
+| `395` testes unitários | `Node 24.15.0` portátil embutido | `Steam` app 3478870 | `Chrome/Edge` ≥ 116 |
 |---|---|---|---|
 | `node:test`, 0 fail | `node\node.exe` verificado por SHA-256 | host CDP + Core | extensão MV3 |
 
@@ -86,16 +86,17 @@ Em qualquer opção, a dica de primeira sessão aparece no HUD por ~10 s (`RShif
 - **5 idiomas + Meta**: dicionário central (`src/core/i18n.ts` + catálogos ES/FR/DE), seletor de idioma no cabeçalho do painel (`cfg.lang`, padrão `pt`) e `--lang pt|en|es|fr|de` no host, HUD/presets/diagnóstico/onboarding traduzidos e aba **META** com 42 países (tiers S/A/B/C, placas, direção, paisagem, bollards, linhas e dica) e busca local.
 - **Onboarding e launcher (Etapa 5)**: wizard de primeira execução em 3 cartões (boas-vindas/atalhos, detecção de Steam/jogo, atualização + helper da extensão) persistido em `gg_core_onboarding_v1`; o iniciador detecta Steam/jogo via registry + `libraryfolders.vdf`, abre o Steam se estiver fechado, mostra aviso de atualização (cache local + GitHub, `-SemUpdate` desliga), roda ícone de bandeja com menu (painel, logs, helper da extensão, encerrar; `-SemTray` desliga) e o helper `extensao.bat` valida hashes, abre a pasta, copia o caminho e abre `edge://extensions`/`chrome://extensions`.
 - **Extensão também nos clones open-source**: o main hook detecta `panoId` em OpenGuessr, WorldGuessr, FreeGuessr e Geotastic (URLs de tile/embed/wrapper, JSON de WS/API, DOM e recursos, sem rede e sem copiar API key de URL); bridge e service worker continuam keyless e origin-agnósticos.
+- **Hooks de main world e injeção profunda opcional (S-tier)**: boot script em todas as frames/workers (`--hooks`), `Fetch.enable` com allowlist explícita e fail-safe (`--fetch-intercept`), instrumentação `google.maps` com modo direto opt-in (`--maps-hook`, `--maps-direct`), envio sintético pelo WS do jogo (`--ws-send`, ações `ChatMessage`/`Emote` validadas por allowlist observada, com feedback transitório no HUD) e `ws-send` também no hub/ponte/extensão. O controle **Injeção profunda** (`cfg.injecao`, padrão ligado) na aba CFG, o checkbox do hub, `--injecao/--no-injecao` e `-SemInjecao` no iniciador desligam em runtime (ou já no boot) hooks/Fetch/ws-send sem parar overlay, auto-pin, resolução keyless, onboarding nem o fallback DOM; religar reinstala hooks/Fetch nas sessões ativas.
 - **Modo streamer e kill switch**: `--streamer` esconde HUD/painel/dica; `F9` derruba o overlay e para a operação na hora.
 - **Distribuição verificável**: ZIP determinístico com `ARQUIVOS.sha256` e instalador `.exe` com payload cifrado em **AES-256-CBC + HMAC-SHA256** (PBKDF2-HMAC-SHA256, 100 mil iterações), decifrado só em memória após validar o HMAC; os hashes do ZIP e do `.exe` acompanham os anexos da release.
-- **Qualidade**: 380 testes unitários (`node:test`, 379 pass + 1 opcional skipped), builds TypeScript/esbuild, CI no GitHub Actions (testes, builds, paridade `core.js`, guarda keyless/browser-safe), validação do menu e verificação ao vivo registrada em [docs/TESTES.md](docs/TESTES.md).
+- **Qualidade**: 395 testes unitários (`node:test`, 394 pass + 1 opcional skipped), builds TypeScript/esbuild, CI no GitHub Actions (testes, builds, paridade `core.js`, guarda keyless/browser-safe), validação do menu e verificação ao vivo registrada em [docs/TESTES.md](docs/TESTES.md).
 
 ---
 
 ## O que faz
 
 - **HUD do pano**: mostra ID do pano, rodada, país, coordenadas, distância até o palpite, fonte e tempo de resolução (linha 1/2 no canto superior esquerdo).
-- **Painel GG (RShift)**: visual escuro “slate glass” com presets em cartões (**Legit**, **Auto-pin**, **Autoplay solo**, **Competitivo**) com subtítulo e marca de ativo, seletor de idioma **PT/EN/ES/FR/DE** no cabeçalho, cabeçalho com estado real + **Pausar/Retomar** + kill switch, 5 blocos (Resolver / AUTO / Humanizer / Autoplay / CUSTOM) com switches e agrupamento básico/Avançado. Sem “Avançado” ficam 15 controles essenciais (inclui Marcador, Linha do palpite, Distância, Zoom e Estilo do mapa) e 7 abas (com **META**); “Avançado” revela os 46 controles (42 editáveis + 4 botões) e as 9 abas (`DIAG`/`CFG`) — preferências salvas em `localStorage` (`gg_core_cfg_v1`).
+- **Painel GG (RShift)**: visual escuro “slate glass” com presets em cartões (**Legit**, **Auto-pin**, **Autoplay solo**, **Competitivo**) com subtítulo e marca de ativo, seletor de idioma **PT/EN/ES/FR/DE** no cabeçalho, cabeçalho com estado real + **Pausar/Retomar** + kill switch, 5 blocos (Resolver / AUTO / Humanizer / Autoplay / CUSTOM) com switches e agrupamento básico/Avançado. Sem “Avançado” ficam 15 controles essenciais (inclui Marcador, Linha do palpite, Distância, Zoom e Estilo do mapa) e 7 abas (com **META**); “Avançado” revela os 59 controles (55 editáveis + 4 botões) e as 9 abas (`DIAG`/`CFG`) — preferências salvas em `localStorage` (`gg_core_cfg_v1`).
 - **Idiomas PT/EN/ES/FR/DE**: tudo no painel, HUD, presets, tooltips, onboarding e diagnóstico pode ser exibido em português (padrão), inglês, espanhol, francês ou alemão pelo seletor no cabeçalho (`cfg.lang`) ou por `--lang`; dados e ids existentes não mudam.
 - **Meta (tier list)**: aba **META** com 42 países em tiers **S/A/B/C**, placas, lado de direção, paisagem, bollards, linhas de estrada e dica; busca local em PT ou EN (sem acentos, por qualquer campo) e filtro por tier, sem rede.
 - **Resolver keyless**: descobre país e coordenadas aproximadas do pano atual pela rota pública `GetMetadata` (sem API key). Se a rota B esgotar os retries, o resolver tenta uma vez a rota C keyless (`GetMetadata` em `/photometa/v1`, `rota: "b"|"c"` no log) e grava o acerto no cache (`fonte:"keyless-rpc"`, confiança 0.9, replay offline nos testes). Fonte de rede: `keyless-rpc`; existe também a fonte `manual`. Cache local por `panoId` com TTL configurável, fallback de cache expirado com confiança ×0.5, retry com backoff+jitter para `UPSTREAM`/`TIMEOUT`, single-flight por `panoId` e log de status/motivo.
@@ -124,7 +125,7 @@ Em qualquer opção, a dica de primeira sessão aparece no HUD por ~10 s (`RShif
 | **No Move / NMPZ** | `-NoMove` / `-NMPZ` ou `--human-profile nomove\|nmpz --no-auto-only-move` | Implementado e coberto por testes unitários + `-DryRun`; **não exercitado ao vivo** |
 | **Modo legit** | `-AutoLegit` / `--autoplay-legit` / controle `play.legit` | Implementado e coberto por testes unitários + `-DryRun`; **não exercitado ao vivo** (conta restrita em Multiplayer até 31/12/2026) |
 | **i18n PT/EN, aba META e hub local (v1.2.0)** | Seletor de idioma no painel (`cfg.lang`), 42 países na aba META, `POST /api/hub` + central no dashboard | Implementados e cobertos por testes unitários/HTTP (262 testes); verificação ao vivo conforme disponibilidade |
-| **Etapa 5 (PT/EN/ES/FR/DE, onboarding 3 cartões, tray, preset Competitivo, extensão clones)** | Seletor de idioma / `--lang`, wizard `gg_core_onboarding_v1`, iniciador com autodetecção/tray/aviso de update, preset `competitive` com confirmação, adapters OpenGuessr/WorldGuessr/FreeGuessr/Geotastic | Implementados e cobertos por testes unitários/estáticos (380 testes); **Competitive ao vivo bloqueado por assinatura**; clones sem validação ao vivo (sem conta/acesso); resumo da sessão em [docs/TESTES.md](docs/TESTES.md) §15 |
+| **Etapa 5 (PT/EN/ES/FR/DE, onboarding 3 cartões, tray, preset Competitivo, extensão clones)** | Seletor de idioma / `--lang`, wizard `gg_core_onboarding_v1`, iniciador com autodetecção/tray/aviso de update, preset `competitive` com confirmação, adapters OpenGuessr/WorldGuessr/FreeGuessr/Geotastic | Implementados e cobertos por testes unitários/estáticos (395 testes); **Competitive ao vivo bloqueado por assinatura**; clones sem validação ao vivo (sem conta/acesso); resumo da sessão em [docs/TESTES.md](docs/TESTES.md) §15 |
 | **Kill switch (F9)** | `matar()` no Core | Implementado e coberto por testes unitários; **exercitado ao vivo em 24/12/2026** (CDP F9 no desafio diário: `#gg-core-root` removido, `root:false`) |
 | **Linux / macOS** | Apenas o host Node e o Core são portáteis; os instaladores `.bat`/`.ps1` são só para Windows | Não testado fora do Windows |
 
@@ -257,6 +258,7 @@ Flags extras do `.ps1`:
 - `-Team`: fila Quickplay Team Duels 2v2 (implica `-Auto` com `--autoplay-mode team`).
 - `-Daily`: autoplay do Daily Challenge grátis (implica `-Auto` com `--autoplay-mode daily`; para ao concluir).
 - `-NoMove` / `-NMPZ`: adapta o Auto-pin para rodadas sem movimento (desliga `only_move` e usa `--human-profile nomove|nmpz`; some com `-Auto`/`-AutoLegit`/`-Team` para incluir a fila).
+- `-SemInjecao`: desliga a injeção profunda (hooks/WS/maps/Fetch/ws-send) já no boot, repassando `--no-injecao`; overlay, auto-pin, resolução keyless e onboarding continuam funcionando.
 - Flags extras depois das opções são repassadas ao host, ex.: `iniciar-steam.bat -Auto --autoplay-cooldown-s 20 --autoplay-max-hour 10`.
 
 O `iniciar-steam.ps1`:
@@ -347,7 +349,7 @@ Teclas seguradas não repetem a ação; keybinds inválidas ou reservadas (`F3`,
 - **Barra de presets** (topo do painel): **Legit** (padrão / `-SomenteOverlay`; overlay, HUD e mini-mapa — você marca e confirma o palpite, sem auto-pin, humanizer, autoplay ou emojis), **Auto-pin** (`-AutoPin`; overlay + auto-pin + GUESS + humanizer auto, sem autoplay), **Autoplay solo** (`-Auto` / `iniciar-steam-auto.bat`; Auto-pin + fila Quickplay solo 6/h, cooldown 10 s, para após 3 derrotas + emojis CUSTOM) e **Competitivo** (opt-in com confirmação no hub: ativa auto-pin + humanizer + fila `play.mode=competitive`, requeue, 3/h, cooldown 60 s, para após 3 derrotas, sem legit/emojis; exige assinatura Unlimited/Elite). O preset ativo fica destacado; ajustes de automação/emojis fora do preset (ou `play.mode=team`, `play.legit*`) viram “Personalizado” — ajustes de mapa, exibição e atalhos não descaracterizam o preset.
 - **Cabeçalho**: mostra o estado real — `Aguardando pano`, `Resolvendo pano`, `Pano resolvido`, `Erro no pano`, `Pausado (F7)` ou `Parado: <motivo>` (`limite-hora`, `sequencia-derrotas`, `requeue-desligado`, `rejoin-falhou`, `tela-desconhecida`, `modo-ranked`, `modo-nao-suportado`, `kill switch`) — e o botão **Pausar/Retomar** (mesmo efeito do F7). Com `--autoplay`, o host envia o resumo do Autoplay ao Core a cada tick.
 - **5 blocos**: **Resolver** (abas LOCATOR + MAPA), **AUTO**, **Humanizer** (aba HUMAN), **Autoplay** (aba PLAY) e **CUSTOM** (aba CUSTOM). Sem “Avançado”, cada bloco mostra só os controles essenciais: Resolver pano, HUD do pano, Marcador, Linha do palpite, Distância, Zoom, Estilo, Marcar palpite, Enviar palpite, Humanizer, Perfil, Autoplay Quickplay, Modo, Reagir no chat e Modo dos emojis (15 no total). O painel usa cartões de preset com subtítulo/descrição, switches no lugar de checkboxes, resumo estruturado da última resolução (coordenadas, país, onde, confiança, palpite/distância, latência e pano), cartões de estatísticas do Autoplay, HUD/dica refinados e botão de kill switch como ícone de power.
-- **Avançado** (checkbox na barra de presets): revela o restante dos controles (46 no total) e as abas **DIAG** e **CFG**.
+- **Avançado** (checkbox na barra de presets): revela o restante dos controles (59 no total: 55 editáveis + 4 botões) e as abas **DIAG** e **CFG**.
 - Todo controle tem tooltip; **Enviar palpite** exibe o rótulo explícito “clica GUESS automaticamente”.
 - **DIAG** ganhou o botão **Copiar diagnóstico** (versão, config efetiva, estado do Autoplay e últimos erros); frames de rede, inspecionar seletores, exportar JSONL e o restante ficam no modo Avançado.
 - **Onboarding**: na primeira sessão o HUD mostra por ~10 s a dica `RShift painel · F7 pausa · F9 desliga` (chave `gg_core_dica_v1`) e o painel abre o **wizard de 3 cartões** (boas-vindas/atalhos, Steam/jogo detectados pelo host, atualização + helper da extensão), persistido em `gg_core_onboarding_v1`; o cartão de atualização só mostra “sem atualização” quando o host confirmou a consulta e aceita `statusUpdate="erro"` quando está offline/sem host.
@@ -363,7 +365,7 @@ Teclas seguradas não repetem a ação; keybinds inválidas ou reservadas (`F3`,
 
 Duas linhas no canto superior esquerdo: `PANO <id> · RODADA <n>/<total> · PAÍS <código>` e `<lat>, <lng> · <fonte> · <latência> ms · conf <0..1>`; quando há palpite, mostra também a distância. Na primeira sessão, uma terceira linha exibe por ~10 s a dica `RShift painel · F7 pausa · F9 desliga`.
 
-### Abas do painel (9 abas, 46 controles)
+### Abas do painel (9 abas, 59 controles)
 
 | Aba | O que tem |
 |---|---|
@@ -375,13 +377,13 @@ Duas linhas no canto superior esquerdo: `PANO <id> · RODADA <n>/<total> · PAÍ
 | **CUSTOM** | Reagir no chat (emojis), Modo (`espelhar`/`gg`/`aleatório`), Chance (0–100%) e Cooldown (5–120 s). |
 | **META** | Tier list de 42 países em tiers S/A/B/C com placas, direção, paisagem, bollards, linhas de estrada e dica; busca local PT/EN e filtro por tier. |
 | **DIAG** | Copiar diagnóstico (versão, config efetiva, autoplay, últimos erros); frames de rede, exportar log, inspecionar seletores e versão do app (no modo Avançado). |
-| **CFG** | Atalho do menu, Atalho de kill switch, Suprimir exceção, Resetar preferências. O idioma fica no seletor do cabeçalho (`cfg.lang`). |
+| **CFG** | Atalho do menu, Atalho de kill switch, Suprimir exceção, Injeção profunda (`cfg.injecao`, padrão ligado), Resetar preferências. O idioma fica no seletor do cabeçalho (`cfg.lang`). |
 
 ### Dashboard local e hub
 
 Com `--dashboard-port 8765`, `http://127.0.0.1:8765/` (e `/api/dados`) mostra o dashboard em HTML inline (sem dependências externas): 8 KPIs (rodadas, score médio, distância média, partidas, vitórias, winrate, emojis enviados/recebidos e água evitada), heatmap de cliques no mapa (Web Mercator), desempenho por país, distribuição de urgência, tempo de palpite, autoplay (V/D/E, winrate, partidas e paradas recentes), cliques no mapa (total/água/ajustados e últimos cliques), tabela de rodadas com badges e a **Central de controle** (hub). A página também é gravada em `data/dashboard.html`.
 
-**Central de controle (hub)**: card no topo do dashboard com botões **Autoplay on/off**, **Pausar**, **Retomar**, seletor de preset (`legit`/`auto-pin`/`autoplay-solo`/`competitive` com confirmação), campos de modo/legit/humanizer/emojis/streamer/idioma, envio de emoji e status/logs recentes. Ela fala com `POST /api/hub` no próprio servidor do dashboard:
+**Central de controle (hub)**: card no topo do dashboard com botões **Autoplay on/off**, **Pausar**, **Retomar**, seletor de preset (`legit`/`auto-pin`/`autoplay-solo`/`competitive` com confirmação), campos de modo/legit/humanizer/emojis/streamer/idioma/injeção profunda, envio de emoji e status/logs recentes. Ela fala com `POST /api/hub` no próprio servidor do dashboard:
 
 ```text
 POST /api/hub        corpo JSON {"acao": "...", ...}  (<= 4 KB)
@@ -510,7 +512,8 @@ Estados e decisões aparecem em `data/logs/autoplay-*.jsonl`.
 | `--duration-ms <n>` | `0` | Duração máxima do host (0 = até Ctrl+C) |
 | `--connect-timeout-ms <n>` | `15000` | Espera pelo CDP |
 | `--once` | desligado | Encerra após entregar 1 pano resolvido |
-| `--hooks` / `--no-hooks` | ligado | Hooks de main world via `Runtime.addBinding` + boot script em todas as frames/workers do jogo (WebSocket, fetch/XHR) |
+| `--injecao` / `--no-injecao` | ligado | Injeção profunda: desliga/liga hooks de main world, `Fetch.enable`, `google.maps` e `ws-send` (também controlável em runtime por `cfg.injecao` na aba CFG, checkbox do hub e `-SemInjecao`); overlay, auto-pin, resolução keyless, onboarding e fallback DOM continuam |
+| `--hooks` / `--no-hooks` | ligado | Hooks de main world via `Runtime.addBinding` + boot script em todas as frames/workers do jogo (WebSocket, fetch/XHR); exige `--injecao` ligado |
 | `--fetch-intercept` / `--no-fetch-intercept` | ligado | Observa respostas fetch/XHR da API do jogo (hooks) e via `Fetch.enable` CDP (allowlist de hosts/rotas do jogo, clones e metadados do Maps; nunca `*`); metadados lat/lng/país capturados têm prioridade sobre o Resolver |
 | `--fetch-block-telemetry` / `--no-fetch-block-telemetry` | desligado | Bloqueia endpoints conhecidos de telemetria/analytics via `Fetch.failRequest` (nunca bloqueia jogo, clones ou metadados do Maps) |
 | `--fetch-block-scripts` / `--no-fetch-block-scripts` | desligado | Bloqueia scripts de anúncio/tracker de terceiros via `Fetch.failRequest` |
@@ -520,7 +523,7 @@ Estados e decisões aparecem em `data/logs/autoplay-*.jsonl`.
 | `--fetch-timeout-ms <n>` | `2500` | Timeout de fail-safe (200–30000 ms) para auto-continuar qualquer pausa do `Fetch.enable` |
 | `--maps-hook` / `--no-maps-hook` | ligado | Instrumenta `google.maps`/StreetView no boot e expõe `__GG_MAPS__` (projeção latLng↔pixel, yaw/pitch/zoom, links do pano, setas); eventos `mapa` (pano/links/pov/centro) alimentam o host |
 | `--maps-direct` / `--no-maps-direct` | desligado | Opt-in: usa `__GG_MAPS__` no preparo AUTO (projeção direta, gestos de câmera/mini-mapa e setas); sem API ou com resposta inválida cai silenciosamente para o caminho DOM/calibração (log `maps-direto` só na transição) |
-| `--ws-send` / `--no-ws-send` | ligado | Permite envio sintético pelo WebSocket do jogo (ações validadas) |
+| `--ws-send` / `--no-ws-send` | ligado | Permite envio sintético pelo WebSocket do jogo (`ChatMessage`/`Emote` com allowlist derivada dos frames observados, limite de tamanho e feedback transitório no HUD; exposto no hub, na ponte e na extensão) |
 | `--onde` / `--no-onde` | `--no-onde` nos iniciadores | Rótulo do Google Maps no HUD (o `--onde` usa um Chrome auxiliar; o iniciador padrão usa `--no-onde`) |
 | `--chrome <exe>` / `--maps-port <n>` / `--onde-timeout-ms <n>` | — | Opções do modo `--onde` |
 | `--auto-pin` / `--no-auto-pin` | desligado | Arma o AUTO-PIN no Core |
@@ -565,7 +568,7 @@ Códigos de saída do host: `0` encerramento gracioso (inclui flag de parada/`--
 
 Resumo (detalhes, horários, contagens e limitações em [docs/TESTES.md](docs/TESTES.md)):
 
-- **Testes unitários**: `npm test` → **380 testes, 379 pass, 0 fail, 1 opcional** (o teste de inferência real do GeoCLIP roda com `GG_GEOCLIP_DIR` apontando para o pacote; sem a variável fica skipped). Inclui `tests/core.test.mts`, `tests/features.test.mts`, `tests/i18n-meta.test.mts`, `tests/host-cdp.test.mts`, `tests/host-modulos.test.mts`, `tests/resolver.test.mts`, `tests/etapa2.test.mts`, `tests/ocr.test.mts`, `tests/geoclip.test.mts`, `tests/pistas.test.mts`, `tests/extension-adapters.test.mts`, `tests/hooks.test.mts`, `tests/hooks-host.test.mts`, `tests/fetch-intercept.test.mts` e `tests/launchers.test.mts`; o OCR real também roda contra `dist/ocr/` + fixture `tests/fixtures/ocr-sample.png`. A validação ao vivo da Etapa 5 fica em [docs/TESTES.md](docs/TESTES.md) §15 e a das Fases S-tier em §18–§20.
+- **Testes unitários**: `npm test` → **395 testes, 394 pass, 0 fail, 1 opcional** (o teste de inferência real do GeoCLIP roda com `GG_GEOCLIP_DIR` apontando para o pacote; sem a variável fica skipped). Inclui `tests/core.test.mts`, `tests/features.test.mts`, `tests/i18n-meta.test.mts`, `tests/host-cdp.test.mts`, `tests/host-modulos.test.mts`, `tests/resolver.test.mts`, `tests/etapa2.test.mts`, `tests/ocr.test.mts`, `tests/geoclip.test.mts`, `tests/pistas.test.mts`, `tests/extension-adapters.test.mts`, `tests/hooks.test.mts`, `tests/hooks-host.test.mts`, `tests/fetch-intercept.test.mts` e `tests/launchers.test.mts`; o OCR real também roda contra `dist/ocr/` + fixture `tests/fixtures/ocr-sample.png`. A validação ao vivo da Etapa 5 fica em [docs/TESTES.md](docs/TESTES.md) §15 e a das Fases S-tier em §18–§21.
 - **i18n PT/EN, aba META, hub local e single-flight do Resolver (v1.2.0)**: cobertos por testes unitários e HTTP (validação de token/rate limit/corpo, allow-list, patch estrito, endpoints do dashboard e HTML da central), além dos 288 testes no total.
 - **Modo legit e perfis Team/No Move/NMPZ (2026-12-24)**: implementados e cobertos por testes unitários e `-DryRun` do iniciador; a verificação ao vivo ficou bloqueada pela restrição da conta em Multiplayer até 31/12/2026 (Quickplay/Competitive exigem conta liberada/assinatura), então o ciclo real desses modos ainda não foi observado em partida.
 - **Validação do menu**: `npm run validate:menu` → OK (artefatos de auditoria do plano de desenvolvimento; fora do pacote).
@@ -697,7 +700,7 @@ npm ci                                # instala devDependencies (esbuild, typesc
 npm run build                         # tsc -> dist/host, dist/resolver, dist/core (modulos)
 npm run build:core                    # esbuild -> dist/core/core.js (bundle IIFE)
 npm run build:ext                     # esbuild -> extension/dist/* + build-manifest.json (copia core.js)
-npm test                              # build:test + node --test (380 testes)
+npm test                              # build:test + node --test (395 testes)
 npm run empacotar                     # baixa/verifica Node portatil + staging limpo + release/geoguessr-menu-v<versao>.zip deterministico
 npm run build:installer               # empacota de novo + gera release/geoguessr-menu-v<versao>-setup.exe (payload AES-256 + HMAC-SHA256)
 ```

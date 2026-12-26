@@ -4,7 +4,7 @@
  * e rate limit por minuto. Loga cada chamada via `aoLog`.
  */
 import { createServer } from "node:http";
-export const ACOES_PONTE = ["emoji", "pausar", "retomar", "status"];
+export const ACOES_PONTE = ["emoji", "ws-send", "pausar", "retomar", "status"];
 export const LIMITE_CORPO_PONTE_BYTES = 4096;
 export const LIMITE_PONTE_POR_MINUTO_PADRAO = 30;
 export function acaoPonteValida(v) {

@@ -228,6 +228,39 @@
     if (modo !== null) meta.modo = modo;
     return meta;
   }
+  function tentarJsonObj(v) {
+    if (typeof v !== "string") return v;
+    const t = v.trim();
+    if (t === "" || t[0] !== "{" && t[0] !== "[") return v;
+    try {
+      return JSON.parse(t);
+    } catch {
+      return v;
+    }
+  }
+  var REGEX_EMOTE_CHAT = /^:[a-z0-9_+-]{1,24}:$/;
+  function validarFrameEmoteSintetico(texto) {
+    if (typeof texto !== "string" || texto === "" || texto.length > 16384) return false;
+    let raiz;
+    try {
+      raiz = JSON.parse(texto);
+    } catch {
+      return false;
+    }
+    if (raiz === null || typeof raiz !== "object" || Array.isArray(raiz)) return false;
+    const obj = raiz;
+    if (obj.code !== "ChatMessage") return false;
+    const topic = typeof obj.topic === "string" ? obj.topic : "";
+    if (!/^chat:/i.test(topic) || topic.length > 120) return false;
+    const payload = tentarJsonObj(obj.payload);
+    if (payload === null || typeof payload !== "object" || Array.isArray(payload)) return false;
+    const p = payload;
+    if (p.payloadType !== "Emote") return false;
+    const emote = typeof p.textPayload === "string" ? p.textPayload.trim().toLowerCase() : "";
+    if (!REGEX_EMOTE_CHAT.test(emote)) return false;
+    const sourceId = typeof p.sourceId === "string" ? p.sourceId.trim() : "";
+    return sourceId !== "" && sourceId.length <= 64;
+  }
 
   // src/host/hooks/tipos.ts
   var HOOKS_VERSAO = 1;
@@ -1493,8 +1526,16 @@
     if (typeof meta.modo === "string" && meta.modo !== "") saida.modo = meta.modo;
     return saida;
   }
+  function semDocumento(win) {
+    try {
+      return win.document === void 0 || win.document === null;
+    } catch {
+      return true;
+    }
+  }
   function hostnameDe(win) {
     try {
+      if (semDocumento(win)) return "";
       const loc = win.location;
       return loc !== null && loc !== void 0 && typeof loc.hostname === "string" ? loc.hostname : "";
     } catch {
@@ -1503,6 +1544,7 @@
   }
   function hrefDe(win) {
     try {
+      if (semDocumento(win)) return "";
       const loc = win.location;
       return loc !== null && loc !== void 0 && typeof loc.href === "string" ? loc.href : "";
     } catch {
@@ -1642,6 +1684,92 @@
       } catch {
       }
     };
+    const MAX_WS_REGISTRO = 16;
+    const wsRegistro = [];
+    const estadoInicialWs = (ws) => {
+      try {
+        const r = ws.readyState;
+        if (typeof r !== "number") return "aberto";
+        if (r === 2 || r === 3) return "fechado";
+        if (r === 1) return "aberto";
+        return "conectando";
+      } catch {
+        return "aberto";
+      }
+    };
+    const wsPodeEnviar = (reg) => {
+      if (reg.estado === "fechado") return false;
+      try {
+        const r = reg.ws.readyState;
+        if (typeof r !== "number") return reg.estado === "aberto";
+        if (r === 1) return true;
+        if (r === 2 || r === 3) return false;
+        if (r === 0) return reg.estado === "aberto";
+        return reg.estado === "aberto";
+      } catch {
+        return reg.estado === "aberto";
+      }
+    };
+    const registrarWs = (ws, enviar) => {
+      const reg = { ws, enviar, estado: estadoInicialWs(ws) };
+      wsRegistro.push(reg);
+      if (wsRegistro.length > MAX_WS_REGISTRO) {
+        const fechado = wsRegistro.findIndex((r) => r.estado === "fechado");
+        if (fechado >= 0) wsRegistro.splice(fechado, 1);
+        else wsRegistro.shift();
+      }
+      try {
+        if (typeof ws.addEventListener === "function") {
+          ws.addEventListener("open", () => {
+            reg.estado = "aberto";
+          });
+          ws.addEventListener("close", () => {
+            reg.estado = "fechado";
+          });
+          ws.addEventListener("error", () => {
+            reg.estado = "fechado";
+          });
+        }
+      } catch {
+      }
+    };
+    const tamanhoUtf8 = (texto) => {
+      try {
+        const TE = win.TextEncoder;
+        if (typeof TE === "function") return new TE().encode(texto).length;
+      } catch {
+      }
+      return texto.length;
+    };
+    const enviarWsSintetico = (frame) => {
+      const conexoes = wsRegistro.length;
+      try {
+        if (!config.wsSend) return { ok: false, motivo: "ws-send-desligado", enviados: 0, conexoes };
+        let texto;
+        if (typeof frame === "string") {
+          texto = frame;
+        } else if (frame !== null && typeof frame === "object" && !Array.isArray(frame)) {
+          try {
+            texto = JSON.stringify(frame);
+          } catch {
+            return { ok: false, motivo: "invalido", enviados: 0, conexoes };
+          }
+        } else {
+          return { ok: false, motivo: "invalido", enviados: 0, conexoes };
+        }
+        if (!validarFrameEmoteSintetico(texto)) return { ok: false, motivo: "invalido", enviados: 0, conexoes };
+        if (conexoes === 0) return { ok: false, motivo: "sem-conexao", enviados: 0, conexoes: 0 };
+        const abertos = wsRegistro.filter((r) => wsPodeEnviar(r) && typeof r.enviar === "function");
+        const alvo = abertos[abertos.length - 1];
+        if (alvo === void 0 || typeof alvo.enviar !== "function") {
+          return { ok: false, motivo: "conexao-fechada", enviados: 0, conexoes };
+        }
+        alvo.enviar(texto);
+        return { ok: true, motivo: "enviado", enviados: 1, conexoes, bytes: tamanhoUtf8(texto) };
+      } catch {
+        return { ok: false, motivo: "falha-envio", enviados: 0, conexoes };
+      }
+    };
     const instalarWebSocket = () => {
       try {
         const Orig = win.WebSocket;
@@ -1650,9 +1778,11 @@
         const Hook = function(url, protocols) {
           const ws = protocols === void 0 ? new Orig(url) : new Orig(url, protocols);
           const urlConexao = urlSanitizada(win, String(url));
+          let enviarOrig = null;
           try {
-            const enviarOrig = ws.send;
-            if (typeof enviarOrig === "function") {
+            const sendRaw = ws.send;
+            if (typeof sendRaw === "function") {
+              enviarOrig = sendRaw;
               ws.send = function(dados, ...rest) {
                 try {
                   if (typeof dados === "string" && dados.length > 0) {
@@ -1663,6 +1793,14 @@
                 return enviarOrig.apply(ws, [dados, ...rest]);
               };
             }
+          } catch {
+          }
+          try {
+            const cru = enviarOrig;
+            registrarWs(
+              ws,
+              cru === null ? null : (dados) => cru.call(ws, dados)
+            );
           } catch {
           }
           try {
@@ -1954,13 +2092,14 @@
         return false;
       }
     };
-    const recursos = { ws: false, fetch: false, xhr: false, maps: false, clones: false };
+    const recursos = { ws: false, fetch: false, xhr: false, maps: false, wsSend: false, clones: false };
     const api = {
       instalado: true,
       versao: HOOKS_VERSAO,
       origem,
       config: copiarConfigHooks(config),
-      recursos
+      recursos,
+      enviarWs: enviarWsSintetico
     };
     try {
       win[HOOKS_MARCA] = api;
@@ -1971,6 +2110,7 @@
     recursos.xhr = instalarXhr();
     recursos.maps = instalarMapsHook({ win, config, emitir: emitirSeguro });
     recursos.clones = instalarAdaptadoresClones();
+    recursos.wsSend = config.wsSend && recursos.ws;
     emitirSeguro({
       tipo: "pronto",
       versao: HOOKS_VERSAO,
@@ -1985,6 +2125,16 @@
   var CANAL = "gg-ext-v1";
   var MARCA = "__ggExt";
   var MAX_RECENTES = 16;
+  var MAX_FRAME_WS_CHARS = 16384;
+  var MOTIVOS_WS = /* @__PURE__ */ new Set([
+    "enviado",
+    "ws-send-desligado",
+    "sem-conexao",
+    "conexao-fechada",
+    "invalido",
+    "falha-envio",
+    "sem-hook"
+  ]);
   var recentes = [];
   var vistos = /* @__PURE__ */ new Set();
   function postar(dados) {
@@ -2030,28 +2180,87 @@
     } catch {
     }
   }
-  function instalarListenerHello() {
+  function respostaWsNormalizada(r) {
+    const falha = (motivo2) => ({ ok: false, motivo: motivo2, enviados: 0, conexoes: 0 });
+    if (r === null || typeof r !== "object" || Array.isArray(r)) return falha("sem-hook");
+    const o = r;
+    const motivo = typeof o.motivo === "string" && MOTIVOS_WS.has(o.motivo) ? o.motivo : o.ok === true ? "enviado" : "falha-envio";
+    const n = (v) => typeof v === "number" && Number.isFinite(v) && v >= 0 ? Math.min(1e3, Math.trunc(v)) : 0;
+    const saida = {
+      ok: o.ok === true && motivo === "enviado",
+      motivo,
+      enviados: n(o.enviados),
+      conexoes: n(o.conexoes)
+    };
+    if (typeof o.bytes === "number" && Number.isFinite(o.bytes) && o.bytes >= 0) {
+      saida.bytes = Math.min(1e5, Math.trunc(o.bytes));
+    }
+    return saida;
+  }
+  function tratarEnvioWs(api, dados) {
+    const reqId = dados.reqId;
+    if (typeof reqId !== "number" || !Number.isInteger(reqId) || reqId <= 0 || reqId > 1e9) return;
+    const frame = dados.frame;
+    const finalizar = (r) => {
+      postar({
+        tipo: "ws-send-ack",
+        reqId: Math.trunc(reqId),
+        ok: r.ok,
+        motivo: r.motivo,
+        enviados: r.enviados,
+        conexoes: r.conexoes,
+        ...r.bytes !== void 0 ? { bytes: r.bytes } : {}
+      });
+    };
+    if (typeof frame !== "string" || frame === "" || frame.length > MAX_FRAME_WS_CHARS) {
+      finalizar({ ok: false, motivo: "invalido", enviados: 0, conexoes: 0 });
+      return;
+    }
+    if (api === null || typeof api.enviarWs !== "function") {
+      finalizar({ ok: false, motivo: "sem-hook", enviados: 0, conexoes: 0 });
+      return;
+    }
+    try {
+      finalizar(respostaWsNormalizada(api.enviarWs(frame)));
+    } catch {
+      finalizar({ ok: false, motivo: "falha-envio", enviados: 0, conexoes: 0 });
+    }
+  }
+  function instalarListenerHello(obterApi) {
     try {
       window.addEventListener("message", (ev) => {
         try {
           if (ev.source !== window) return;
           const dados = ev.data;
           if (dados === null || typeof dados !== "object" || dados[MARCA] !== CANAL) return;
-          if (dados.tipo !== "hello") return;
-          if (recentes.length > 0) postar({ tipo: "pano", eventos: recentes.slice(-MAX_RECENTES), replay: true });
+          if (dados.tipo === "hello") {
+            if (recentes.length > 0) postar({ tipo: "pano", eventos: recentes.slice(-MAX_RECENTES), replay: true });
+            return;
+          }
+          if (dados.tipo === "ws-send") tratarEnvioWs(obterApi(), dados);
         } catch {
         }
       });
     } catch {
     }
   }
+  var hooksApi = null;
   try {
-    instalarHooks({
+    hooksApi = instalarHooks({
       win: window,
       origem: "extensao",
       emitir: emitirHooks
     });
   } catch {
   }
-  instalarListenerHello();
+  function obterApiHooks() {
+    if (hooksApi !== null) return hooksApi;
+    try {
+      const bruto = window[HOOKS_MARCA];
+      if (bruto !== null && typeof bruto === "object") return bruto;
+    } catch {
+    }
+    return null;
+  }
+  instalarListenerHello(obterApiHooks);
 })();

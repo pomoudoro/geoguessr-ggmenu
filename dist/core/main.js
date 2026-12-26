@@ -6,7 +6,7 @@
  * página. Kill switch (F9) em ≤100 ms: timers, listeners e host removidos;
  * chamadas posteriores viram no-op.
  */
-import { CONFIG_PADRAO, IDS_CONTROLES, STEAM_APPID, VERSAO_CORE, aplicarKill, aplicarPatch, aplicarPreset, calcularAtrasoMs, carregarConfig, clonarConfig, clonarEstado, criarEstado, decidirAutoPano, dicaPendente, entradaHistorico, haversineM, marcarDicaVista, marcarOnboardingVisto, MemoryStorageCore, montarDiagnostico, onboardingPendente, montarPedidoAuto, podeDispararAuto, reduzirIa, reduzirOnde, reduzirPalpite, reduzirPano, reduzirPistas, reduzirResposta, sanitizarIa, registrarAuto, registrarErroInterno, registrarFrame, registrarPin, respostaAceitavel, resumoAsar, resumoVersoes, salvarConfig, sanitizarOnde, sanitizarPalpite, sanitizarPano, sanitizarResposta, sanitizarResumoAutoplay, StoreCore, teclaDoEvento, textoDicaHud, Historico, } from "./nucleo.js";
+import { CONFIG_PADRAO, IDS_CONTROLES, STEAM_APPID, VERSAO_CORE, aplicarKill, aplicarPatch, aplicarPreset, calcularAtrasoMs, carregarConfig, clonarConfig, clonarEstado, criarEstado, decidirAutoPano, dicaPendente, entradaHistorico, haversineM, marcarDicaVista, marcarOnboardingVisto, MemoryStorageCore, montarDiagnostico, onboardingPendente, montarPedidoAuto, podeDispararAuto, reduzirIa, reduzirOnde, reduzirPalpite, reduzirPano, reduzirPistas, reduzirResposta, sanitizarEventoHud, sanitizarIa, registrarAuto, registrarErroInterno, registrarFrame, registrarPin, respostaAceitavel, resumoAsar, resumoVersoes, salvarConfig, sanitizarOnde, sanitizarPalpite, sanitizarPano, sanitizarResposta, sanitizarResumoAutoplay, StoreCore, teclaDoEvento, textoDicaHud, Historico, } from "./nucleo.js";
 import { analisarPistas, resumoPistas } from "./pistas.js";
 import { baixarTexto, criarUi, } from "./ui.js";
 import { extrairGameStateV2, mesclarGameStateV2, resumoGameStateV2, } from "./gamestate.js";
@@ -64,6 +64,8 @@ export function iniciarCore() {
     let jogo = null;
     let pausadoPlay = false;
     let resumoAutoplayHost = null;
+    let eventoHud = null;
+    let eventoHudSeq = 0;
     let dicaHudPendente = dicaPendente(storage);
     let onboardingVisto = !onboardingPendente(storage);
     let onboardingDetectado = null;
@@ -93,6 +95,8 @@ export function iniciarCore() {
                 jogo: resumoJogo,
                 pausadoAutoplay: pausadoPlay,
                 resumoAutoplay: resumoAutoplayHost,
+                eventoHud,
+                eventoHudSeq,
                 dicaHud: dicaHudPendente && store.estado.ativo && !store.estado.morto ? textoDicaHud(config) : null,
                 onboarding: {
                     pendente: !onboardingVisto,
@@ -356,6 +360,16 @@ export function iniciarCore() {
             return null;
         return v.trim().slice(0, 256);
     }
+    function notificarInjecaoHost(ativo) {
+        try {
+            const avisar = globalThis.__ggInjecaoHost;
+            if (typeof avisar === "function")
+                avisar(ativo);
+        }
+        catch {
+            // host ausente/erro: o toggle local segue valendo
+        }
+    }
     function definirConfig(patch) {
         if (store.estado.morto)
             return clonarConfig(config);
@@ -363,6 +377,9 @@ export function iniciarCore() {
             const antes = config;
             config = aplicarPatch(config, patch);
             salvarConfig(storage, config);
+            if ((config.cfg.injecao !== false) !== (antes.cfg.injecao !== false)) {
+                notificarInjecaoHost(config.cfg.injecao !== false);
+            }
             if (config.loc.on !== true ||
                 config.auto.pin !== true ||
                 config.auto.delay !== antes.auto.delay ||
@@ -813,13 +830,35 @@ export function iniciarCore() {
             return null;
         }
     }
+    function entregarEventoHud(entrada) {
+        try {
+            const atual = store.estado;
+            if (!atual.ativo || atual.morto)
+                return null;
+            const ev = sanitizarEventoHud(entrada);
+            if (ev === null)
+                return null;
+            eventoHud = ev;
+            eventoHudSeq++;
+            render();
+            return { ...ev };
+        }
+        catch (erro) {
+            contarErroInterno("entregarEventoHud", erro);
+            return null;
+        }
+    }
     function aplicarPresetNaConfig(id) {
         if (store.estado.morto)
             return;
         try {
             cancelarAuto();
+            const antesInjecao = config.cfg.injecao !== false;
             config = aplicarPreset(config, id);
             salvarConfig(storage, config);
+            if ((config.cfg.injecao !== false) !== antesInjecao) {
+                notificarInjecaoHost(config.cfg.injecao !== false);
+            }
             render();
         }
         catch (erro) {
@@ -899,8 +938,12 @@ export function iniciarCore() {
         mostrarVersao,
         resetarConfig() {
             cancelarAuto();
+            const antesInjecao = config.cfg.injecao !== false;
             config = clonarConfig(CONFIG_PADRAO);
             salvarConfig(storage, config);
+            if ((config.cfg.injecao !== false) !== antesInjecao) {
+                notificarInjecaoHost(config.cfg.injecao !== false);
+            }
             render();
         },
         fecharPainel() {
@@ -963,6 +1006,8 @@ export function iniciarCore() {
             ui.atualizar(store.estado, config, {
                 frames: 0,
                 historico: [],
+                eventoHud,
+                eventoHudSeq,
                 dicaHud: dicaHudPendente && store.estado.ativo && !store.estado.morto ? textoDicaHud(config) : null,
                 onboarding: {
                     pendente: !onboardingVisto,
@@ -1115,6 +1160,7 @@ export function iniciarCore() {
             return jogo ? resumoGameStateV2(jogo) : null;
         },
         entregarAutoplay,
+        entregarEventoHud,
         pausadoAutoplay() {
             return pausadoPlay;
         },

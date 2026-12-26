@@ -16,7 +16,7 @@
  *
  * Browser-safe: nao importa `node:*`, nao usa `process`.
  */
-import { extrairMetaDaRodada, extrairPanoIdDeLocationHealth, extrairPanoIdDeUrl, extrairPanoIdsDeFrameWS, extrairPanoIdsDeTexto, normalizarPanoIdFlexivel, } from "../node-cdp/parse.js";
+import { extrairMetaDaRodada, extrairPanoIdDeLocationHealth, extrairPanoIdDeUrl, extrairPanoIdsDeFrameWS, extrairPanoIdsDeTexto, normalizarPanoIdFlexivel, validarFrameEmoteSintetico, } from "../node-cdp/parse.js";
 import { HOOKS_MARCA, HOOKS_VERSAO, MAX_DADOS_EVENTO, copiarConfigHooks, normalizarConfigHooks, } from "./tipos.js";
 import { instalarMapsHook } from "./maps.js";
 const MAX_RECENTES_INTERNO = 256;
@@ -93,8 +93,23 @@ function metaLimpa(meta) {
         saida.modo = meta.modo;
     return saida;
 }
+/**
+ * Em workers dedicados (`document` ausente) ler `location` com o alvo pausado
+ * no start (CDP `waitForDebuggerOnStart`) derruba o renderer do Electron 41.
+ * Fora de documento nao ha hostname/href confiaveis; quem chama cai no fallback.
+ */
+function semDocumento(win) {
+    try {
+        return win.document === undefined || win.document === null;
+    }
+    catch {
+        return true;
+    }
+}
 function hostnameDe(win) {
     try {
+        if (semDocumento(win))
+            return "";
         const loc = win.location;
         return loc !== null && loc !== undefined && typeof loc.hostname === "string" ? loc.hostname : "";
     }
@@ -104,6 +119,8 @@ function hostnameDe(win) {
 }
 function hrefDe(win) {
     try {
+        if (semDocumento(win))
+            return "";
         const loc = win.location;
         return loc !== null && loc !== undefined && typeof loc.href === "string" ? loc.href : "";
     }
@@ -292,6 +309,116 @@ export function instalarHooks(opcoes) {
             // corpo atipico
         }
     };
+    const MAX_WS_REGISTRO = 16;
+    const wsRegistro = [];
+    const estadoInicialWs = (ws) => {
+        try {
+            const r = ws.readyState;
+            if (typeof r !== "number")
+                return "aberto";
+            if (r === 2 || r === 3)
+                return "fechado";
+            if (r === 1)
+                return "aberto";
+            return "conectando";
+        }
+        catch {
+            return "aberto";
+        }
+    };
+    const wsPodeEnviar = (reg) => {
+        if (reg.estado === "fechado")
+            return false;
+        try {
+            const r = reg.ws.readyState;
+            if (typeof r !== "number")
+                return reg.estado === "aberto";
+            if (r === 1)
+                return true;
+            if (r === 2 || r === 3)
+                return false;
+            if (r === 0)
+                return reg.estado === "aberto";
+            return reg.estado === "aberto";
+        }
+        catch {
+            return reg.estado === "aberto";
+        }
+    };
+    const registrarWs = (ws, enviar) => {
+        const reg = { ws, enviar, estado: estadoInicialWs(ws) };
+        wsRegistro.push(reg);
+        if (wsRegistro.length > MAX_WS_REGISTRO) {
+            const fechado = wsRegistro.findIndex((r) => r.estado === "fechado");
+            if (fechado >= 0)
+                wsRegistro.splice(fechado, 1);
+            else
+                wsRegistro.shift();
+        }
+        try {
+            if (typeof ws.addEventListener === "function") {
+                ws.addEventListener("open", () => {
+                    reg.estado = "aberto";
+                });
+                ws.addEventListener("close", () => {
+                    reg.estado = "fechado";
+                });
+                ws.addEventListener("error", () => {
+                    reg.estado = "fechado";
+                });
+            }
+        }
+        catch {
+            // eventos indisponiveis; readyState decide
+        }
+    };
+    const tamanhoUtf8 = (texto) => {
+        try {
+            const TE = win.TextEncoder;
+            if (typeof TE === "function")
+                return new TE().encode(texto).length;
+        }
+        catch {
+            // usa contagem de caracteres
+        }
+        return texto.length;
+    };
+    const enviarWsSintetico = (frame) => {
+        const conexoes = wsRegistro.length;
+        try {
+            if (!config.wsSend)
+                return { ok: false, motivo: "ws-send-desligado", enviados: 0, conexoes };
+            let texto;
+            if (typeof frame === "string") {
+                texto = frame;
+            }
+            else if (frame !== null && typeof frame === "object" && !Array.isArray(frame)) {
+                try {
+                    texto = JSON.stringify(frame);
+                }
+                catch {
+                    return { ok: false, motivo: "invalido", enviados: 0, conexoes };
+                }
+            }
+            else {
+                return { ok: false, motivo: "invalido", enviados: 0, conexoes };
+            }
+            if (!validarFrameEmoteSintetico(texto))
+                return { ok: false, motivo: "invalido", enviados: 0, conexoes };
+            if (conexoes === 0)
+                return { ok: false, motivo: "sem-conexao", enviados: 0, conexoes: 0 };
+            const abertos = wsRegistro.filter((r) => wsPodeEnviar(r) && typeof r.enviar === "function");
+            const alvo = abertos[abertos.length - 1];
+            if (alvo === undefined || typeof alvo.enviar !== "function") {
+                return { ok: false, motivo: "conexao-fechada", enviados: 0, conexoes };
+            }
+            alvo.enviar(texto);
+            return { ok: true, motivo: "enviado", enviados: 1, conexoes, bytes: tamanhoUtf8(texto) };
+        }
+        catch {
+            return { ok: false, motivo: "falha-envio", enviados: 0, conexoes };
+        }
+    };
     // --- WebSocket ---
     const instalarWebSocket = () => {
         try {
@@ -302,9 +429,11 @@ export function instalarHooks(opcoes) {
             const Hook = function (url, protocols) {
                 const ws = protocols === undefined ? new Orig(url) : new Orig(url, protocols);
                 const urlConexao = urlSanitizada(win, String(url));
+                let enviarOrig = null;
                 try {
-                    const enviarOrig = ws.send;
-                    if (typeof enviarOrig === "function") {
+                    const sendRaw = ws.send;
+                    if (typeof sendRaw === "function") {
+                        enviarOrig = sendRaw;
                         ws.send = function (dados, ...rest) {
                             try {
                                 if (typeof dados === "string" && dados.length > 0) {
@@ -321,6 +450,13 @@ export function instalarHooks(opcoes) {
                 }
                 catch {
                     // envio original segue sem observacao
+                }
+                try {
+                    const cru = enviarOrig;
+                    registrarWs(ws, cru === null ? null : (dados) => cru.call(ws, dados));
+                }
+                catch {
+                    // registro indisponivel; hook segue observando
                 }
                 try {
                     ws.addEventListener("message", (ev) => {
@@ -688,13 +824,14 @@ export function instalarHooks(opcoes) {
         }
     };
     // Marca a API antes de instalar para bloquear reentrada/dupla instalacao.
-    const recursos = { ws: false, fetch: false, xhr: false, maps: false, clones: false };
+    const recursos = { ws: false, fetch: false, xhr: false, maps: false, wsSend: false, clones: false };
     const api = {
         instalado: true,
         versao: HOOKS_VERSAO,
         origem,
         config: copiarConfigHooks(config),
         recursos,
+        enviarWs: enviarWsSintetico,
     };
     try {
         win[HOOKS_MARCA] = api;
@@ -707,6 +844,7 @@ export function instalarHooks(opcoes) {
     recursos.xhr = instalarXhr();
     recursos.maps = instalarMapsHook({ win, config, emitir: emitirSeguro });
     recursos.clones = instalarAdaptadoresClones();
+    recursos.wsSend = config.wsSend && recursos.ws;
     emitirSeguro({
         tipo: "pronto",
         versao: HOOKS_VERSAO,

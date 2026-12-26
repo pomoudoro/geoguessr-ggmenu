@@ -317,6 +317,7 @@ export const ROTULOS_CONTROLES_FR = {
     "cfg.kill": "Raccourci kill switch",
     "cfg.stealth": "Supprimer les exceptions",
     "cfg.streamer": "Mode streamer",
+    "cfg.injecao": "Injection profonde",
     "cfg.reset": "Réinitialiser les préférences",
 };
 /** Detalhe (linea de apoyo) FR por control. */
@@ -382,6 +383,7 @@ export const TOOLTIPS_CONTROLES_FR = {
     "cfg.kill": "Raccourci kill switch : retire l'overlay et arrête le Core (par défaut F9).",
     "cfg.stealth": "N'écrit pas les logs du Core dans la console lorsqu'il est activé.",
     "cfg.streamer": "Mode streamer : masque HUD et panneau et nettoie l'écran pour le streaming (le host utilise --streamer).",
+    "cfg.injecao": "Injection profonde : hooks main world de l'hôte (WS/fetch/XHR/maps), Fetch.enable et envoi WS ; désactivée garde overlay, auto-pin et résolution keyless sans hooks (le host utilise --no-injecao).",
     "cfg.reset": "Restaure toutes les préférences par défaut et enregistre dans localStorage.",
 };
 /** Rotulos FR de opcoes de dropdown. */

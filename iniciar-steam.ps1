@@ -12,6 +12,7 @@ param(
   [switch]$NoMove,
   [switch]$NMPZ,
   [switch]$SomenteOverlay,
+  [switch]$SemInjecao,
   [switch]$SemTray,
   [switch]$SemUpdate,
   [switch]$DryRun,
@@ -212,6 +213,7 @@ if ($Help) {
   Write-Host '  -NoMove           adapta para rodadas No Move: desliga only_move e usa humanizer perfil nomove (implica Auto-pin)'
   Write-Host '  -NMPZ             adapta para rodadas NMPZ: desliga only_move e usa humanizer perfil nmpz (implica Auto-pin)'
   Write-Host '  -SomenteOverlay   alias do perfil padrao Legit (compatibilidade; nao arma auto-pin/human)'
+  Write-Host '  -SemInjecao       desliga a injecao profunda (hooks/WS/maps/Fetch/ws-send); overlay/auto-pin/resolvedor seguem'
   Write-Host '  -SemTray          nao mostra o icone da bandeja durante a sessao'
   Write-Host '  -SemUpdate        nao consulta atualizacao no GitHub ao iniciar (menos rede)'
   Write-Host '  -DryRun           mostra o plano e o comando do host sem abrir o jogo'
@@ -345,6 +347,7 @@ if ($perfilAuto) {
     $hostArgs += @('--autoplay-legit', '--autoplay-legit-mode', $AutoLegitMode, '--autoplay-legit-cada', "$AutoLegitCada")
   }
 }
+if ($SemInjecao) { $hostArgs += '--no-injecao' }
 if ($DuracaoMs -gt 0) { $hostArgs += @('--duration-ms', "$DuracaoMs") }
 if ($Extras.Count -gt 0) { $hostArgs += $Extras }
 

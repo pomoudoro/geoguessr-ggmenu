@@ -1,5 +1,8 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { test } from "node:test";
+import { runInNewContext } from "node:vm";
 import {
   ABAS,
   ABAS_AVANCADAS,
@@ -72,6 +75,7 @@ import {
   rotuloPreset,
   rotuloTecla,
   salvarConfig,
+  sanitizarEventoHud,
   sanitizarOnde,
   sanitizarPalpite,
   sanitizarPano,
@@ -86,6 +90,7 @@ import {
   type EstadoCore,
   type StorageLike,
 } from "../src/core/nucleo.js";
+import { criarUi, type AcoesUi } from "../src/core/ui.js";
 
 const T0 = new Date("2026-12-16T12:00:00.000Z");
 const PANO = "8gzc_5BP-ACBDvCSGoGFkw";
@@ -121,7 +126,7 @@ function estadoComRespostaOk(): EstadoCore {
   return reduzirResposta(estado, resposta);
 }
 
-test("CONTROLES: 58 ids únicos, 54 editáveis + 4 botões, 8 abas", () => {
+test("CONTROLES: 59 ids únicos, 55 editáveis + 4 botões, 9 abas", () => {
   const esperados = [
     "loc.on", "loc.source", "loc.cache", "loc.ttl", "loc.confirm", "loc.hud", "loc.decimals", "loc.country",
     "map.marker", "map.line", "map.dist", "map.zoom", "map.style",
@@ -133,14 +138,14 @@ test("CONTROLES: 58 ids únicos, 54 editáveis + 4 botões, 8 abas", () => {
     "play.legit", "play.legit_mode", "play.legit_cada",
     "custom.on", "custom.mode", "custom.chance", "custom.cooldown_s",
     "diag.frames", "diag.export", "diag.sel", "diag.version",
-    "cfg.hotkey", "cfg.kill", "cfg.stealth", "cfg.streamer", "cfg.reset",
+    "cfg.hotkey", "cfg.kill", "cfg.stealth", "cfg.streamer", "cfg.injecao", "cfg.reset",
   ];
   assert.deepEqual([...IDS_CONTROLES], esperados);
-  assert.equal(CONTROLES.length, 58);
-  assert.equal(new Set(IDS_CONTROLES).size, 58);
-  assert.equal(CONTROLES_EDITAVEIS.length, 54);
+  assert.equal(CONTROLES.length, 59);
+  assert.equal(new Set(IDS_CONTROLES).size, 59);
+  assert.equal(CONTROLES_EDITAVEIS.length, 55);
   assert.equal(CONTROLES_BOTOES.length, 4);
-  assert.equal(CONTROLES_EDITAVEIS.filter((c) => c.tipo !== "button").length, 54);
+  assert.equal(CONTROLES_EDITAVEIS.filter((c) => c.tipo !== "button").length, 55);
   assert.deepEqual(
     CONTROLES_BOTOES.map((c) => c.id),
     ["diag.export", "diag.sel", "diag.version", "cfg.reset"],
@@ -161,11 +166,11 @@ test("CONTROLES: 58 ids únicos, 54 editáveis + 4 botões, 8 abas", () => {
       porAba("diag"),
       porAba("cfg"),
     ],
-    [8, 5, 5, 18, 9, 4, 4, 5],
+    [8, 5, 5, 18, 9, 4, 4, 6],
   );
 });
 
-test("defaults dos 58 controles batem com menu.json", () => {
+test("defaults dos 59 controles batem com menu.json", () => {
   assert.deepEqual(CONFIG_PADRAO, {
     loc: { on: true, source: "keyless-rpc", cache: true, ttl: 24, confirm: true, hud: true, decimals: 5, country: true },
     map: { marker: true, line: true, dist: true, zoom: 3, style: "crosshair" },
@@ -203,7 +208,7 @@ test("defaults dos 58 controles batem com menu.json", () => {
     },
     custom: { on: false, mode: "espelhar", chance: 50, cooldown_s: 20 },
     diag: { frames: false },
-    cfg: { hotkey: "RSHIFT", kill: "F9", stealth: true, streamer: false, lang: "pt" },
+    cfg: { hotkey: "RSHIFT", kill: "F9", stealth: true, streamer: false, lang: "pt", injecao: true },
   });
   for (const c of CONTROLES) {
     if (c.tipo === "button") {
@@ -238,6 +243,19 @@ test("play.legit: patch valida toggle, modo e cada; preset vira Personalizado", 
   assert.equal(aplicarPatch(base, { "play.legit_cada": 0 }).play.legit_cada, 1, "slider clampa no minimo");
   assert.equal(aplicarPatch(base, { "play.legit_cada": 99 }).play.legit_cada, 20, "slider clampa no maximo");
   assert.equal(aplicarPatch(base, { "play.legit_cada": "abc" }).play.legit_cada, 3, "valor invalido mantem default");
+});
+
+test("cfg.injecao: default true, patch valida booleano, preset/clone preservam", () => {
+  assert.equal(CONFIG_PADRAO.cfg.injecao, true);
+  assert.equal(aplicarPatch(CONFIG_PADRAO, { "cfg.injecao": false }).cfg.injecao, false);
+  assert.equal(aplicarPatch(CONFIG_PADRAO, { cfg: { injecao: false } }).cfg.injecao, false);
+  assert.equal(aplicarPatch(CONFIG_PADRAO, { cfg: { injecao: "nao" } }).cfg.injecao, true);
+  assert.equal(aplicarPatch(CONFIG_PADRAO, { cfg: { injecao: 0 } }).cfg.injecao, true);
+  const desligada = aplicarPatch(CONFIG_PADRAO, { cfg: { injecao: false } });
+  assert.equal(aplicarPreset(desligada, "legit").cfg.injecao, false);
+  assert.equal(aplicarPreset(desligada, "autoplay-solo").cfg.injecao, false);
+  assert.equal(clonarConfig(desligada).cfg.injecao, false);
+  assert.equal(lerControle(desligada, "cfg.injecao"), false);
 });
 
 test("custom: patch valida modo, chance e cooldown; streamer toggle", () => {
@@ -1092,11 +1110,11 @@ test("BLOCOS_PAINEL, tooltips, Enviar palpite e dica do HUD", () => {
 
   assert.equal(DICA_MS, 10_000);
   assert.equal(
-    textoDicaHud({ cfg: { hotkey: "RSHIFT", kill: "F9", stealth: true, streamer: false } }),
+    textoDicaHud({ cfg: { hotkey: "RSHIFT", kill: "F9", stealth: true, streamer: false, injecao: true } }),
     "RShift painel · F7 pausa · F9 desliga",
   );
   assert.equal(
-    textoDicaHud({ cfg: { hotkey: "F8", kill: "F10", stealth: true, streamer: false } }),
+    textoDicaHud({ cfg: { hotkey: "F8", kill: "F10", stealth: true, streamer: false, injecao: true } }),
     "F8 painel · F7 pausa · F10 desliga",
   );
   const storage = new MemoryStorageCore();
@@ -1381,4 +1399,259 @@ test("S3 humanizer: range nomeado, custom, sliders e preset com 18 campos", () =
     return c;
   };
   assert.deepEqual([...(spec("human.range").opcoes ?? [])], ["off", "alto", "medio", "baixo", "custom"]);
+});
+
+test("sanitizarEventoHud: texto curto sem controle, tom restrito e lixo -> null", () => {
+  assert.equal(sanitizarEventoHud(null), null);
+  assert.equal(sanitizarEventoHud(undefined), null);
+  assert.equal(sanitizarEventoHud("texto"), null);
+  assert.equal(sanitizarEventoHud(["texto"]), null);
+  assert.equal(sanitizarEventoHud({}), null);
+  assert.equal(sanitizarEventoHud({ texto: 42 }), null);
+  assert.equal(sanitizarEventoHud({ texto: "   " }), null);
+  assert.equal(sanitizarEventoHud({ texto: "\u0000\u001f\t\n" }), null);
+  assert.deepEqual(sanitizarEventoHud({ texto: "  Emote \n enviado\tvia\u0000WS  ", tom: "ok" }), {
+    texto: "Emote enviado via WS",
+    tom: "ok",
+  });
+  assert.deepEqual(sanitizarEventoHud({ texto: "falhou", tom: "erro" }), { texto: "falhou", tom: "erro" });
+  assert.deepEqual(sanitizarEventoHud({ texto: "info", tom: "aviso" }), { texto: "info", tom: "info" });
+  assert.deepEqual(sanitizarEventoHud({ texto: "sem tom" }), { texto: "sem tom", tom: "info" });
+  const longo = sanitizarEventoHud({ texto: "a".repeat(300), tom: "ok" });
+  assert.ok(longo !== null);
+  assert.equal(longo.texto.length, 120);
+  assert.equal(longo.tom, "ok");
+});
+
+test("core bundle: entregarEventoHud valida, ignora morto e devolve copia sanitizada", () => {
+  const bundle = path.resolve(process.cwd(), "dist", "core", "core.js");
+  const sandbox: Record<string, unknown> = {};
+  runInNewContext(readFileSync(bundle, "utf8"), sandbox, { filename: "core.js" });
+  const api = sandbox.__GG_CORE__ as {
+    entregarEventoHud(entrada: unknown): { texto: string; tom: string } | null;
+    kill(): void;
+  };
+  assert.equal(typeof api.entregarEventoHud, "function");
+  assert.equal(api.entregarEventoHud(null), null);
+  assert.equal(api.entregarEventoHud({ texto: "" }), null);
+  const ok = api.entregarEventoHud({ texto: "  :gg:  enviado\n", tom: "ok" });
+  assert.ok(ok !== null);
+  assert.equal(ok.texto, ":gg: enviado");
+  assert.equal(ok.tom, "ok");
+  ok.texto = "mutado";
+  const denovo = api.entregarEventoHud({ texto: ":gg: enviado", tom: "ok" });
+  assert.equal(denovo?.texto, ":gg: enviado");
+  assert.equal(denovo?.tom, "ok");
+  api.kill();
+  assert.equal(api.entregarEventoHud({ texto: "depois do kill", tom: "ok" }), null);
+});
+
+test("core bundle: cfg.injecao avisa o host so quando muda (setConfig)", () => {
+  const bundle = path.resolve(process.cwd(), "dist", "core", "core.js");
+  const avisos: boolean[] = [];
+  const sandbox: Record<string, unknown> = {
+    __ggInjecaoHost: (ativo: boolean) => {
+      avisos.push(ativo);
+    },
+  };
+  runInNewContext(readFileSync(bundle, "utf8"), sandbox, { filename: "core.js" });
+  const api = sandbox.__GG_CORE__ as {
+    config(): { cfg: { injecao: boolean } };
+    setConfig(patch: unknown): unknown;
+    kill(): void;
+  };
+  assert.equal(api.config().cfg.injecao, true);
+  api.setConfig({ cfg: { injecao: true } });
+  assert.deepEqual(avisos, [], "mesmo valor nao avisa");
+  api.setConfig({ cfg: { streamer: false, lang: "pt", injecao: false } });
+  assert.equal(api.config().cfg.injecao, false);
+  assert.deepEqual(avisos, [false]);
+  api.setConfig({ "cfg.injecao": false });
+  assert.deepEqual(avisos, [false], "repetir false nao avisa de novo");
+  api.setConfig({ "auto.pin": true });
+  assert.deepEqual(avisos, [false], "campo nao relacionado nao avisa");
+  api.setConfig({ cfg: { injecao: true } });
+  assert.equal(api.config().cfg.injecao, true);
+  assert.deepEqual(avisos, [false, true]);
+  api.kill();
+});
+
+test("ui: evento HUD aparece, deduplica por seq, esconde no timer e respeita streamer", () => {
+  interface FakeEl {
+    tag: string;
+    id: string;
+    textContent: string;
+    innerHTML: string;
+    className: string;
+    style: Record<string, string>;
+    dataset: Record<string, string>;
+    classList: { add(c: string): void; remove(c: string): void; toggle(c: string, f?: boolean): void; contains(c: string): boolean };
+    children: FakeEl[];
+    attributes: Map<string, string>;
+    setAttribute(k: string, v: string): void;
+    getAttribute(k: string): string | null;
+    appendChild(c: FakeEl): FakeEl;
+    remove(): void;
+    addEventListener(): void;
+    removeEventListener(): void;
+    querySelector(): null;
+    querySelectorAll(): never[];
+    getContext(): null;
+  }
+  const criarEl = (tag: string): FakeEl => {
+    const classes = new Set<string>();
+    return {
+      tag,
+      id: "",
+      textContent: "",
+      innerHTML: "",
+      className: "",
+      style: {},
+      dataset: {},
+      classList: {
+        add: (c) => void classes.add(c),
+        remove: (c) => void classes.delete(c),
+        toggle: (c, f?: boolean) => {
+          const ligar = f === undefined ? !classes.has(c) : f;
+          if (ligar) classes.add(c);
+          else classes.delete(c);
+        },
+        contains: (c) => classes.has(c),
+      },
+      children: [],
+      attributes: new Map<string, string>(),
+      setAttribute(k, v) {
+        this.attributes.set(k, String(v));
+      },
+      getAttribute(k) {
+        return this.attributes.get(k) ?? null;
+      },
+      appendChild(c) {
+        this.children.push(c);
+        return c;
+      },
+      remove() {},
+      addEventListener() {},
+      removeEventListener() {},
+      querySelector() {
+        return null;
+      },
+      querySelectorAll() {
+        return [];
+      },
+      getContext() {
+        return null;
+      },
+    };
+  };
+  const elementos = new Map<string, FakeEl>();
+  const shadow = {
+    activeElement: null as FakeEl | null,
+    appendChild(): void {},
+    addEventListener(): void {},
+    removeEventListener(): void {},
+    querySelector(sel: string): FakeEl | null {
+      return elementos.get(sel) ?? null;
+    },
+    querySelectorAll(): never[] {
+      return [];
+    },
+  };
+  const doc = {
+    body: { appendChild(): void {} },
+    documentElement: {},
+    createElement: (tag: string) => criarEl(tag),
+    addEventListener(): void {},
+    removeEventListener(): void {},
+    defaultView: null,
+  };
+  const criarDocElement = (tag: string): FakeEl => {
+    const el = criarEl(tag);
+    if (tag === "div") {
+      (el as unknown as { attachShadow(): typeof shadow }).attachShadow = () => shadow;
+    }
+    return el;
+  };
+  doc.createElement = criarDocElement as unknown as (tag: string) => FakeEl;
+  for (const sel of ["[data-hud]", "[data-hud-evento]", "[data-hud-l1]", "[data-hud-l2]", "[data-dica]"]) {
+    elementos.set(sel, criarEl("div"));
+  }
+
+  const acoes: AcoesUi = {
+    setConfig(): void {},
+    exportarLog(): void {},
+    inspecionarSeletores(): void {},
+    mostrarVersao(): void {},
+    resetarConfig(): void {},
+    fecharPainel(): void {},
+    kill(): void {},
+    capturarHotkey(): void {},
+    aplicarPreset(): void {},
+    alternarPausa(): void {},
+    copiarDiagnostico(): void {},
+    dicaExibida(): void {},
+  };
+
+  const timers: Array<{ cb: () => void; ms: number; limpo: boolean }> = [];
+  const setTimeoutOriginal = globalThis.setTimeout;
+  const clearTimeoutOriginal = globalThis.clearTimeout;
+  const fakeSetTimeout = ((cb: () => void, ms?: number) => {
+    const t = { cb, ms: typeof ms === "number" ? ms : 0, limpo: false };
+    timers.push(t);
+    return t as unknown as ReturnType<typeof setTimeout>;
+  }) as typeof setTimeout;
+  const fakeClearTimeout = ((t: { limpo?: boolean } | undefined) => {
+    if (t !== undefined && t !== null) t.limpo = true;
+  }) as typeof clearTimeout;
+
+  try {
+    globalThis.setTimeout = fakeSetTimeout;
+    globalThis.clearTimeout = fakeClearTimeout;
+    const ui = criarUi(doc as unknown as Document, acoes, CONFIG_PADRAO);
+    const evento = elementos.get("[data-hud-evento]")!;
+    const hud = elementos.get("[data-hud]")!;
+    const estado = criarEstado(T0);
+    const config = clonarConfig(CONFIG_PADRAO);
+
+    ui.atualizar(estado, config, { eventoHud: { texto: "Emote :gg: enviado", tom: "ok" }, eventoHudSeq: 1 });
+    assert.equal(evento.textContent, "Emote :gg: enviado");
+    assert.equal(evento.dataset.tom, "ok");
+    assert.equal(evento.style.display, "block");
+    assert.equal(hud.style.display, "block");
+    const timerEvento = timers.find((t) => t.ms === DICA_MS && !t.limpo);
+    assert.ok(timerEvento !== undefined, "agenda esconder pelo DICA_MS");
+    timerEvento.cb();
+    assert.equal(evento.style.display, "none");
+    assert.equal(evento.textContent, "");
+
+    // Mesmo seq nao reexibe; seq novo troca texto e tom.
+    ui.atualizar(estado, config, { eventoHud: { texto: "Emote :gg: enviado", tom: "ok" }, eventoHudSeq: 1 });
+    assert.equal(evento.style.display, "none");
+    ui.atualizar(estado, config, { eventoHud: { texto: "ws-send recusado (sem-sala)", tom: "erro" }, eventoHudSeq: 2 });
+    assert.equal(evento.textContent, "ws-send recusado (sem-sala)");
+    assert.equal(evento.dataset.tom, "erro");
+    assert.equal(evento.style.display, "block");
+
+    // Streamer limpa o HUD e nao consome seq; ao sair do streamer o evento aparece.
+    const configStreamer = aplicarPatch(config, { "cfg.streamer": true });
+    ui.atualizar(estado, configStreamer, { eventoHud: { texto: "novo evento", tom: "info" }, eventoHudSeq: 3 });
+    assert.equal(hud.style.display, "none");
+    assert.equal(evento.style.display, "none");
+    assert.equal(evento.textContent, "");
+    ui.atualizar(estado, config, { eventoHud: { texto: "novo evento", tom: "info" }, eventoHudSeq: 3 });
+    assert.equal(evento.textContent, "novo evento");
+    assert.equal(evento.dataset.tom, "info");
+    assert.equal(evento.style.display, "block");
+
+    // Sem evidencia valida nao altera o HUD.
+    ui.atualizar(estado, config, { eventoHud: null, eventoHudSeq: 9 });
+    assert.equal(evento.textContent, "novo evento");
+    ui.atualizar(estado, config, { eventoHud: { texto: "seq zero", tom: "ok" }, eventoHudSeq: 0 });
+    assert.equal(evento.textContent, "novo evento");
+
+    ui.remover();
+  } finally {
+    globalThis.setTimeout = setTimeoutOriginal;
+    globalThis.clearTimeout = clearTimeoutOriginal;
+  }
 });

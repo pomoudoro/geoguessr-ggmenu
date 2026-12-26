@@ -327,6 +327,7 @@
     "cfg.kill": "Kill-Switch-Tastenk\xFCrzel",
     "cfg.stealth": "Ausnahmen unterdr\xFCcken",
     "cfg.streamer": "Streamer-Modus",
+    "cfg.injecao": "Tiefe Injektion",
     "cfg.reset": "Einstellungen zur\xFCcksetzen"
   };
   var DETALHES_CONTROLES_DE = {
@@ -390,6 +391,7 @@
     "cfg.kill": "Kill-Switch-K\xFCrzel: entfernt das Overlay und stoppt den Core (Standard F9).",
     "cfg.stealth": "Schreibt Core-Logs nicht in die Konsole, wenn aktiviert.",
     "cfg.streamer": "Streamer-Modus: blendet HUD und Panel aus und leert den Bildschirm f\xFCrs Streaming (Host nutzt --streamer).",
+    "cfg.injecao": "Tiefe Injektion: Main-World-Hooks des Hosts (WS/fetch/XHR/maps), Fetch.enable und WS-Versand; deaktiviert beh\xE4lt Overlay, Auto-Pin und keyless-Aufl\xF6sung ohne Hooks (Host nutzt --no-injecao).",
     "cfg.reset": "Setzt alle Einstellungen auf die Standardwerte zur\xFCck und speichert in localStorage."
   };
   var ROTULOS_OPCOES_DE = {
@@ -721,6 +723,7 @@
     "cfg.kill": "Atajo kill switch",
     "cfg.stealth": "Suprimir excepciones",
     "cfg.streamer": "Modo streamer",
+    "cfg.injecao": "Inyecci\xF3n profunda",
     "cfg.reset": "Restablecer preferencias"
   };
   var DETALHES_CONTROLES_ES = {
@@ -784,6 +787,7 @@
     "cfg.kill": "Atajo kill switch: elimina el overlay y detiene el Core (por defecto F9).",
     "cfg.stealth": "No escribe los logs del Core en la consola cuando est\xE1 activado.",
     "cfg.streamer": "Modo streamer: oculta HUD y panel y limpia la pantalla para streaming (el host usa --streamer).",
+    "cfg.injecao": "Inyecci\xF3n profunda: hooks de main world del host (WS/fetch/XHR/maps), Fetch.enable y env\xEDo WS; desactivada mantiene overlay, auto-pin y resoluci\xF3n keyless sin hooks (el host usa --no-injecao).",
     "cfg.reset": "Restaura todas las preferencias a los valores predeterminados y guarda en localStorage."
   };
   var ROTULOS_OPCOES_ES = {
@@ -1115,6 +1119,7 @@
     "cfg.kill": "Raccourci kill switch",
     "cfg.stealth": "Supprimer les exceptions",
     "cfg.streamer": "Mode streamer",
+    "cfg.injecao": "Injection profonde",
     "cfg.reset": "R\xE9initialiser les pr\xE9f\xE9rences"
   };
   var DETALHES_CONTROLES_FR = {
@@ -1178,6 +1183,7 @@
     "cfg.kill": "Raccourci kill switch : retire l'overlay et arr\xEAte le Core (par d\xE9faut F9).",
     "cfg.stealth": "N'\xE9crit pas les logs du Core dans la console lorsqu'il est activ\xE9.",
     "cfg.streamer": "Mode streamer : masque HUD et panneau et nettoie l'\xE9cran pour le streaming (le host utilise --streamer).",
+    "cfg.injecao": "Injection profonde : hooks main world de l'h\xF4te (WS/fetch/XHR/maps), Fetch.enable et envoi WS ; d\xE9sactiv\xE9e garde overlay, auto-pin et r\xE9solution keyless sans hooks (le host utilise --no-injecao).",
     "cfg.reset": "Restaure toutes les pr\xE9f\xE9rences par d\xE9faut et enregistre dans localStorage."
   };
   var ROTULOS_OPCOES_FR = {
@@ -1686,6 +1692,7 @@
     "cfg.kill": "Kill switch hotkey",
     "cfg.stealth": "Suppress exceptions",
     "cfg.streamer": "Streamer mode",
+    "cfg.injecao": "Deep injection",
     "cfg.reset": "Reset preferences"
   };
   var DETALHES_CONTROLES_EN = {
@@ -1749,6 +1756,7 @@
     "cfg.kill": "Kill switch shortcut: removes the overlay and stops the Core (default F9).",
     "cfg.stealth": "Does not write Core logs to the console when on.",
     "cfg.streamer": "Streamer mode: hides HUD and panel and clears the screen for streaming (host uses --streamer).",
+    "cfg.injecao": "Deep injection: host main-world hooks (WS/fetch/XHR/maps), Fetch.enable and WS send; when off keeps overlay, auto-pin and keyless resolution without hooks (host uses --no-injecao).",
     "cfg.reset": "Restores all preferences to defaults and saves to localStorage."
   };
   var ROTULOS_OPCOES_EN = {
@@ -3772,6 +3780,7 @@
       kill: "F9",
       stealth: true,
       streamer: false,
+      injecao: true,
       lang: "pt"
     }
   };
@@ -3845,6 +3854,7 @@
     { id: "cfg.kill", aba: "cfg", tipo: "keybind", rotulo: "Atalho de kill switch", padrao: "F9" },
     { id: "cfg.stealth", aba: "cfg", tipo: "toggle", rotulo: "Suprimir excecao", padrao: true },
     { id: "cfg.streamer", aba: "cfg", tipo: "toggle", rotulo: "Modo streamer", padrao: false, nota: "limpa HUD/painel da tela" },
+    { id: "cfg.injecao", aba: "cfg", tipo: "toggle", rotulo: "Injecao profunda", padrao: true, nota: "hooks/WS/maps/Fetch no jogo" },
     { id: "cfg.reset", aba: "cfg", tipo: "button", rotulo: "Resetar preferencias" }
   ];
   var IDS_CONTROLES = CONTROLES.map((c) => c.id);
@@ -3875,7 +3885,7 @@
     custom: "emojis no chat da partida: espelhar o oponente, mandar GG ou aleatorio; nunca durante pressa/emergencia",
     meta: "dados locais de estudo (sem rede); tiers S/A/B/C sao referencia rapida, nao regra absoluta",
     diag: "4 versoes medidas; asar sha256; export JSONL do historico",
-    cfg: "preferencias em localStorage gg_core_cfg_v1; RShift painel, F9 kill; streamer limpa HUD/painel"
+    cfg: "preferencias em localStorage gg_core_cfg_v1; RShift painel, F9 kill; streamer limpa HUD/painel; injecao profunda opcional"
   };
   var FONTES_SET = new Set(FONTES_UI);
   var ESTILOS_SET = new Set(ESTILOS_MAPA);
@@ -4091,6 +4101,8 @@
         return config.cfg.stealth;
       case "cfg.streamer":
         return config.cfg.streamer;
+      case "cfg.injecao":
+        return config.cfg.injecao !== false;
       case "cfg.lang":
         return config.cfg.lang ?? "pt";
       default:
@@ -4447,6 +4459,12 @@
         const b2 = booleano(valor);
         if (b2 === null) return false;
         cfg.cfg.streamer = b2;
+        return true;
+      }
+      case "cfg.injecao": {
+        const b2 = booleano(valor);
+        if (b2 === null) return false;
+        cfg.cfg.injecao = b2;
         return true;
       }
       case "cfg.lang": {
@@ -5197,6 +5215,7 @@
         kill: config.cfg.kill,
         stealth: config.cfg.stealth,
         streamer: config.cfg.streamer,
+        injecao: config.cfg.injecao !== false,
         lang: config.cfg.lang ?? "pt"
       }
     });
@@ -5318,6 +5337,7 @@
     "cfg.kill": "Atalho do kill switch: remove o overlay e para o Core (padr\xE3o F9).",
     "cfg.stealth": "N\xE3o escreve logs do Core no console quando ligado.",
     "cfg.streamer": "Modo streamer: esconde HUD e painel e limpa a tela para transmiss\xE3o (host usa --streamer).",
+    "cfg.injecao": "Inje\xE7\xE3o profunda: hooks de main world (WS/fetch/XHR/maps), Fetch.enable e envio WS do host; desligada mant\xE9m overlay, auto-pin e resolu\xE7\xE3o keyless sem hooks (host usa --no-injecao).",
     "cfg.reset": "Volta todas as prefer\xEAncias aos padr\xF5es e salva no localStorage."
   };
   function dicaControle(id) {
@@ -5389,6 +5409,15 @@
       legitCedidas: inteiroOuZero(e.legitCedidas),
       legitCedendo: e.legitCedendo === true
     };
+  }
+  function sanitizarEventoHud(entrada) {
+    if (entrada === null || typeof entrada !== "object" || Array.isArray(entrada)) return null;
+    const e = entrada;
+    if (typeof e.texto !== "string") return null;
+    const limpo = e.texto.replace(/[\u0000-\u001f\u007f]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 120);
+    if (limpo === "") return null;
+    const tom = e.tom === "ok" || e.tom === "erro" ? e.tom : "info";
+    return { texto: limpo, tom };
   }
   function estadoCabecalho(estado, config, extras = {}, lang) {
     const idioma = lang ?? config.cfg.lang ?? "pt";
@@ -6319,6 +6348,13 @@
   border: 1px solid rgba(251, 191, 36, .4); background: rgba(251, 191, 36, .12);
   color: #fcd34d; font-size: 9px; font-weight: 700; letter-spacing: .08em;
 }
+.gg-evento {
+  margin-top: 6px; padding: 4px 8px; border-radius: 6px;
+  border: 1px solid var(--gg-line); background: rgba(255, 255, 255, .04);
+  color: var(--gg-text); font-size: 11px; line-height: 1.35; word-break: break-word;
+}
+.gg-evento[data-tom="ok"] { color: #86efac; border-color: rgba(74, 222, 128, .35); }
+.gg-evento[data-tom="erro"] { color: #fca5a5; border-color: rgba(248, 113, 113, .35); }
 
 /* ---------- Painel ---------- */
 .gg-panel {
@@ -6901,6 +6937,7 @@
         </div>
       </div>
       <div class="gg-dica" data-dica style="display:none"></div>
+      <div class="gg-evento" data-hud-evento data-tom="info" style="display:none"></div>
     </div>`;
   }
   function htmlPresets(lang) {
@@ -6996,6 +7033,8 @@
     let modoAvancado = false;
     let dicaMostrada = false;
     let dicaTimer = null;
+    let eventoHudTimer = null;
+    let ultimoEventoHudSeq = 0;
     let copiarTimer = null;
     let onbCartao = 0;
     let onbConcluido = false;
@@ -7596,6 +7635,27 @@
         }
       }, DICA_MS);
     }
+    function atualizarEventoHud(config, extras) {
+      const ev = extras.eventoHud ?? null;
+      const seq = typeof extras.eventoHudSeq === "number" && Number.isFinite(extras.eventoHudSeq) ? Math.trunc(extras.eventoHudSeq) : 0;
+      if (ev === null || seq <= 0 || seq === ultimoEventoHudSeq) return;
+      if (config.cfg.streamer === true) return;
+      ultimoEventoHudSeq = seq;
+      const el = q("[data-hud-evento]");
+      if (!el) return;
+      el.textContent = ev.texto;
+      el.dataset.tom = ev.tom;
+      el.style.display = "block";
+      if (eventoHudTimer !== null) clearTimeout(eventoHudTimer);
+      eventoHudTimer = setTimeout(() => {
+        eventoHudTimer = null;
+        const atual = q("[data-hud-evento]");
+        if (atual) {
+          atual.style.display = "none";
+          atual.textContent = "";
+        }
+      }, DICA_MS);
+    }
     function atualizarOnboarding(config, extras) {
       const onb = q("[data-onb]");
       if (!onb) return;
@@ -7683,6 +7743,15 @@
         clearTimeout(dicaTimer);
         dicaTimer = null;
       }
+      const eventoEl = q("[data-hud-evento]");
+      if (eventoEl) {
+        eventoEl.style.display = "none";
+        eventoEl.textContent = "";
+      }
+      if (eventoHudTimer !== null) {
+        clearTimeout(eventoHudTimer);
+        eventoHudTimer = null;
+      }
     }
     function atualizar(estado, config, extras = {}) {
       if (removido) return;
@@ -7720,6 +7789,7 @@
       setTexto("[data-hud-l1]", linhas.linha1);
       setTexto("[data-hud-l2]", linhas.linha2);
       atualizarDicaHud(estado, config, extras);
+      atualizarEventoHud(config, extras);
       atualizarCabecalhoPresets(estado, config, extras);
       sincronizarControles(config);
       atualizarResumo(estado, config, extras);
@@ -7990,6 +8060,10 @@
         if (dicaTimer !== null) {
           clearTimeout(dicaTimer);
           dicaTimer = null;
+        }
+        if (eventoHudTimer !== null) {
+          clearTimeout(eventoHudTimer);
+          eventoHudTimer = null;
         }
         if (copiarTimer !== null) {
           clearTimeout(copiarTimer);
@@ -8538,6 +8612,8 @@
     let jogo = null;
     let pausadoPlay = false;
     let resumoAutoplayHost = null;
+    let eventoHud = null;
+    let eventoHudSeq = 0;
     let dicaHudPendente = dicaPendente(storage);
     let onboardingVisto = !onboardingPendente(storage);
     let onboardingDetectado = null;
@@ -8561,6 +8637,8 @@
           jogo: resumoJogo,
           pausadoAutoplay: pausadoPlay,
           resumoAutoplay: resumoAutoplayHost,
+          eventoHud,
+          eventoHudSeq,
           dicaHud: dicaHudPendente && store.estado.ativo && !store.estado.morto ? textoDicaHud(config) : null,
           onboarding: {
             pendente: !onboardingVisto,
@@ -8808,12 +8886,22 @@
       if (typeof v !== "string" || v.trim() === "") return null;
       return v.trim().slice(0, 256);
     }
+    function notificarInjecaoHost(ativo) {
+      try {
+        const avisar = globalThis.__ggInjecaoHost;
+        if (typeof avisar === "function") avisar(ativo);
+      } catch {
+      }
+    }
     function definirConfig(patch) {
       if (store.estado.morto) return clonarConfig(config);
       try {
         const antes = config;
         config = aplicarPatch(config, patch);
         salvarConfig(storage, config);
+        if (config.cfg.injecao !== false !== (antes.cfg.injecao !== false)) {
+          notificarInjecaoHost(config.cfg.injecao !== false);
+        }
         if (config.loc.on !== true || config.auto.pin !== true || config.auto.delay !== antes.auto.delay || config.auto.jitter !== antes.auto.jitter || config.auto.only_move !== antes.auto.only_move || config.human.on !== antes.human.on || config.human.perfil !== antes.human.perfil || config.human.offset !== antes.human.offset || config.human.mouse !== antes.human.mouse || config.human.actions !== antes.human.actions || config.human.range !== antes.human.range || config.human.range_min !== antes.human.range_min || config.human.range_max !== antes.human.range_max || config.play.on !== antes.play.on || config.play.mode !== antes.play.mode || config.play.legit !== antes.play.legit || config.play.legit_mode !== antes.play.legit_mode || config.play.legit_cada !== antes.play.legit_cada) {
           cancelarAuto();
         }
@@ -9188,12 +9276,31 @@ Steam AppID ${STEAM_APPID}`);
         return null;
       }
     }
+    function entregarEventoHud(entrada) {
+      try {
+        const atual = store.estado;
+        if (!atual.ativo || atual.morto) return null;
+        const ev = sanitizarEventoHud(entrada);
+        if (ev === null) return null;
+        eventoHud = ev;
+        eventoHudSeq++;
+        render();
+        return { ...ev };
+      } catch (erro) {
+        contarErroInterno("entregarEventoHud", erro);
+        return null;
+      }
+    }
     function aplicarPresetNaConfig(id) {
       if (store.estado.morto) return;
       try {
         cancelarAuto();
+        const antesInjecao = config.cfg.injecao !== false;
         config = aplicarPreset(config, id);
         salvarConfig(storage, config);
+        if (config.cfg.injecao !== false !== antesInjecao) {
+          notificarInjecaoHost(config.cfg.injecao !== false);
+        }
         render();
       } catch (erro) {
         contarErroInterno("aplicarPreset", erro);
@@ -9266,8 +9373,12 @@ Steam AppID ${STEAM_APPID}`);
       mostrarVersao,
       resetarConfig() {
         cancelarAuto();
+        const antesInjecao = config.cfg.injecao !== false;
         config = clonarConfig(CONFIG_PADRAO);
         salvarConfig(storage, config);
+        if (config.cfg.injecao !== false !== antesInjecao) {
+          notificarInjecaoHost(config.cfg.injecao !== false);
+        }
         render();
       },
       fecharPainel() {
@@ -9325,6 +9436,8 @@ Steam AppID ${STEAM_APPID}`);
         ui.atualizar(store.estado, config, {
           frames: 0,
           historico: [],
+          eventoHud,
+          eventoHudSeq,
           dicaHud: dicaHudPendente && store.estado.ativo && !store.estado.morto ? textoDicaHud(config) : null,
           onboarding: {
             pendente: !onboardingVisto,
@@ -9458,6 +9571,7 @@ Steam AppID ${STEAM_APPID}`);
         return jogo ? resumoGameStateV2(jogo) : null;
       },
       entregarAutoplay,
+      entregarEventoHud,
       pausadoAutoplay() {
         return pausadoPlay;
       },

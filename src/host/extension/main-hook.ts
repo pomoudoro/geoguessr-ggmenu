@@ -14,12 +14,22 @@
  * Sem API key, sem eval, sem rede.
  */
 
-import { instalarHooks, type JanelaHooks } from "../hooks/nucleo.js";
-import type { EventoHook } from "../hooks/tipos.js";
+import { instalarHooks, type HooksApi, type JanelaHooks } from "../hooks/nucleo.js";
+import { HOOKS_MARCA, type EventoHook } from "../hooks/tipos.js";
 
 const CANAL = "gg-ext-v1";
 const MARCA = "__ggExt";
 const MAX_RECENTES = 16;
+const MAX_FRAME_WS_CHARS = 16_384;
+const MOTIVOS_WS = new Set([
+  "enviado",
+  "ws-send-desligado",
+  "sem-conexao",
+  "conexao-fechada",
+  "invalido",
+  "falha-envio",
+  "sem-hook",
+]);
 
 interface EventoPano {
   panoId: string;
@@ -80,15 +90,75 @@ function emitirHooks(ev: EventoHook): void {
   }
 }
 
-function instalarListenerHello(): void {
+interface AckWs {
+  ok: boolean;
+  motivo: string;
+  enviados: number;
+  conexoes: number;
+  bytes?: number;
+}
+
+function respostaWsNormalizada(r: unknown): AckWs {
+  const falha = (motivo: string): AckWs => ({ ok: false, motivo, enviados: 0, conexoes: 0 });
+  if (r === null || typeof r !== "object" || Array.isArray(r)) return falha("sem-hook");
+  const o = r as Record<string, unknown>;
+  const motivo = typeof o.motivo === "string" && MOTIVOS_WS.has(o.motivo) ? o.motivo : o.ok === true ? "enviado" : "falha-envio";
+  const n = (v: unknown): number =>
+    typeof v === "number" && Number.isFinite(v) && v >= 0 ? Math.min(1000, Math.trunc(v)) : 0;
+  const saida: AckWs = {
+    ok: o.ok === true && motivo === "enviado",
+    motivo,
+    enviados: n(o.enviados),
+    conexoes: n(o.conexoes),
+  };
+  if (typeof o.bytes === "number" && Number.isFinite(o.bytes) && o.bytes >= 0) {
+    saida.bytes = Math.min(100_000, Math.trunc(o.bytes));
+  }
+  return saida;
+}
+
+function tratarEnvioWs(api: HooksApi | null, dados: Record<string, unknown>): void {
+  const reqId = dados.reqId;
+  if (typeof reqId !== "number" || !Number.isInteger(reqId) || reqId <= 0 || reqId > 1_000_000_000) return;
+  const frame = dados.frame;
+  const finalizar = (r: AckWs): void => {
+    postar({
+      tipo: "ws-send-ack",
+      reqId: Math.trunc(reqId),
+      ok: r.ok,
+      motivo: r.motivo,
+      enviados: r.enviados,
+      conexoes: r.conexoes,
+      ...(r.bytes !== undefined ? { bytes: r.bytes } : {}),
+    });
+  };
+  if (typeof frame !== "string" || frame === "" || frame.length > MAX_FRAME_WS_CHARS) {
+    finalizar({ ok: false, motivo: "invalido", enviados: 0, conexoes: 0 });
+    return;
+  }
+  if (api === null || typeof api.enviarWs !== "function") {
+    finalizar({ ok: false, motivo: "sem-hook", enviados: 0, conexoes: 0 });
+    return;
+  }
+  try {
+    finalizar(respostaWsNormalizada(api.enviarWs(frame)));
+  } catch {
+    finalizar({ ok: false, motivo: "falha-envio", enviados: 0, conexoes: 0 });
+  }
+}
+
+function instalarListenerHello(obterApi: () => HooksApi | null): void {
   try {
     window.addEventListener("message", (ev) => {
       try {
         if (ev.source !== window) return;
         const dados = ev.data as Record<string, unknown> | null;
         if (dados === null || typeof dados !== "object" || dados[MARCA] !== CANAL) return;
-        if (dados.tipo !== "hello") return;
-        if (recentes.length > 0) postar({ tipo: "pano", eventos: recentes.slice(-MAX_RECENTES), replay: true });
+        if (dados.tipo === "hello") {
+          if (recentes.length > 0) postar({ tipo: "pano", eventos: recentes.slice(-MAX_RECENTES), replay: true });
+          return;
+        }
+        if (dados.tipo === "ws-send") tratarEnvioWs(obterApi(), dados);
       } catch {
         // mensagem ignorada
       }
@@ -98,8 +168,9 @@ function instalarListenerHello(): void {
   }
 }
 
+let hooksApi: HooksApi | null = null;
 try {
-  instalarHooks({
+  hooksApi = instalarHooks({
     win: window as unknown as JanelaHooks,
     origem: "extensao",
     emitir: emitirHooks,
@@ -107,4 +178,14 @@ try {
 } catch {
   // mantem a pagina sem hooks
 }
-instalarListenerHello();
+function obterApiHooks(): HooksApi | null {
+  if (hooksApi !== null) return hooksApi;
+  try {
+    const bruto = (window as unknown as Record<string, unknown>)[HOOKS_MARCA];
+    if (bruto !== null && typeof bruto === "object") return bruto as HooksApi;
+  } catch {
+    // sem api
+  }
+  return null;
+}
+instalarListenerHello(obterApiHooks);

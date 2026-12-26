@@ -163,6 +163,7 @@ function recursosSanitizados(v: unknown): HooksRecursos {
     fetch: booleano(o.fetch),
     xhr: booleano(o.xhr),
     maps: booleano(o.maps),
+    wsSend: booleano(o.wsSend),
     clones: booleano(o.clones),
   };
 }

@@ -516,13 +516,14 @@ export const ROTULOS_CONTROLES_EN = {
     "cfg.kill": "Kill switch hotkey",
     "cfg.stealth": "Suppress exceptions",
     "cfg.streamer": "Streamer mode",
+    "cfg.injecao": "Deep injection",
     "cfg.reset": "Reset preferences",
 };
 /** Detalhe (linha de apoio) EN por controle. */
 export const DETALHES_CONTROLES_EN = {
     "auto.submit": "clicks GUESS automatically",
 };
-/** Tooltip EN de cada um dos 58 controles. */
+/** Tooltip EN de cada um dos 59 controles. */
 export const TOOLTIPS_CONTROLES_EN = {
     "loc.on": "Automatically resolves the round panoId through the keyless route (F3 toggles).",
     "loc.source": "Resolution source: keyless-rpc is the only network source (GetMetadata without API key); manual and cache are local indicators.",
@@ -581,6 +582,7 @@ export const TOOLTIPS_CONTROLES_EN = {
     "cfg.kill": "Kill switch shortcut: removes the overlay and stops the Core (default F9).",
     "cfg.stealth": "Does not write Core logs to the console when on.",
     "cfg.streamer": "Streamer mode: hides HUD and panel and clears the screen for streaming (host uses --streamer).",
+    "cfg.injecao": "Deep injection: host main-world hooks (WS/fetch/XHR/maps), Fetch.enable and WS send; when off keeps overlay, auto-pin and keyless resolution without hooks (host uses --no-injecao).",
     "cfg.reset": "Restores all preferences to defaults and saves to localStorage.",
 };
 /** Rotulos EN das opcoes de dropdown. */

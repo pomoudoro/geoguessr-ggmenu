@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  construirFrameEmoteSintetico,
   decodificarValorPanoId,
   extrairEmoteChatWS,
   extrairEventoDueloWS,
@@ -12,15 +13,19 @@ import {
   jsonParaExpressao,
   mesclarMetaRodada,
   montarExpressaoConsumirAutoPins,
+  montarExpressaoEntregarEventoHud,
   montarExpressaoEntregarIa,
   montarExpressaoEntregarOnde,
   montarExpressaoEntregarPano,
   montarExpressaoEntregarPistas,
   montarExpressaoEntregarResposta,
+  montarExpressaoEnviarWsSintetico,
   montarExpressaoLerAutoPins,
   montarExpressaoLerTimerRodada,
+  normalizarEmoteSintetico,
   normalizarPanoIdFlexivel,
   selecionarAlvos,
+  validarFrameEmoteSintetico,
 } from "../src/host/node-cdp/parse.js";
 import {
   EMOJI_GG,
@@ -329,12 +334,14 @@ test("expressões de entrega e fila AUTO", () => {
 import { parseArgsHost, USO_HOST } from "../src/host/node-cdp/cli.js";
 import {
   AUTO_PIN_BINDING,
+  INJECAO_BINDING,
   ONBOARDING_BINDING,
   montarExpressaoAplicarConfigAuto,
   montarExpressaoEntregarOnboarding,
   montarExpressaoEntregarPalpite,
   montarExpressaoEntregarRespostaArmada,
   montarExpressaoInstalarAutoPin,
+  montarExpressaoInstalarInjecao,
   montarExpressaoInstalarOnboarding,
   montarExpressaoProntidaoAuto,
 } from "../src/host/node-cdp/parse.js";
@@ -465,6 +472,40 @@ test("expressoes de onboarding: hook com binding, pedido de update e entrega do 
   assert.deepEqual(entregues[0], { detectado: true, atualizacao: "1.3.0", statusUpdate: null });
   assert.equal(new Function("window", `return ${expr}`)({}), null, "sem core devolve null");
   assert.ok(!montarExpressaoEntregarOnboarding({ atualizacao: "</script>\u2028" }).includes("<"), "sem < cru");
+});
+
+test("expressao de injecao opcional: hook com binding valida booleano e avisa o host", () => {
+  const instalar = montarExpressaoInstalarInjecao();
+  assert.ok(instalar.includes(INJECAO_BINDING), "binding default citado");
+  assert.match(instalar, /__ggInjecaoHost/);
+  const glob: Record<string, any> = {};
+  new Function("globalThis", instalar)(glob);
+  assert.equal(typeof glob.__ggInjecaoHost, "function");
+  assert.equal(glob.__ggInjecaoHost(false), false, "sem binding devolve false");
+  assert.equal(glob.__ggInjecaoHost("sim"), false, "tipo invalido nao avisa");
+  const avisos: string[] = [];
+  glob[INJECAO_BINDING] = (payload: string) => {
+    avisos.push(payload);
+  };
+  assert.equal(glob.__ggInjecaoHost(false), true);
+  assert.equal(glob.__ggInjecaoHost(true), true);
+  assert.equal(avisos.length, 2);
+  const p0 = JSON.parse(avisos[0] ?? "") as Record<string, unknown>;
+  const p1 = JSON.parse(avisos[1] ?? "") as Record<string, unknown>;
+  assert.equal(p0.ativo, false);
+  assert.equal(p1.ativo, true);
+  assert.ok(typeof p0.ts === "number" && Number.isFinite(p0.ts));
+  assert.ok(montarExpressaoInstalarInjecao("__customBind").includes("__customBind"));
+  assert.ok(!montarExpressaoInstalarInjecao("a b;c").includes("a b;c"), "nome de binding e sanitizado");
+
+  const cfg = montarExpressaoAplicarConfigAuto(
+    { pin: false, submit: false, only_move: true, delay: 400, jitter: 120 },
+    undefined,
+    undefined,
+    undefined,
+    { streamer: false, lang: "pt", injecao: false },
+  );
+  assert.match(cfg, /cfg: \{"streamer":false,"lang":"pt","injecao":false\}/);
 });
 
 test("parseArgsHost: --lang aceita os 5 idiomas", () => {
@@ -1093,6 +1134,178 @@ test("extrairEmoteChatWS: payload string/objeto, só Emote em chat, inválidos -
     ),
     null,
   );
+});
+
+test("emote sintetico: normalizarEmoteSintetico aceita :gg:/gg e rejeita lixo", () => {
+  assert.equal(normalizarEmoteSintetico(":GG:"), ":gg:");
+  assert.equal(normalizarEmoteSintetico("gg"), ":gg:");
+  assert.equal(normalizarEmoteSintetico("  :Rock+1: "), ":rock+1:");
+  assert.equal(normalizarEmoteSintetico("a_b-1"), ":a_b-1:");
+  for (const v of [null, undefined, 42, {}, [], "", "   ", ":", "::", "a b", ":gg::", "x".repeat(27), "ç", ":emoji_com_mais_de_24_chars:"]) {
+    assert.equal(normalizarEmoteSintetico(v), null, `rejeita ${String(v).slice(0, 40)}`);
+  }
+});
+
+test("construirFrameEmoteSintetico: forma observada ChatMessage/Emote deterministica", () => {
+  const sourceId = "694dcd81ff30ac86252f544d";
+  const roomId = "6b2c7cdbe1623555aa3042fd";
+  const frame = construirFrameEmoteSintetico({
+    emote: "GG",
+    sourceId,
+    roomId,
+    id: "teste123",
+    agoraMs: Date.UTC(2026, 11, 24, 2, 1, 27, 676),
+  });
+  assert.ok(frame !== null);
+  const raiz = JSON.parse(frame) as Record<string, unknown>;
+  assert.deepEqual(Object.keys(raiz), ["code", "topic", "payload", "accessToken", "client", "timestamp"]);
+  assert.equal(raiz.code, "ChatMessage");
+  assert.equal(raiz.topic, `chat:InGame:EmotesOnly:${roomId}`);
+  assert.equal(raiz.accessToken, null);
+  assert.equal(raiz.client, "Unknown");
+  assert.equal(raiz.timestamp, "2026-12-24T02:01:27.676Z");
+  const p = JSON.parse(String(raiz.payload)) as Record<string, unknown>;
+  assert.deepEqual(Object.keys(p), [
+    "id",
+    "payloadType",
+    "textPayload",
+    "invitePayload",
+    "recipientType",
+    "recipientId",
+    "sourceType",
+    "sourceId",
+    "sentAt",
+    "roomId",
+    "context",
+    "channel",
+    "clubPayload",
+    "reactionPayload",
+    "pollPayload",
+    "highlightPayload",
+  ]);
+  assert.equal(p.id, "teste123");
+  assert.equal(p.payloadType, "Emote");
+  assert.equal(p.textPayload, ":gg:");
+  assert.equal(p.invitePayload, null);
+  assert.equal(p.recipientType, "Game");
+  assert.equal(p.recipientId, null);
+  assert.equal(p.sourceType, "User");
+  assert.equal(p.sourceId, sourceId);
+  assert.equal(p.sentAt, "2026-12-24T02:01:27.676Z");
+  assert.equal(p.roomId, roomId);
+  assert.equal(p.context, "InGame");
+  assert.equal(p.channel, null);
+  assert.equal(p.clubPayload, null);
+  assert.equal(p.reactionPayload, null);
+  assert.equal(p.pollPayload, null);
+  assert.equal(p.highlightPayload, null);
+  assert.equal(validarFrameEmoteSintetico(frame), true);
+
+  // id automatico (10 alnum), contexto invalido cai para InGame e topic custom valido.
+  const auto = construirFrameEmoteSintetico({ emote: ":gg:", sourceId, roomId, contexto: "fora do padrao!", agoraMs: 0 });
+  assert.ok(auto !== null);
+  const pAuto = JSON.parse(String((JSON.parse(auto) as Record<string, unknown>).payload)) as Record<string, unknown>;
+  assert.match(String(pAuto.id), /^[a-z0-9]{10}$/);
+  assert.equal(pAuto.context, "InGame");
+  const custom = construirFrameEmoteSintetico({
+    emote: ":gg:",
+    sourceId,
+    roomId,
+    topic: "chat:InGame:EmotesOnly:outro",
+    contexto: "Duel",
+  });
+  assert.ok(custom !== null);
+  assert.equal((JSON.parse(custom) as Record<string, unknown>).topic, "chat:InGame:EmotesOnly:outro");
+
+  // Recusas: campos fora do contrato.
+  assert.equal(construirFrameEmoteSintetico({ emote: "", sourceId, roomId }), null);
+  assert.equal(construirFrameEmoteSintetico({ emote: "gg", sourceId: "abc", roomId }), null);
+  assert.equal(construirFrameEmoteSintetico({ emote: "gg", sourceId, roomId: "abc" }), null);
+  assert.equal(construirFrameEmoteSintetico({ emote: "gg", sourceId, roomId, id: "id com espaco" }), null);
+  assert.equal(construirFrameEmoteSintetico({ emote: "gg", sourceId, roomId, topic: "topico-invalido" }), null);
+  assert.equal(construirFrameEmoteSintetico({ emote: "gg", sourceId, roomId, topic: `chat:${"x".repeat(130)}` }), null);
+  assert.equal(construirFrameEmoteSintetico(null as unknown as never), null);
+});
+
+test("validarFrameEmoteSintetico: aceita frame construido e rejeita payloads fora do contrato", () => {
+  const sourceId = "694dcd81ff30ac86252f544d";
+  const roomId = "6b2c7cdbe1623555aa3042fd";
+  const frame = construirFrameEmoteSintetico({ emote: ":gg:", sourceId, roomId, id: "abc123", agoraMs: 0 });
+  assert.ok(frame !== null);
+  assert.equal(validarFrameEmoteSintetico(frame), true);
+
+  const payloadBase = { payloadType: "Emote", textPayload: ":gg:", sourceId };
+  const comPayload = (payload: unknown, extra: Record<string, unknown> = {}): string =>
+    JSON.stringify({ code: "ChatMessage", topic: `chat:InGame:EmotesOnly:${roomId}`, payload: JSON.stringify(payload), ...extra });
+  assert.equal(validarFrameEmoteSintetico(comPayload(payloadBase)), true);
+  assert.equal(validarFrameEmoteSintetico(JSON.stringify({ code: "ChatMessage", topic: "chat:x", payload: payloadBase })), true, "payload objeto aceito");
+  for (const invalido of [
+    "",
+    "nao json",
+    "[]",
+    "null",
+    "{}",
+    JSON.stringify({ code: "Outro", topic: "chat:x", payload: JSON.stringify(payloadBase) }),
+    JSON.stringify({ code: "ChatMessage", topic: "outro:x", payload: JSON.stringify(payloadBase) }),
+    JSON.stringify({ code: "ChatMessage", topic: "chat:x", payload: "{}" }),
+    comPayload({ ...payloadBase, payloadType: "Text" }),
+    comPayload({ ...payloadBase, textPayload: "gg" }),
+    comPayload({ ...payloadBase, textPayload: ":gg:", sourceId: "" }),
+    comPayload({ ...payloadBase, sourceId: "x".repeat(65) }),
+    frame.slice(0, 40),
+    "x".repeat(16_385),
+  ]) {
+    assert.equal(validarFrameEmoteSintetico(invalido), false, `rejeita ${invalido.slice(0, 60)}`);
+  }
+});
+
+test("expressoes de envio WS e evento HUD: chamam hooks/Core, escapam e degradam sem alvo", () => {
+  const enviar = montarExpressaoEnviarWsSintetico('{"code":"ChatMessage","payload":"</script>\u2028"}');
+  assert.match(enviar, /__GG_HOOKS__/);
+  assert.match(enviar, /enviarWs\(/);
+  assert.ok(!enviar.includes("<"), "sem < cru");
+  assert.ok(!enviar.includes("\u2028"), "U+2028 escapado");
+  const recebido: unknown[] = [];
+  const resp = new Function("window", `return ${enviar}`)({
+    __GG_HOOKS__: {
+      enviarWs(frame: unknown) {
+        recebido.push(frame);
+        return { ok: true, motivo: "enviado", enviados: 1, conexoes: 1, bytes: 10 };
+      },
+    },
+  }) as { ok: boolean; motivo: string };
+  assert.equal(resp.ok, true);
+  assert.equal(resp.motivo, "enviado");
+  assert.equal(recebido[0], '{"code":"ChatMessage","payload":"</script>\u2028"}');
+  assert.deepEqual(new Function("window", `return ${enviar}`)({}), { ok: false, motivo: "sem-hook" });
+  assert.deepEqual(
+    new Function("window", `return ${enviar}`)({
+      __GG_HOOKS__: {
+        enviarWs() {
+          throw new Error("boom");
+        },
+      },
+    }),
+    { ok: false, motivo: "invalido" },
+  );
+
+  const hud = montarExpressaoEntregarEventoHud({ texto: "Emote :gg: enviado </script>\u2029", tom: "ok" });
+  assert.match(hud, /entregarEventoHud\(/);
+  assert.ok(!hud.includes("<"), "sem < cru");
+  assert.ok(!hud.includes("\u2029"), "U+2029 escapado");
+  const entregues: unknown[] = [];
+  const rHud = new Function("window", `return ${hud}`)({
+    __GG_CORE__: {
+      entregarEventoHud(ev: unknown) {
+        entregues.push(ev);
+        return ev;
+      },
+    },
+  }) as { texto: string; tom: string };
+  assert.equal(rHud.tom, "ok");
+  assert.deepEqual(entregues[0], { texto: "Emote :gg: enviado </script>\u2029", tom: "ok" });
+  assert.equal(new Function("window", `return ${hud}`)({}), null);
+  assert.equal(new Function("window", `return ${hud}`)({ __GG_CORE__: {} }), null);
 });
 
 test("emoji: config normalizada, emote válido e guardas de envio", () => {

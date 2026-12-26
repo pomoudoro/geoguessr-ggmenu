@@ -253,3 +253,326 @@ test("extension/dist/bridge: evento hook mapa (panorama pano) entrega pano com o
   assert.equal(panos[1]?.panoId, CANONICO2);
   assert.ok(enviadosPort.length >= 2, "resolve foi solicitado ao service worker");
 });
+
+interface AckWsTeste {
+  ok: boolean;
+  motivo: string;
+  enviados: number;
+  conexoes: number;
+  bytes?: number;
+}
+
+const FRAME_EMOTE_WS = JSON.stringify({
+  code: "ChatMessage",
+  topic: "chat:InGame:EmotesOnly:6b2c7cdbe1623555aa3042fd",
+  payload: JSON.stringify({
+    id: "abc12345",
+    payloadType: "Emote",
+    textPayload: ":gg:",
+    sourceId: "694dcd81ff30ac86252f544d",
+    roomId: "6b2c7cdbe1623555aa3042fd",
+    context: "InGame",
+  }),
+  accessToken: null,
+  client: "Unknown",
+  timestamp: "2026-12-25T12:00:00.000Z",
+});
+
+test("extension/dist/bridge: __GG_EXT_ENVIAR_WS__ pede envio ao main hook, trata ack, HUD e timeout", async () => {
+  const handlers = new Map<string, Array<(ev: unknown) => void>>();
+  const postados: Array<Record<string, unknown>> = [];
+  const hud: Array<{ texto: string; tom: string }> = [];
+  const timers = new Map<number, { cb: () => void; ms: number }>();
+  let seq = 1;
+  const win = {
+    addEventListener(tipo: string, cb: (ev: unknown) => void): void {
+      const lista = handlers.get(tipo) ?? [];
+      lista.push(cb);
+      handlers.set(tipo, lista);
+    },
+    postMessage(msg: Record<string, unknown>): void {
+      postados.push(msg);
+    },
+  };
+  const sandbox: Record<string, unknown> = {
+    window: win,
+    location: { href: "https://openguessr.com/game" },
+    document: { documentElement: { dataset: {} as Record<string, string> } },
+    chrome: {
+      runtime: {
+        connect: () => ({
+          onMessage: { addListener(): void {} },
+          onDisconnect: { addListener(): void {} },
+          postMessage(): void {},
+        }),
+      },
+    },
+    __GG_CORE__: {
+      versao: "teste",
+      entregarPano(): void {},
+      entregarResposta(): void {},
+      entregarGameState(): void {},
+      entregarEventoHud(entrada: { texto: string; tom: string }): void {
+        hud.push(entrada);
+      },
+      estado: () => null,
+    },
+    setTimeout: (cb: () => void, ms?: number): number => {
+      const id = seq++;
+      timers.set(id, { cb, ms: typeof ms === "number" ? ms : 0 });
+      return id;
+    },
+    clearTimeout: (id: number): void => {
+      timers.delete(id);
+    },
+    console,
+  };
+  sandbox.globalThis = sandbox;
+  runInNewContext(ler("extension/dist/bridge.js"), sandbox, { timeout: 2000 });
+
+  const solicitar = sandbox.__GG_EXT_ENVIAR_WS__ as (frame: unknown) => Promise<AckWsTeste>;
+  assert.equal(typeof solicitar, "function");
+  const enviarAoBridge = (data: Record<string, unknown>): void => {
+    for (const cb of handlers.get("message") ?? []) cb({ source: win, data });
+  };
+  const wsEnviados = (): Array<Record<string, unknown>> => postados.filter((p) => p.tipo === "ws-send");
+  postados.length = 0;
+  timers.clear(); // descarta o hello tardio agendado no boot do bridge
+
+  // Frames invalidos resolvem na hora, sem postar ws-send nem agendar timer.
+  for (const invalido of [null, 42, "", "x".repeat(16_385), {}]) {
+    assert.deepEqual({ ...(await solicitar(invalido)) }, { ok: false, motivo: "invalido", enviados: 0, conexoes: 0 });
+  }
+  assert.equal(wsEnviados().length, 0);
+  assert.equal(timers.size, 0);
+
+  // Pedido valido: posta ws-send com reqId e frame, e espera ack.
+  const p1 = solicitar(FRAME_EMOTE_WS);
+  const pedido1 = wsEnviados().at(-1);
+  assert.equal(pedido1?.__ggExt, "gg-ext-v1");
+  assert.equal(pedido1?.reqId, 1);
+  assert.equal(pedido1?.frame, FRAME_EMOTE_WS);
+  assert.equal(timers.size, 1);
+  assert.deepEqual([...timers.values()].map((t) => t.ms), [3000]);
+
+  // Ack de reqId desconhecido ou invalido e ignorado.
+  enviarAoBridge({ __ggExt: "gg-ext-v1", tipo: "ws-send-ack", reqId: 999, ok: true, motivo: "enviado" });
+  enviarAoBridge({ __ggExt: "gg-ext-v1", tipo: "ws-send-ack", reqId: "1", ok: true, motivo: "enviado" });
+  enviarAoBridge({ __ggExt: "gg-ext-v1", tipo: "ws-send-ack", reqId: null });
+  assert.equal(hud.length, 0);
+  assert.equal(timers.size, 1);
+
+  // Ack ok: HUD de sucesso, timer limpo e resultado normalizado.
+  enviarAoBridge({
+    __ggExt: "gg-ext-v1",
+    tipo: "ws-send-ack",
+    reqId: 1,
+    ok: true,
+    motivo: "enviado",
+    enviados: 1,
+    conexoes: 2,
+    bytes: FRAME_EMOTE_WS.length,
+  });
+  assert.deepEqual({ ...(await p1) }, {
+    ok: true,
+    motivo: "enviado",
+    enviados: 1,
+    conexoes: 2,
+    bytes: FRAME_EMOTE_WS.length,
+  });
+  assert.equal(timers.size, 0);
+  assert.equal(hud.length, 1);
+  assert.deepEqual({ ...hud[0] }, { texto: "Emote enviado via WS", tom: "ok" });
+
+  // Ack recusado: motivo preservado da allow-list e HUD de erro.
+  const p2 = solicitar(FRAME_EMOTE_WS);
+  assert.equal(wsEnviados().at(-1)?.reqId, 2);
+  enviarAoBridge({ __ggExt: "gg-ext-v1", tipo: "ws-send-ack", reqId: 2, ok: false, motivo: "sem-conexao", enviados: 0, conexoes: 0 });
+  assert.deepEqual({ ...(await p2) }, { ok: false, motivo: "sem-conexao", enviados: 0, conexoes: 0 });
+  assert.equal(hud.length, 2);
+  assert.deepEqual({ ...hud[1] }, { texto: "ws-send recusado (sem-conexao)", tom: "erro" });
+
+  // Motivo fora da allow-list: ok=true vira enviado; ok=false vira falha-envio.
+  const p3 = solicitar(FRAME_EMOTE_WS);
+  enviarAoBridge({ __ggExt: "gg-ext-v1", tipo: "ws-send-ack", reqId: 3, ok: true, motivo: "motivo-novo", enviados: 9, conexoes: 1 });
+  const r3 = await p3;
+  assert.equal(r3.ok, true);
+  assert.equal(r3.motivo, "enviado");
+  assert.equal(r3.enviados, 9);
+  const p4 = solicitar(FRAME_EMOTE_WS);
+  enviarAoBridge({ __ggExt: "gg-ext-v1", tipo: "ws-send-ack", reqId: 4, ok: false, motivo: "motivo-novo", enviados: 0, conexoes: 0 });
+  const r4 = await p4;
+  assert.equal(r4.ok, false);
+  assert.equal(r4.motivo, "falha-envio");
+  assert.deepEqual({ ...hud[3] }, { texto: "ws-send recusado (falha-envio)", tom: "erro" });
+
+  // Sem ack em 3000 ms: resolve timeout, sem novo evento HUD; ack tardio e ignorado.
+  const p5 = solicitar(FRAME_EMOTE_WS);
+  assert.equal(wsEnviados().at(-1)?.reqId, 5);
+  const entradaTimer = [...timers.entries()].find(([, t]) => t.ms === 3000);
+  assert.ok(entradaTimer !== undefined);
+  const hudAntesTimeout = hud.length;
+  timers.delete(entradaTimer[0]); // como o setTimeout real, o timer disparado sai da fila
+  entradaTimer[1].cb();
+  assert.deepEqual({ ...(await p5) }, { ok: false, motivo: "timeout", enviados: 0, conexoes: 0 });
+  assert.equal(hud.length, hudAntesTimeout);
+  assert.equal(timers.size, 0);
+  enviarAoBridge({ __ggExt: "gg-ext-v1", tipo: "ws-send-ack", reqId: 5, ok: true, motivo: "enviado" });
+  assert.equal(hud.length, hudAntesTimeout);
+});
+
+test("extension/dist/main-hook: ws-send valida frame, envia pela ultima WS aberta e responde ws-send-ack", () => {
+  const handlers = new Map<string, Array<(ev: unknown) => void>>();
+  const postados: Array<Record<string, unknown>> = [];
+  const timers = new Map<number, () => void>();
+  let seq = 1;
+  class FakeWS {
+    static CONNECTING = 0;
+    static OPEN = 1;
+    static CLOSING = 2;
+    static CLOSED = 3;
+    static falharNoSend = false;
+    readonly url: string;
+    readonly listeners = new Map<string, Array<(ev: unknown) => void>>();
+    readonly enviados: unknown[] = [];
+    readyState: number | undefined = undefined;
+    constructor(url: string | URL) {
+      this.url = String(url);
+    }
+    addEventListener(tipo: string, cb: (ev: unknown) => void): void {
+      const arr = this.listeners.get(tipo) ?? [];
+      arr.push(cb);
+      this.listeners.set(tipo, arr);
+    }
+    send(dados: unknown): void {
+      if (FakeWS.falharNoSend) throw new Error("boom");
+      this.enviados.push(dados);
+    }
+    close(): void {}
+  }
+  const win: Record<string, unknown> = {
+    location: { hostname: "www.geoguessr.com", href: "https://www.geoguessr.com/duels" },
+    document: {},
+    URL,
+    URLSearchParams,
+    TextEncoder,
+    WebSocket: FakeWS,
+    addEventListener(tipo: string, cb: (ev: unknown) => void): void {
+      const lista = handlers.get(tipo) ?? [];
+      lista.push(cb);
+      handlers.set(tipo, lista);
+    },
+    postMessage(msg: Record<string, unknown>): void {
+      postados.push(msg);
+    },
+  };
+  const sandbox: Record<string, unknown> = {
+    window: win,
+    location: win.location,
+    document: win.document,
+    URL,
+    URLSearchParams,
+    TextEncoder,
+    WebSocket: FakeWS,
+    setTimeout: (cb: () => void): number => {
+      const id = seq++;
+      timers.set(id, cb);
+      return id;
+    },
+    clearTimeout: (id: number): void => {
+      timers.delete(id);
+    },
+    console,
+  };
+  sandbox.globalThis = sandbox;
+  runInNewContext(ler("extension/dist/main-hook.js"), sandbox, { timeout: 2000 });
+
+  const enviarAoHook = (data: Record<string, unknown>): void => {
+    for (const cb of handlers.get("message") ?? []) cb({ source: win, data });
+  };
+  const acks = (): Array<Record<string, unknown>> => postados.filter((p) => p.tipo === "ws-send-ack");
+  postados.length = 0;
+
+  // hello do bridge provoca replay (sem eventos ainda: nada postado).
+  enviarAoHook({ __ggExt: "gg-ext-v1", tipo: "hello" });
+  assert.equal(postados.length, 0);
+
+  // reqId invalido e ignorado sem ack.
+  for (const reqId of [undefined, "1", 0, -1, 1.5, 1e9 + 1, Number.NaN, Number.POSITIVE_INFINITY]) {
+    enviarAoHook({ __ggExt: "gg-ext-v1", tipo: "ws-send", reqId, frame: FRAME_EMOTE_WS });
+  }
+  assert.equal(acks().length, 0);
+
+  // Frame invalido responde ack invalido (com reqId inteiro).
+  for (const frame of [undefined, 42, "", "x".repeat(16_385), {}]) {
+    enviarAoHook({ __ggExt: "gg-ext-v1", tipo: "ws-send", reqId: 7, frame });
+  }
+  const acksInvalidos = acks();
+  assert.equal(acksInvalidos.length, 5);
+  for (const ack of acksInvalidos) {
+    assert.equal(ack.reqId, 7);
+    assert.equal(ack.ok, false);
+    assert.equal(ack.motivo, "invalido");
+    assert.equal(ack.enviados, 0);
+    assert.equal(ack.conexoes, 0);
+    assert.equal("bytes" in ack, false);
+  }
+  postados.length = 0;
+
+  // Sem WebSocket: sem-conexao.
+  enviarAoHook({ __ggExt: "gg-ext-v1", tipo: "ws-send", reqId: 8, frame: FRAME_EMOTE_WS });
+  assert.deepEqual({ ...acks().at(-1) }, {
+    __ggExt: "gg-ext-v1",
+    tipo: "ws-send-ack",
+    reqId: 8,
+    ok: false,
+    motivo: "sem-conexao",
+    enviados: 0,
+    conexoes: 0,
+  });
+  postados.length = 0;
+
+  // WebSocket aberta: envia frame e responde com bytes.
+  const WSHook = (win.WebSocket as { new (url: string): FakeWS });
+  const ws1 = new WSHook("wss://game-server.geoguessr.com/ws");
+  enviarAoHook({ __ggExt: "gg-ext-v1", tipo: "ws-send", reqId: 9, frame: FRAME_EMOTE_WS });
+  const ack9 = acks().at(-1);
+  assert.equal(ack9?.ok, true);
+  assert.equal(ack9?.motivo, "enviado");
+  assert.equal(ack9?.enviados, 1);
+  assert.equal(ack9?.conexoes, 1);
+  assert.equal(ack9?.bytes, FRAME_EMOTE_WS.length);
+  assert.deepEqual(ws1.enviados, [FRAME_EMOTE_WS]);
+  postados.length = 0;
+
+  // Envio sintetico nao e anunciado como evento ws de observacao.
+  assert.equal(postados.some((p) => p.tipo === "hook"), false);
+
+  // Segunda conexao fechada: escolhe a ultima aberta (ws2) e ignora a fechada (ws3).
+  const ws2 = new WSHook("wss://game-server.geoguessr.com/ws2");
+  const ws3 = new WSHook("wss://game-server.geoguessr.com/ws3");
+  ws3.readyState = 3;
+  enviarAoHook({ __ggExt: "gg-ext-v1", tipo: "ws-send", reqId: 10, frame: FRAME_EMOTE_WS });
+  assert.equal(acks().at(-1)?.ok, true);
+  assert.equal(acks().at(-1)?.conexoes, 3);
+  assert.equal(ws2.enviados.length, 1);
+  assert.equal(ws3.enviados.length, 0);
+  postados.length = 0;
+
+  // Excecao no send original vira falha-envio (nunca lanca).
+  FakeWS.falharNoSend = true;
+  enviarAoHook({ __ggExt: "gg-ext-v1", tipo: "ws-send", reqId: 11, frame: FRAME_EMOTE_WS });
+  const ack11 = acks().at(-1);
+  assert.equal(ack11?.ok, false);
+  assert.equal(ack11?.motivo, "falha-envio");
+  assert.equal(ack11?.enviados, 0);
+  FakeWS.falharNoSend = false;
+
+  // Mensagens de outro canal/origem nao geram ack.
+  const antes = acks().length;
+  for (const cb of handlers.get("message") ?? []) {
+    cb({ source: {}, data: { __ggExt: "gg-ext-v1", tipo: "ws-send", reqId: 12, frame: FRAME_EMOTE_WS } });
+    cb({ source: win, data: { __ggExt: "outro", tipo: "ws-send", reqId: 12, frame: FRAME_EMOTE_WS } });
+  }
+  assert.equal(acks().length, antes);
+});

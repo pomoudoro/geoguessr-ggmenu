@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { createServer } from "node:net";
 import { test } from "node:test";
 import type { RespostaResolve, RequisicaoResolve } from "../src/resolver/contract.js";
 import type { Resolver } from "../src/resolver/resolver.js";
 import { iniciarHost } from "../src/host/node-cdp/host.js";
-import { HOOK_BINDING } from "../src/host/node-cdp/parse.js";
+import { HOOK_BINDING, INJECAO_BINDING } from "../src/host/node-cdp/parse.js";
 import { FakeCdpServer, SEM_RESPOSTA, aguardar, type ComandoCdp, type RespostaCdp } from "./helpers/fake-cdp.mjs";
 
 const CANONICO = "8gzc_5BP-ACBDvCSGoGFkw";
@@ -569,6 +570,146 @@ test("host CDP: --no-hooks (hooks:false) nao injeta binding nem boot script", as
   assert.equal(result.codigo, 0);
 });
 
+test("host CDP: injecao:false mantem Core/auto-pin e liga/desliga hooks+Fetch em runtime pelo binding", async (t) => {
+  const fake = new FakeCdpServer();
+  const evals: RegistroEval[] = [];
+  const base = criarHandler(evals);
+  fake.aoComando = (msg) => {
+    if (msg.method === "Fetch.enable" || msg.method === "Fetch.disable") return {};
+    if (msg.method === "Page.removeScriptToEvaluateOnNewDocument") return {};
+    return base(msg);
+  };
+  await fake.iniciar();
+  t.after(() => fake.fechar());
+
+  const logs: Array<Record<string, unknown>> = [];
+  const chamadas: RequisicaoResolve[] = [];
+  const controller = new AbortController();
+  t.after(() => controller.abort());
+  const rodando = hostComFake(fake, logs, resolverFalso(chamadas), { injecao: false, sinal: controller.signal });
+
+  await aguardar(() => logs.some((l) => l.evento === "core-injected"), 6000, "core-injected sem injecao");
+  await aguardar(
+    () => fake.mensagens.some((m) => m.method === "Runtime.addBinding" && m.params?.name === INJECAO_BINDING),
+    4000,
+    "binding de injecao",
+  );
+
+  const startLog = logs.find((l) => l.evento === "start");
+  assert.equal(startLog?.injecao, false);
+  assert.equal(startLog?.hooks, false);
+  assert.equal((startLog?.hooksConfig as Record<string, unknown> | undefined)?.injecao, false);
+  const cfgLog = logs.find((l) => l.evento === "hooks-config");
+  assert.equal(cfgLog?.ativo, false);
+  assert.equal(cfgLog?.motivo, "injecao-desligada");
+  assert.equal(cfgLog?.injecao, false);
+
+  // Sem hooks: nada de boot script, Fetch.enable ou binding de hooks.
+  assert.equal(fake.mensagens.some((m) => m.method === "Page.addScriptToEvaluateOnNewDocument"), false);
+  assert.equal(fake.mensagens.some((m) => m.method === "Fetch.enable"), false);
+  assert.equal(
+    fake.mensagens.some((m) => m.method === "Runtime.addBinding" && m.params?.name === HOOK_BINDING),
+    false,
+  );
+
+  // Core isolado + hooks do mundo isolado (auto-pin/onboarding/ponte de injecao) seguem ativos.
+  const cfgEval = evals.find((e) => e.expressao.includes("setConfig("));
+  assert.ok(cfgEval !== undefined, "config do Core enviada");
+  assert.ok(cfgEval?.expressao.includes('"injecao":false'));
+  assert.ok(evals.some((e) => e.expressao.includes("__ggAutoPinsHost")));
+  assert.ok(evals.some((e) => e.expressao.includes("__ggInjecaoHost")));
+  assert.ok(evals.some((e) => e.expressao.includes("__ggOnboardingHost")));
+
+  // Evento de hook com injecao desligada e ignorado.
+  fake.enviarEvento(
+    "Runtime.bindingCalled",
+    {
+      name: HOOK_BINDING,
+      payload: JSON.stringify({ v: 1, tipo: "pronto", versao: 1, origem: "host", config: {}, recursos: {} }),
+    },
+    "S1",
+  );
+  await new Promise((r) => setTimeout(r, 60));
+  assert.equal(logs.some((l) => l.evento === "hooks" && l.ok === true), false);
+
+  // Core pede para ligar em runtime.
+  fake.enviarEvento(
+    "Runtime.bindingCalled",
+    { name: INJECAO_BINDING, payload: JSON.stringify({ ativo: true, ts: 1 }) },
+    "S1",
+  );
+  await aguardar(
+    () => logs.some((l) => l.evento === "injecao" && l.ativo === true),
+    4000,
+    "injecao runtime on",
+  );
+  await aguardar(
+    () => fake.mensagens.some((m) => m.method === "Fetch.enable" && m.sessionId === "S1"),
+    4000,
+    "Fetch.enable runtime on",
+  );
+  await aguardar(
+    () => fake.mensagens.some((m) => m.method === "Page.addScriptToEvaluateOnNewDocument" && m.sessionId === "S1"),
+    4000,
+    "boot script runtime on",
+  );
+  const onLog = logs.find((l) => l.evento === "injecao" && l.ativo === true);
+  assert.equal(onLog?.origem, "core");
+  assert.equal(onLog?.hooks, true);
+  assert.equal(onLog?.fetch, true);
+  // Apos religar, eventos de hook voltam a ser processados.
+  fake.enviarEvento(
+    "Runtime.bindingCalled",
+    {
+      name: HOOK_BINDING,
+      payload: JSON.stringify({ v: 1, tipo: "pronto", versao: 1, origem: "host", config: { ws: true }, recursos: { ws: true } }),
+    },
+    "S1",
+  );
+  await aguardar(() => logs.some((l) => l.evento === "hooks" && l.ok === true), 4000, "hooks on runtime");
+
+  // Core pede para desligar: Fetch.disable + remove boot script pelo identifier.
+  fake.enviarEvento(
+    "Runtime.bindingCalled",
+    { name: INJECAO_BINDING, payload: JSON.stringify({ ativo: false, ts: 2 }) },
+    "S1",
+  );
+  await aguardar(
+    () => logs.some((l) => l.evento === "injecao" && l.ativo === false),
+    4000,
+    "injecao runtime off",
+  );
+  assert.ok(
+    fake.mensagens.some(
+      (m) =>
+        m.method === "Page.removeScriptToEvaluateOnNewDocument" &&
+        m.sessionId === "S1" &&
+        m.params?.identifier === "script-S1",
+    ),
+    "boot script removido pelo identifier retornado",
+  );
+  assert.ok(fake.mensagens.some((m) => m.method === "Fetch.disable" && m.sessionId === "S1"), "Fetch.disable enviado");
+  const offLog = logs.find((l) => l.evento === "injecao" && l.ativo === false);
+  assert.equal(offLog?.origem, "core");
+  assert.equal(offLog?.hooks, false);
+  assert.equal(offLog?.fetch, false);
+  // Valores repetidos nao geram novo log.
+  fake.enviarEvento(
+    "Runtime.bindingCalled",
+    { name: INJECAO_BINDING, payload: JSON.stringify({ ativo: false, ts: 3 }) },
+    "S1",
+  );
+  await new Promise((r) => setTimeout(r, 60));
+  assert.equal(logs.filter((l) => l.evento === "injecao").length, 2);
+
+  controller.abort();
+  const result = await Promise.race([
+    rodando,
+    new Promise<never>((_, reject) => setTimeout(() => reject(new Error("timeout host injecao runtime")), 4000)),
+  ]);
+  assert.equal(result.codigo, 0);
+});
+
 const PANO_META = "AbCdEfGhIjKlMnOpQrStUv";
 const URL_META_RPC = "https://maps.googleapis.com/$rpc/google.internal.maps.mapsjs.v1.MapsJsInternalService/GetMetadata";
 const URL_GTAG = "https://www.googletagmanager.com/gtag/js?id=G-FIXTURE";
@@ -928,7 +1069,7 @@ test("host CDP: bloqueio de telemetria/URLs e reescrita de pesquisa no estagio R
   assert.equal(result.codigo, 0);
 });
 
-test("host CDP: Fetch.enable cobre pagina/iframe/worker do jogo e respeita allowlist e --no-fetch-intercept", async (t) => {
+test("host CDP: Fetch.enable cobre pagina/iframe do jogo (nao worker pausado) e respeita allowlist e --no-fetch-intercept", async (t) => {
   const fake = new FakeCdpServer();
   const evals: RegistroEval[] = [];
   fake.aoComando = handlerComFetch(evals);
@@ -972,15 +1113,18 @@ test("host CDP: Fetch.enable cobre pagina/iframe/worker do jogo e respeita allow
     5000,
     "liberacao sessoes",
   );
-  for (const sid of ["S2", "W1"]) {
+  for (const sid of ["S1", "S2"]) {
     const idxEnable = fake.mensagens.findIndex((m) => m.method === "Fetch.enable" && m.sessionId === sid);
-    const idxRun = fake.mensagens.findIndex(
+    const idxRun = sid === "S1" ? Number.POSITIVE_INFINITY : fake.mensagens.findIndex(
       (m) => m.method === "Runtime.runIfWaitingForDebugger" && m.sessionId === sid,
     );
     assert.ok(idxEnable >= 0 && idxEnable < idxRun, `Fetch.enable antes de liberar ${sid}`);
     const log = logs.find((l) => l.evento === "fetch-sessao" && l.sessao === sid);
     assert.equal(log?.ok, true);
   }
+  // Worker pausado no start nao recebe Fetch.enable (crash do Electron 41);
+  // os hooks de main world seguem instalados no worker via Runtime.evaluate.
+  assert.equal(fake.mensagens.some((m) => m.method === "Fetch.enable" && m.sessionId === "W1"), false);
   assert.equal(fake.mensagens.some((m) => m.method === "Fetch.enable" && m.sessionId === "W3"), false);
   assert.equal(fake.mensagens.some((m) => m.method === "Fetch.enable" && m.sessionId === "S9"), false);
 
@@ -1227,6 +1371,18 @@ test("host CDP: eventos mapa dos hooks alimentam pano, dedupe e logs hooks-mapa"
   assert.equal(result.codigo, 0);
 });
 
+function portaLocalLivre(): Promise<number> {
+  return new Promise((resolve, reject) => {
+    const srv = createServer();
+    srv.once("error", reject);
+    srv.listen(0, "127.0.0.1", () => {
+      const end = srv.address();
+      const porta = end !== null && typeof end === "object" ? end.port : 0;
+      srv.close(() => resolve(porta));
+    });
+  });
+}
+
 interface EstadoMapsTeste {
   maps: "ok" | "ausente" | "invalido";
   pronto: boolean;
@@ -1423,6 +1579,172 @@ test("host CDP: mapsDirect desligado (default) nao avalia __GG_MAPS__ e mantem p
   const result = await Promise.race([
     rodando,
     new Promise<never>((_, reject) => setTimeout(() => reject(new Error("timeout host default")), 4000)),
+  ]);
+  assert.equal(result.codigo, 0);
+});
+
+test("host CDP: ponte ws-send usa allowlist observada, loga sanitizado e entrega evento HUD", async (t) => {
+  const fake = new FakeCdpServer();
+  const evals: RegistroEval[] = [];
+  const base = criarHandler(evals);
+  function objeto(value: unknown): RespostaCdp {
+    return { result: { type: "object", value } };
+  }
+  fake.aoComando = (msg) => {
+    if (msg.method === "Runtime.evaluate") {
+      const expr = typeof msg.params?.expression === "string" ? msg.params.expression : "";
+      if (expr.includes("__GG_HOOKS__") && expr.includes("enviarWs(")) {
+        evals.push({ expressao: expr, sessao: msg.sessionId, contexto: msg.params?.contextId });
+        return objeto({ ok: true, motivo: "enviado", enviados: 1, conexoes: 1, bytes: 180 });
+      }
+    }
+    return base(msg);
+  };
+  await fake.iniciar();
+  t.after(() => fake.fechar());
+
+  const logs: Array<Record<string, unknown>> = [];
+  const sourceId = "694dcd81ff30ac86252f544d";
+  const roomId = "6b2c7cdbe1623555aa3042fd";
+  const bridgePort = await portaLocalLivre();
+  const controller = new AbortController();
+  t.after(() => controller.abort());
+  const rodando = hostComFake(fake, logs, resolverFalso([]), {
+    sinal: controller.signal,
+    bridgePort,
+    playerId: sourceId,
+  });
+  await aguardar(
+    () =>
+      logs.some((l) => l.evento === "core-injected") &&
+      logs.some((l) => l.evento === "bridge" && l.ok === true),
+    6000,
+    "core-injected + bridge",
+  );
+  const bridgeUrl = String(logs.find((l) => l.evento === "bridge")?.url ?? "");
+  assert.ok(bridgeUrl.startsWith("http://127.0.0.1:"), `url da ponte: ${bridgeUrl}`);
+  const acao = async (corpo: Record<string, unknown>) => {
+    const r = await fetch(`${bridgeUrl}acao`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(corpo),
+    });
+    return { status: r.status, corpo: (await r.json()) as Record<string, unknown> };
+  };
+
+  // Antes de observar nenhum ChatMessage nao ha sala/topico: recusa com HUD.
+  const semSala = await acao({ acao: "ws-send", emote: "gg" });
+  assert.equal(semSala.status, 200);
+  assert.deepEqual(semSala.corpo.resultado, {
+    ok: false,
+    motivo: "sem-sala",
+    emote: ":gg:",
+    enviados: 0,
+    conexoes: 0,
+  });
+  assert.equal(
+    evals.some((e) => e.expressao.includes("entregarEventoHud") && e.expressao.includes("ws-send recusado (sem-sala)")),
+    true,
+    "evento HUD de recusa entregue ao Core",
+  );
+
+  // Emote recebido pelo binding registra topico/sala observados.
+  const chatPayload = JSON.stringify({
+    id: "aeAm6hEgxD",
+    payloadType: "Emote",
+    textPayload: ":gg:",
+    recipientType: "Game",
+    recipientId: null,
+    sourceType: "User",
+    sourceId: "aaaaaaaaaaaaaaaaaaaaaaaa",
+    sentAt: "2026-12-24T02:01:27.676Z",
+    roomId,
+    context: "InGame",
+  });
+  enviarHook(fake, {
+    v: 1,
+    tipo: "ws",
+    direcao: "recebido",
+    dados: JSON.stringify({
+      code: "ChatMessage",
+      topic: `chat:InGame:EmotesOnly:${roomId}`,
+      payload: chatPayload,
+      accessToken: null,
+      client: "Unknown",
+      timestamp: "2026-12-24T02:01:27.676Z",
+    }),
+  });
+  await new Promise((r) => setTimeout(r, 80));
+
+  const enviado = await acao({ acao: "ws-send", emote: "gg" });
+  assert.equal(enviado.status, 200);
+  assert.deepEqual(enviado.corpo.resultado, {
+    ok: true,
+    motivo: "enviado",
+    emote: ":gg:",
+    enviados: 1,
+    conexoes: 1,
+    bytes: 180,
+  });
+  const evalEnvio = evals.find((e) => e.expressao.includes("__GG_HOOKS__") && e.expressao.includes("enviarWs("));
+  assert.ok(evalEnvio !== undefined, "expressao de envio avaliada no main world");
+  assert.ok(evalEnvio.expressao.includes("ChatMessage"), "frame ChatMessage montado");
+  assert.ok(evalEnvio.expressao.includes(sourceId), "sourceId da allowlist (playerId)");
+  assert.ok(evalEnvio.expressao.includes(roomId), "roomId observado");
+  assert.ok(evalEnvio.expressao.includes("chat:InGame:EmotesOnly:"), "topico derivado do observado");
+  assert.equal(evalEnvio.contexto, undefined, "envio avaliado no main world (sem contextId)");
+  assert.ok(
+    evals.some(
+      (e) =>
+        e.expressao.includes("entregarEventoHud") &&
+        e.expressao.includes("Emote :gg: enviado via WS") &&
+        e.expressao.includes('"tom":"ok"'),
+    ),
+    "evento HUD de sucesso entregue ao Core",
+  );
+  const logEnvio = logs.find((l) => l.evento === "ponte-ws-send" && l.ok === true);
+  assert.ok(logEnvio !== undefined);
+  assert.equal(logEnvio?.motivo, "enviado");
+  assert.equal(logEnvio?.emote, ":gg:");
+  assert.equal(logEnvio?.enviados, 1);
+  assert.equal(logEnvio?.conexoes, 1);
+  assert.equal(logEnvio?.bytes, 180);
+  const logEnvioTxt = JSON.stringify(logEnvio);
+  assert.ok(!logEnvioTxt.includes(roomId), "log sanitizado sem roomId");
+  assert.ok(!logEnvioTxt.includes(sourceId), "log sanitizado sem sourceId");
+  assert.ok(!logEnvioTxt.includes("chat:InGame"), "log sanitizado sem topico");
+  assert.ok(
+    logs.some((l) => l.evento === "ponte-acao" && l.acao === "ws-send" && l.ok === true),
+    "ponte registrou a acao ws-send",
+  );
+
+  // Emote invalido recusa antes de avaliar no main world e entrega HUD de erro.
+  const invalido = await acao({ acao: "ws-send", emote: "<script>" });
+  assert.equal(invalido.status, 200);
+  assert.deepEqual(invalido.corpo.resultado, {
+    ok: false,
+    motivo: "emote-invalido",
+    emote: "?",
+    enviados: 0,
+    conexoes: 0,
+  });
+  assert.equal(
+    evals.some(
+      (e) =>
+        e.expressao.includes("entregarEventoHud") &&
+        e.expressao.includes("ws-send recusado (emote-invalido)") &&
+        e.expressao.includes('"tom":"erro"'),
+    ),
+    true,
+  );
+  const logInvalido = logs.find((l) => l.evento === "ponte-ws-send" && l.motivo === "emote-invalido");
+  assert.equal(logInvalido?.ok, false);
+  assert.equal(logInvalido?.emote, "?");
+
+  controller.abort();
+  const result = await Promise.race([
+    rodando,
+    new Promise<never>((_, reject) => setTimeout(() => reject(new Error("timeout host ws-send")), 4000)),
   ]);
   assert.equal(result.codigo, 0);
 });

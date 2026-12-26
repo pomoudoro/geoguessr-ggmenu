@@ -42,6 +42,8 @@ export interface HooksRecursos {
   fetch: boolean;
   xhr: boolean;
   maps: boolean;
+  /** `config.wsSend` ligado e hook de WebSocket instalado (Fase 4). */
+  wsSend: boolean;
   clones: boolean;
 }
 

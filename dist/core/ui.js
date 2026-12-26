@@ -169,6 +169,13 @@ const CSS = `
   border: 1px solid rgba(251, 191, 36, .4); background: rgba(251, 191, 36, .12);
   color: #fcd34d; font-size: 9px; font-weight: 700; letter-spacing: .08em;
 }
+.gg-evento {
+  margin-top: 6px; padding: 4px 8px; border-radius: 6px;
+  border: 1px solid var(--gg-line); background: rgba(255, 255, 255, .04);
+  color: var(--gg-text); font-size: 11px; line-height: 1.35; word-break: break-word;
+}
+.gg-evento[data-tom="ok"] { color: #86efac; border-color: rgba(74, 222, 128, .35); }
+.gg-evento[data-tom="erro"] { color: #fca5a5; border-color: rgba(248, 113, 113, .35); }
 
 /* ---------- Painel ---------- */
 .gg-panel {
@@ -766,6 +773,7 @@ function htmlHud(lang) {
         </div>
       </div>
       <div class="gg-dica" data-dica style="display:none"></div>
+      <div class="gg-evento" data-hud-evento data-tom="info" style="display:none"></div>
     </div>`;
 }
 function htmlPresets(lang) {
@@ -862,6 +870,8 @@ export function criarUi(doc, acoes, configInicial) {
     let modoAvancado = false;
     let dicaMostrada = false;
     let dicaTimer = null;
+    let eventoHudTimer = null;
+    let ultimoEventoHudSeq = 0;
     let copiarTimer = null;
     let onbCartao = 0;
     let onbConcluido = false;
@@ -1553,6 +1563,34 @@ export function criarUi(doc, acoes, configInicial) {
             }
         }, DICA_MS);
     }
+    function atualizarEventoHud(config, extras) {
+        const ev = extras.eventoHud ?? null;
+        const seq = typeof extras.eventoHudSeq === "number" && Number.isFinite(extras.eventoHudSeq)
+            ? Math.trunc(extras.eventoHudSeq)
+            : 0;
+        if (ev === null || seq <= 0 || seq === ultimoEventoHudSeq)
+            return;
+        if (config.cfg.streamer === true)
+            return;
+        // Consome o seq mesmo com o HUD desligado: evento transitório não repete depois.
+        ultimoEventoHudSeq = seq;
+        const el = q("[data-hud-evento]");
+        if (!el)
+            return;
+        el.textContent = ev.texto;
+        el.dataset.tom = ev.tom;
+        el.style.display = "block";
+        if (eventoHudTimer !== null)
+            clearTimeout(eventoHudTimer);
+        eventoHudTimer = setTimeout(() => {
+            eventoHudTimer = null;
+            const atual = q("[data-hud-evento]");
+            if (atual) {
+                atual.style.display = "none";
+                atual.textContent = "";
+            }
+        }, DICA_MS);
+    }
     function atualizarOnboarding(config, extras) {
         const onb = q("[data-onb]");
         if (!onb)
@@ -1646,6 +1684,15 @@ export function criarUi(doc, acoes, configInicial) {
             clearTimeout(dicaTimer);
             dicaTimer = null;
         }
+        const eventoEl = q("[data-hud-evento]");
+        if (eventoEl) {
+            eventoEl.style.display = "none";
+            eventoEl.textContent = "";
+        }
+        if (eventoHudTimer !== null) {
+            clearTimeout(eventoHudTimer);
+            eventoHudTimer = null;
+        }
     }
     function atualizar(estado, config, extras = {}) {
         if (removido)
@@ -1692,6 +1739,7 @@ export function criarUi(doc, acoes, configInicial) {
         setTexto("[data-hud-l1]", linhas.linha1);
         setTexto("[data-hud-l2]", linhas.linha2);
         atualizarDicaHud(estado, config, extras);
+        atualizarEventoHud(config, extras);
         atualizarCabecalhoPresets(estado, config, extras);
         sincronizarControles(config);
         atualizarResumo(estado, config, extras);
@@ -1998,6 +2046,10 @@ export function criarUi(doc, acoes, configInicial) {
             if (dicaTimer !== null) {
                 clearTimeout(dicaTimer);
                 dicaTimer = null;
+            }
+            if (eventoHudTimer !== null) {
+                clearTimeout(eventoHudTimer);
+                eventoHudTimer = null;
             }
             if (copiarTimer !== null) {
                 clearTimeout(copiarTimer);

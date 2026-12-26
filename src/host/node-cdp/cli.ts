@@ -25,6 +25,7 @@ export interface ArgsHost {
   connectTimeoutMs: number;
   once: boolean;
   hooks: boolean;
+  injecao: boolean;
   fetchIntercept: boolean;
   fetchBlockTelemetry: boolean;
   fetchBlockScripts: boolean;
@@ -105,6 +106,7 @@ export const USO_HOST = `Uso: node dist/host/node-cdp/cli.js [opcoes]
   --connect-timeout-ms <n>   espera pelo CDP em ms (default 15000)
   --once                     encerra apos entregar 1 pano resolvido
   --hooks / --no-hooks       hooks de main world no boot (WS/fetch/XHR; default: ligado)
+  --injecao / --no-injecao   injecao profunda: hooks/WS/maps/Fetch/ws-send (default: ligado)
   --fetch-intercept / --no-fetch-intercept  observa fetch/XHR nos hooks e via Fetch.enable CDP (default: ligado)
   --fetch-block-telemetry / --no-fetch-block-telemetry  bloqueia telemetria/analytics no Fetch.enable (default: desligado)
   --fetch-block-scripts / --no-fetch-block-scripts  bloqueia scripts de tracker/anuncio no Fetch.enable (default: desligado)
@@ -194,6 +196,7 @@ export function parseArgsHost(argv: readonly string[]): ResultadoArgsHost {
     connectTimeoutMs: 15000,
     once: false,
     hooks: true,
+    injecao: true,
     fetchIntercept: true,
     fetchBlockTelemetry: false,
     fetchBlockScripts: false,
@@ -277,6 +280,8 @@ export function parseArgsHost(argv: readonly string[]): ResultadoArgsHost {
     }
     if (arg === "--hooks") { args.hooks = true; continue; }
     if (arg === "--no-hooks") { args.hooks = false; continue; }
+    if (arg === "--injecao") { args.injecao = true; continue; }
+    if (arg === "--no-injecao") { args.injecao = false; continue; }
     if (arg === "--fetch-intercept") { args.fetchIntercept = true; continue; }
     if (arg === "--no-fetch-intercept") { args.fetchIntercept = false; continue; }
     if (arg === "--fetch-block-telemetry") { args.fetchBlockTelemetry = true; continue; }
@@ -800,6 +805,7 @@ async function main(): Promise<void> {
     connectTimeoutMs: args.connectTimeoutMs,
     once: args.once,
     hooks: args.hooks,
+    injecao: args.injecao,
     fetchIntercept: args.fetchIntercept,
     fetchBlockTelemetry: args.fetchBlockTelemetry,
     fetchBlockScripts: args.fetchBlockScripts,

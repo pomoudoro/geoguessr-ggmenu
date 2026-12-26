@@ -317,6 +317,7 @@ export const ROTULOS_CONTROLES_DE = {
     "cfg.kill": "Kill-Switch-Tastenkürzel",
     "cfg.stealth": "Ausnahmen unterdrücken",
     "cfg.streamer": "Streamer-Modus",
+    "cfg.injecao": "Tiefe Injektion",
     "cfg.reset": "Einstellungen zurücksetzen",
 };
 /** Detalhe (linea de apoyo) DE por control. */
@@ -382,6 +383,7 @@ export const TOOLTIPS_CONTROLES_DE = {
     "cfg.kill": "Kill-Switch-Kürzel: entfernt das Overlay und stoppt den Core (Standard F9).",
     "cfg.stealth": "Schreibt Core-Logs nicht in die Konsole, wenn aktiviert.",
     "cfg.streamer": "Streamer-Modus: blendet HUD und Panel aus und leert den Bildschirm fürs Streaming (Host nutzt --streamer).",
+    "cfg.injecao": "Tiefe Injektion: Main-World-Hooks des Hosts (WS/fetch/XHR/maps), Fetch.enable und WS-Versand; deaktiviert behält Overlay, Auto-Pin und keyless-Auflösung ohne Hooks (Host nutzt --no-injecao).",
     "cfg.reset": "Setzt alle Einstellungen auf die Standardwerte zurück und speichert in localStorage.",
 };
 /** Rotulos DE de opcoes de dropdown. */

@@ -335,6 +335,7 @@ export const ROTULOS_CONTROLES_ES: Readonly<Record<string, string>> = {
   "cfg.kill": "Atajo kill switch",
   "cfg.stealth": "Suprimir excepciones",
   "cfg.streamer": "Modo streamer",
+  "cfg.injecao": "Inyección profunda",
   "cfg.reset": "Restablecer preferencias",
 };
 
@@ -402,6 +403,7 @@ export const TOOLTIPS_CONTROLES_ES: Readonly<Record<string, string>> = {
   "cfg.kill": "Atajo kill switch: elimina el overlay y detiene el Core (por defecto F9).",
   "cfg.stealth": "No escribe los logs del Core en la consola cuando está activado.",
   "cfg.streamer": "Modo streamer: oculta HUD y panel y limpia la pantalla para streaming (el host usa --streamer).",
+  "cfg.injecao": "Inyección profunda: hooks de main world del host (WS/fetch/XHR/maps), Fetch.enable y envío WS; desactivada mantiene overlay, auto-pin y resolución keyless sin hooks (el host usa --no-injecao).",
   "cfg.reset": "Restaura todas las preferencias a los valores predeterminados y guarda en localStorage.",
 };
 

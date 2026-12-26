@@ -417,6 +417,7 @@ export function extrairEventoDueloWS(texto) {
     visitar(raiz, 0);
     return saida;
 }
+const REGEX_EMOTE_CHAT = /^:[a-z0-9_+-]{1,24}:$/;
 /**
  * Extrai uma mensagem de emote do chat (`ChatMessage` no topico
  * `chat:InGame:EmotesOnly:<roomId>`, payload JSON com `payloadType:"Emote"`,
@@ -448,7 +449,7 @@ export function extrairEmoteChatWS(texto) {
     if (p.payloadType !== "Emote")
         return null;
     const emoteBruto = typeof p.textPayload === "string" ? p.textPayload.trim().toLowerCase() : "";
-    if (!/^:[a-z0-9_+-]{1,24}:$/.test(emoteBruto))
+    if (!REGEX_EMOTE_CHAT.test(emoteBruto))
         return null;
     const sourceId = typeof p.sourceId === "string" ? p.sourceId.trim() : "";
     if (sourceId === "" || sourceId.length > 64)
@@ -457,6 +458,138 @@ export function extrairEmoteChatWS(texto) {
     const roomId = typeof p.roomId === "string" && p.roomId !== "" ? p.roomId.slice(0, 64) : null;
     const contexto = typeof p.context === "string" && p.context !== "" ? p.context.slice(0, 40) : null;
     return { id, topic: topic.slice(0, 120), emote: emoteBruto, sourceId, roomId, contexto };
+}
+/** Normaliza um emote sintetico na forma `:nome:` (minusculo, 1..24 chars). */
+export function normalizarEmoteSintetico(v) {
+    if (typeof v !== "string")
+        return null;
+    let t = v.trim().toLowerCase();
+    if (t === "" || t.length > 26)
+        return null;
+    if (!t.startsWith(":"))
+        t = `:${t}`;
+    if (!t.endsWith(":"))
+        t = `${t}:`;
+    return REGEX_EMOTE_CHAT.test(t) ? t : null;
+}
+function idAleatorioCurto() {
+    const alfabeto = "abcdefghijklmnopqrstuvwxyz0123456789";
+    let saida = "";
+    try {
+        const c = globalThis.crypto;
+        if (c !== undefined && c !== null && typeof c.getRandomValues === "function") {
+            const buf = new Uint8Array(10);
+            c.getRandomValues(buf);
+            for (let i = 0; i < buf.length; i++) {
+                saida += alfabeto[(buf[i] ?? 0) % alfabeto.length] ?? "a";
+            }
+            return saida;
+        }
+    }
+    catch {
+        // cai no fallback pseudoaleatorio
+    }
+    for (let i = 0; i < 10; i++)
+        saida += alfabeto[Math.floor(Math.random() * alfabeto.length)] ?? "a";
+    return saida;
+}
+const REGEX_IDENTIFICADOR_CHAT = /^[A-Za-z0-9_-]{4,64}$/;
+const REGEX_TOPIC_CHAT = /^chat:[A-Za-z0-9:_-]{1,100}$/;
+/**
+ * Monta o frame `ChatMessage`/`Emote` sintetico no formato observado do
+ * servidor (Fase 4): outer `code/topic/payload(JSON)/accessToken/client/timestamp`
+ * e inner com `payloadType:"Emote"`, `sourceId`, `roomId` e `context`.
+ * Devolve o texto JSON ou `null` se algum campo violar o contrato.
+ */
+export function construirFrameEmoteSintetico(entrada) {
+    if (entrada === null || typeof entrada !== "object")
+        return null;
+    const emote = normalizarEmoteSintetico(entrada.emote);
+    if (emote === null)
+        return null;
+    const sourceId = typeof entrada.sourceId === "string" ? entrada.sourceId.trim() : "";
+    const roomId = typeof entrada.roomId === "string" ? entrada.roomId.trim() : "";
+    if (!REGEX_IDENTIFICADOR_CHAT.test(sourceId) || !REGEX_IDENTIFICADOR_CHAT.test(roomId))
+        return null;
+    const contextoBruto = typeof entrada.contexto === "string" && entrada.contexto.trim() !== "" ? entrada.contexto.trim() : "InGame";
+    const contexto = /^[A-Za-z0-9_-]{1,40}$/.test(contextoBruto) ? contextoBruto : "InGame";
+    const topicBruto = typeof entrada.topic === "string" ? entrada.topic.trim() : "";
+    const topic = topicBruto !== "" ? topicBruto : `chat:${contexto}:EmotesOnly:${roomId}`;
+    if (topic.length > 120 || !REGEX_TOPIC_CHAT.test(topic))
+        return null;
+    const idBruto = typeof entrada.id === "string" ? entrada.id.trim() : "";
+    const id = idBruto !== "" ? (/^[A-Za-z0-9]{4,24}$/.test(idBruto) ? idBruto : null) : idAleatorioCurto();
+    if (id === null)
+        return null;
+    const agoraMs = typeof entrada.agoraMs === "number" && Number.isFinite(entrada.agoraMs) ? Math.trunc(entrada.agoraMs) : Date.now();
+    let iso;
+    try {
+        iso = new Date(agoraMs).toISOString();
+    }
+    catch {
+        iso = new Date().toISOString();
+    }
+    const payload = JSON.stringify({
+        id,
+        payloadType: "Emote",
+        textPayload: emote,
+        invitePayload: null,
+        recipientType: "Game",
+        recipientId: null,
+        sourceType: "User",
+        sourceId,
+        sentAt: iso,
+        roomId,
+        context: contexto,
+        channel: null,
+        clubPayload: null,
+        reactionPayload: null,
+        pollPayload: null,
+        highlightPayload: null,
+    });
+    return JSON.stringify({
+        code: "ChatMessage",
+        topic,
+        payload,
+        accessToken: null,
+        client: "Unknown",
+        timestamp: iso,
+    });
+}
+/**
+ * Valida um frame de envio sintetico contra o contrato minimo (browser-safe):
+ * JSON objeto, `code === "ChatMessage"`, `topic` `chat:` e payload `Emote`
+ * com `textPayload` `:emote:` e `sourceId` curto. Rejeita payload grande.
+ */
+export function validarFrameEmoteSintetico(texto) {
+    if (typeof texto !== "string" || texto === "" || texto.length > 16_384)
+        return false;
+    let raiz;
+    try {
+        raiz = JSON.parse(texto);
+    }
+    catch {
+        return false;
+    }
+    if (raiz === null || typeof raiz !== "object" || Array.isArray(raiz))
+        return false;
+    const obj = raiz;
+    if (obj.code !== "ChatMessage")
+        return false;
+    const topic = typeof obj.topic === "string" ? obj.topic : "";
+    if (!/^chat:/i.test(topic) || topic.length > 120)
+        return false;
+    const payload = tentarJsonObj(obj.payload);
+    if (payload === null || typeof payload !== "object" || Array.isArray(payload))
+        return false;
+    const p = payload;
+    if (p.payloadType !== "Emote")
+        return false;
+    const emote = typeof p.textPayload === "string" ? p.textPayload.trim().toLowerCase() : "";
+    if (!REGEX_EMOTE_CHAT.test(emote))
+        return false;
+    const sourceId = typeof p.sourceId === "string" ? p.sourceId.trim() : "";
+    return sourceId !== "" && sourceId.length <= 64;
 }
 /**
  * Escolhe o alvo do host (page file://.../app.asar) e o alvo do jogo
@@ -583,6 +716,14 @@ export function montarExpressaoEntregarGameState(frame) {
 export function montarExpressaoEntregarAutoplay(resumo) {
     return `(() => { const core = window.__GG_CORE__; return core && typeof core.entregarAutoplay === "function" ? core.entregarAutoplay(${jsonParaExpressao(resumo)}) : null; })()`;
 }
+/** Expressão que pede envio sintetico de frame WS aos hooks (`__GG_HOOKS__.enviarWs`). */
+export function montarExpressaoEnviarWsSintetico(frame) {
+    return `(() => { try { const h = window.__GG_HOOKS__; if (!h || typeof h.enviarWs !== "function") return { ok: false, motivo: "sem-hook" }; return h.enviarWs(${jsonParaExpressao(frame)}); } catch (e) { return { ok: false, motivo: "invalido" }; } })()`;
+}
+/** Expressão que entrega um evento HUD transitorio ao Core. */
+export function montarExpressaoEntregarEventoHud(entrada) {
+    return `(() => { const core = window.__GG_CORE__; return core && typeof core.entregarEventoHud === "function" ? core.entregarEventoHud(${jsonParaExpressao(entrada)}) : null; })()`;
+}
 /** Nome do binding CDP que avisa o host quando o Core pede uma ação do onboarding. */
 export const ONBOARDING_BINDING = "__ggOnboardingHostNotify";
 /** Expressão que entrega o estado do onboarding (Steam/jogo, atualização) ao Core. */
@@ -597,6 +738,18 @@ export function montarExpressaoEntregarOnboarding(entrada) {
 export function montarExpressaoInstalarOnboarding(binding = ONBOARDING_BINDING) {
     const nome = binding.replace(/[^A-Za-z0-9_$]/g, "") || ONBOARDING_BINDING;
     return `(() => { globalThis.__ggOnboardingHost = (acao) => { try { if (acao !== "update" && acao !== "extensao") return false; const avisar = globalThis[${JSON.stringify(nome)}]; if (typeof avisar === "function") { avisar(JSON.stringify({ acao, ts: Date.now() })); return true; } } catch {} return false; }; return true; })()`;
+}
+/** Nome do binding CDP que avisa o host quando o Core liga/desliga a injeção profunda. */
+export const INJECAO_BINDING = "__ggInjecaoHostNotify";
+/**
+ * Expressão que instala `globalThis.__ggInjecaoHost(ativo)` para o Core
+ * pedir ao host a troca da injeção profunda em tempo de execução. Com o
+ * binding CDP presente o pedido vira `Runtime.bindingCalled`; sem binding
+ * devolve `false` (o toggle local do Core continua valendo).
+ */
+export function montarExpressaoInstalarInjecao(binding = INJECAO_BINDING) {
+    const nome = binding.replace(/[^A-Za-z0-9_$]/g, "") || INJECAO_BINDING;
+    return `(() => { globalThis.__ggInjecaoHost = (ativo) => { try { if (typeof ativo !== "boolean") return false; const avisar = globalThis[${JSON.stringify(nome)}]; if (typeof avisar === "function") { avisar(JSON.stringify({ ativo, ts: Date.now() })); return true; } } catch {} return false; }; return true; })()`;
 }
 /** Expressão que consulta pausa (F7) e GameState resumido no Core. */
 export function montarExpressaoConsultarAutoplay() {

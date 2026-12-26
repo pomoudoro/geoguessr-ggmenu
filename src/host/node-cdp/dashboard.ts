@@ -563,6 +563,7 @@ export function gerarDashboardHtml(dados: DadosDashboard): string {
           <label class="inline"><input type="checkbox" data-hub-campo="humanOn"> Humano</label>
           <label class="inline"><input type="checkbox" data-hub-campo="emojiOn"> Emojis</label>
           <label class="inline"><input type="checkbox" data-hub-campo="streamer"> Streamer</label>
+          <label class="inline"><input type="checkbox" data-hub-campo="injecao"> Injeção profunda</label>
         </div>
         <div class="hub-acoes" style="margin-top:9px">
           <button type="button" id="hubAplicar">Aplicar config</button>
@@ -574,6 +575,11 @@ export function gerarDashboardHtml(dados: DadosDashboard): string {
         <div class="hub-acoes">
           <input type="text" id="hubEmote" value=":gg:" maxlength="40" aria-label="Emote" style="flex:1;min-width:110px">
           <button type="button" id="hubEnviarEmoji">Enviar</button>
+        </div>
+        <div class="sub-bloco">WS sint&eacute;tico (Fase 4)</div>
+        <div class="hub-acoes">
+          <input type="text" id="hubWsEmote" value=":gg:" maxlength="40" aria-label="Emote WS" style="flex:1;min-width:110px">
+          <button type="button" id="hubEnviarWs">Enviar WS</button>
         </div>
         <div class="sub-bloco">Token da ponte (opcional)</div>
         <div class="hub-acoes">
@@ -873,6 +879,7 @@ function hubPreencher(res) {
     hubSet("humanActions", !human || human.actions !== false);
     hubSet("emojiOn", custom.on === true);
     hubSet("streamer", res.streamer === true);
+    hubSet("injecao", res.injecao !== false);
     hubSet("lang", res.lang || "pt");
   }
   var logs = res.logs || [];
@@ -987,7 +994,7 @@ function hubInit() {
         pausa_longa_apos: num("humanPausaLongaApos", 5)
       },
       custom: { on: val("emojiOn") === true },
-      cfg: { lang: val("lang"), streamer: val("streamer") === true }
+      cfg: { lang: val("lang"), streamer: val("streamer") === true, injecao: val("injecao") === true }
     };
     try {
       var res = await hub("config", extra);
@@ -1004,6 +1011,16 @@ function hubInit() {
       await hubAtualizar();
       var okEmoji = res && res.ok !== false;
       hubMsg(okEmoji ? ("emoji: " + (res.emote || "enviado")) : ("emoji recusado: " + ((res && res.motivo) || "falhou")), okEmoji ? "ok" : "bad");
+    } catch (e) { hubMsg(String(e && e.message || e), "bad"); }
+  });
+  var enviarWs = document.getElementById("hubEnviarWs");
+  if (enviarWs) enviarWs.addEventListener("click", async function () {
+    var el = document.getElementById("hubWsEmote");
+    try {
+      var res = await hub("ws-send", { emote: el ? el.value : ":gg:" });
+      await hubAtualizar();
+      var okWs = res && res.ok === true;
+      hubMsg(okWs ? ("ws-send: " + (res.emote || "enviado")) : ("ws-send recusado: " + ((res && res.motivo) || "falhou")), okWs ? "ok" : "bad");
     } catch (e) { hubMsg(String(e && e.message || e), "bad"); }
   });
   hubAtualizar();
@@ -1053,6 +1070,7 @@ export const ACOES_HUB = [
   "retomar",
   "config",
   "emoji",
+  "ws-send",
   "update-check",
   "update-instalar",
   "update-rollback",
@@ -1127,6 +1145,7 @@ export interface PatchAutoHub {
 export interface PatchCfgHub {
   lang?: Idioma;
   streamer?: boolean;
+  injecao?: boolean;
 }
 
 export interface PatchConfigHub {
@@ -1263,6 +1282,7 @@ export function validarPatchConfigHub(dados: Record<string, unknown>): { ok: tru
     const erro = primeiroErro([
       lerEnumerado(o, "lang", ["pt", "en", "es", "fr", "de"], g),
       lerBooleano(o, "streamer", g),
+      lerBooleano(o, "injecao", g),
     ]);
     if (erro !== null) return { ok: false, motivo: `cfg.${erro}` };
     patch.cfg = g as PatchCfgHub;

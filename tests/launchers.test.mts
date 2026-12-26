@@ -30,6 +30,8 @@ test("iniciar-steam.ps1: autodeteccao Steam/jogo, tray, aviso de update e helper
   assert.match(ps, /-TimeoutSec 2/);
   assert.match(ps, /\[switch\]\$SemUpdate/);
   assert.match(ps, /\[switch\]\$SemTray/);
+  assert.match(ps, /\[switch\]\$SemInjecao/);
+  assert.match(ps, /--no-injecao/);
   // Tray: worker oculto com NotifyIcon + menu + fallback
   assert.match(ps, /\[switch\]\$TrayWorker/);
   assert.match(ps, /System\.Windows\.Forms\.NotifyIcon/);

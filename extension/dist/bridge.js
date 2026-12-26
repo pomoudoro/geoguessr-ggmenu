@@ -75,6 +75,20 @@
   var respostasPorPano = /* @__PURE__ */ new Map();
   var vistos = /* @__PURE__ */ new Set();
   var reentreguesComMeta = /* @__PURE__ */ new Set();
+  var MAX_FRAME_WS_CHARS = 16384;
+  var TIMEOUT_WS_SEND_MS = 3e3;
+  var MOTIVOS_WS = /* @__PURE__ */ new Set([
+    "enviado",
+    "ws-send-desligado",
+    "sem-conexao",
+    "conexao-fechada",
+    "invalido",
+    "falha-envio",
+    "sem-hook",
+    "timeout"
+  ]);
+  var wsSeq = 0;
+  var wsPendentes = /* @__PURE__ */ new Map();
   function mensagemErro(erro) {
     const texto = erro instanceof Error ? erro.message : String(erro);
     return texto.slice(0, 200);
@@ -454,6 +468,65 @@
       }
     }
   }
+  function entregarEventoHudCore(entrada) {
+    const core = obterCore();
+    if (core === null || typeof core.entregarEventoHud !== "function") return;
+    try {
+      core.entregarEventoHud(entrada);
+    } catch (erro) {
+      registrarErro("entregarEventoHud", erro);
+    }
+  }
+  function ackWsNormalizado(bruto) {
+    if (bruto === null || typeof bruto !== "object" || Array.isArray(bruto)) return null;
+    const o = bruto;
+    const motivo = typeof o.motivo === "string" && MOTIVOS_WS.has(o.motivo) ? o.motivo : o.ok === true ? "enviado" : "falha-envio";
+    const n = (v) => typeof v === "number" && Number.isFinite(v) && v >= 0 ? Math.min(1e3, Math.trunc(v)) : 0;
+    const ack = {
+      ok: o.ok === true && motivo === "enviado",
+      motivo,
+      enviados: n(o.enviados),
+      conexoes: n(o.conexoes)
+    };
+    if (typeof o.bytes === "number" && Number.isFinite(o.bytes) && o.bytes >= 0) ack.bytes = Math.min(1e5, Math.trunc(o.bytes));
+    return ack;
+  }
+  function solicitarEnvioWs(frame) {
+    const invalido = { ok: false, motivo: "invalido", enviados: 0, conexoes: 0 };
+    if (typeof frame !== "string" || frame === "" || frame.length > MAX_FRAME_WS_CHARS) return Promise.resolve(invalido);
+    try {
+      const reqId = ++wsSeq;
+      return new Promise((resolver) => {
+        const timer = setTimeout(() => {
+          wsPendentes.delete(reqId);
+          resolver({ ok: false, motivo: "timeout", enviados: 0, conexoes: 0 });
+        }, TIMEOUT_WS_SEND_MS);
+        wsPendentes.set(reqId, { resolver, timer });
+        postarMainWorld({ tipo: "ws-send", reqId, frame });
+      });
+    } catch {
+      return Promise.resolve({ ok: false, motivo: "sem-hook", enviados: 0, conexoes: 0 });
+    }
+  }
+  function processarAckWs(bruto) {
+    if (bruto === null || typeof bruto !== "object" || Array.isArray(bruto)) return;
+    const dados = bruto;
+    const reqId = typeof dados.reqId === "number" && Number.isFinite(dados.reqId) ? Math.trunc(dados.reqId) : null;
+    if (reqId === null) return;
+    const pend = wsPendentes.get(reqId);
+    if (pend === void 0) return;
+    clearTimeout(pend.timer);
+    wsPendentes.delete(reqId);
+    const ack = ackWsNormalizado(dados) ?? { ok: false, motivo: "falha-envio", enviados: 0, conexoes: 0 };
+    entregarEventoHudCore(
+      ack.ok ? { texto: "Emote enviado via WS", tom: "ok" } : { texto: `ws-send recusado (${ack.motivo})`, tom: "erro" }
+    );
+    pend.resolver(ack);
+  }
+  try {
+    globalThis.__GG_EXT_ENVIAR_WS__ = solicitarEnvioWs;
+  } catch {
+  }
   function processarHook(bruto) {
     if (bruto === null || typeof bruto !== "object" || Array.isArray(bruto)) return;
     const ev = bruto;
@@ -484,6 +557,7 @@
         if (dados === null || typeof dados !== "object" || dados[MARCA] !== CANAL) return;
         if (dados.tipo === "pano") processarEventos(dados.eventos);
         else if (dados.tipo === "hook") processarHook(dados.evento);
+        else if (dados.tipo === "ws-send-ack") processarAckWs(dados);
       } catch (erro) {
         registrarErro("message", erro);
       }

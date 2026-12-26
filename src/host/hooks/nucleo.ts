@@ -24,6 +24,7 @@ import {
   extrairPanoIdsDeFrameWS,
   extrairPanoIdsDeTexto,
   normalizarPanoIdFlexivel,
+  validarFrameEmoteSintetico,
   type MetaRodada,
 } from "../node-cdp/parse.js";
 import {
@@ -43,12 +44,22 @@ import { instalarMapsHook } from "./maps.js";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export type JanelaHooks = Record<string, any>;
 
+export interface ResultadoEnvioWs {
+  ok: boolean;
+  motivo: "enviado" | "ws-send-desligado" | "sem-conexao" | "conexao-fechada" | "invalido" | "falha-envio";
+  enviados: number;
+  conexoes: number;
+  bytes?: number;
+}
+
 export interface HooksApi {
   readonly instalado: true;
   readonly versao: number;
   readonly origem: string;
   readonly config: HooksConfig;
   readonly recursos: HooksRecursos;
+  /** Envio sintetico por WebSocket (Fase 4); gated por `config.wsSend`. */
+  readonly enviarWs: (frame: unknown) => ResultadoEnvioWs;
 }
 
 export interface OpcoesInstalarHooks {
@@ -132,8 +143,22 @@ function metaLimpa(meta: MetaRodada): { rodada?: number; total?: number; modo?: 
   return saida;
 }
 
+/**
+ * Em workers dedicados (`document` ausente) ler `location` com o alvo pausado
+ * no start (CDP `waitForDebuggerOnStart`) derruba o renderer do Electron 41.
+ * Fora de documento nao ha hostname/href confiaveis; quem chama cai no fallback.
+ */
+function semDocumento(win: JanelaHooks): boolean {
+  try {
+    return win.document === undefined || win.document === null;
+  } catch {
+    return true;
+  }
+}
+
 function hostnameDe(win: JanelaHooks): string {
   try {
+    if (semDocumento(win)) return "";
     const loc = win.location;
     return loc !== null && loc !== undefined && typeof loc.hostname === "string" ? loc.hostname : "";
   } catch {
@@ -143,6 +168,7 @@ function hostnameDe(win: JanelaHooks): string {
 
 function hrefDe(win: JanelaHooks): string {
   try {
+    if (semDocumento(win)) return "";
     const loc = win.location;
     return loc !== null && loc !== undefined && typeof loc.href === "string" ? loc.href : "";
   } catch {
@@ -314,6 +340,107 @@ export function instalarHooks(opcoes: OpcoesInstalarHooks): HooksApi {
     }
   };
 
+  // --- Registro de WebSockets criados pela pagina (Fase 4: envio sintetico) ---
+  type EstadoWsReg = "conectando" | "aberto" | "fechado";
+  interface RegWs {
+    ws: WebSocket;
+    enviar: ((dados: string) => unknown) | null;
+    estado: EstadoWsReg;
+  }
+  const MAX_WS_REGISTRO = 16;
+  const wsRegistro: RegWs[] = [];
+
+  const estadoInicialWs = (ws: WebSocket): EstadoWsReg => {
+    try {
+      const r = (ws as { readyState?: unknown }).readyState;
+      if (typeof r !== "number") return "aberto";
+      if (r === 2 || r === 3) return "fechado";
+      if (r === 1) return "aberto";
+      return "conectando";
+    } catch {
+      return "aberto";
+    }
+  };
+
+  const wsPodeEnviar = (reg: RegWs): boolean => {
+    if (reg.estado === "fechado") return false;
+    try {
+      const r = (reg.ws as { readyState?: unknown }).readyState;
+      if (typeof r !== "number") return reg.estado === "aberto";
+      if (r === 1) return true;
+      if (r === 2 || r === 3) return false;
+      if (r === 0) return reg.estado === "aberto";
+      return reg.estado === "aberto";
+    } catch {
+      return reg.estado === "aberto";
+    }
+  };
+
+  const registrarWs = (ws: WebSocket, enviar: ((dados: string) => unknown) | null): void => {
+    const reg: RegWs = { ws, enviar, estado: estadoInicialWs(ws) };
+    wsRegistro.push(reg);
+    if (wsRegistro.length > MAX_WS_REGISTRO) {
+      const fechado = wsRegistro.findIndex((r) => r.estado === "fechado");
+      if (fechado >= 0) wsRegistro.splice(fechado, 1);
+      else wsRegistro.shift();
+    }
+    try {
+      if (typeof ws.addEventListener === "function") {
+        ws.addEventListener("open", () => {
+          reg.estado = "aberto";
+        });
+        ws.addEventListener("close", () => {
+          reg.estado = "fechado";
+        });
+        ws.addEventListener("error", () => {
+          reg.estado = "fechado";
+        });
+      }
+    } catch {
+      // eventos indisponiveis; readyState decide
+    }
+  };
+
+  const tamanhoUtf8 = (texto: string): number => {
+    try {
+      const TE = win.TextEncoder;
+      if (typeof TE === "function") return (new TE() as TextEncoder).encode(texto).length;
+    } catch {
+      // usa contagem de caracteres
+    }
+    return texto.length;
+  };
+
+  const enviarWsSintetico = (frame: unknown): ResultadoEnvioWs => {
+    const conexoes = wsRegistro.length;
+    try {
+      if (!config.wsSend) return { ok: false, motivo: "ws-send-desligado", enviados: 0, conexoes };
+      let texto: string;
+      if (typeof frame === "string") {
+        texto = frame;
+      } else if (frame !== null && typeof frame === "object" && !Array.isArray(frame)) {
+        try {
+          texto = JSON.stringify(frame);
+        } catch {
+          return { ok: false, motivo: "invalido", enviados: 0, conexoes };
+        }
+      } else {
+        return { ok: false, motivo: "invalido", enviados: 0, conexoes };
+      }
+      if (!validarFrameEmoteSintetico(texto)) return { ok: false, motivo: "invalido", enviados: 0, conexoes };
+      if (conexoes === 0) return { ok: false, motivo: "sem-conexao", enviados: 0, conexoes: 0 };
+      const abertos = wsRegistro.filter((r) => wsPodeEnviar(r) && typeof r.enviar === "function");
+      const alvo = abertos[abertos.length - 1];
+      if (alvo === undefined || typeof alvo.enviar !== "function") {
+        return { ok: false, motivo: "conexao-fechada", enviados: 0, conexoes };
+      }
+      alvo.enviar(texto);
+      return { ok: true, motivo: "enviado", enviados: 1, conexoes, bytes: tamanhoUtf8(texto) };
+    } catch {
+      return { ok: false, motivo: "falha-envio", enviados: 0, conexoes };
+    }
+  };
+
   // --- WebSocket ---
   const instalarWebSocket = (): boolean => {
     try {
@@ -323,9 +450,11 @@ export function instalarHooks(opcoes: OpcoesInstalarHooks): HooksApi {
       const Hook = function (this: unknown, url: string | URL, protocols?: string | string[]): WebSocket {
         const ws = protocols === undefined ? new Orig(url) : new Orig(url, protocols);
         const urlConexao = urlSanitizada(win, String(url));
+        let enviarOrig: ((this: unknown, dados: unknown, ...rest: unknown[]) => unknown) | null = null;
         try {
-          const enviarOrig = ws.send;
-          if (typeof enviarOrig === "function") {
+          const sendRaw = ws.send;
+          if (typeof sendRaw === "function") {
+            enviarOrig = sendRaw as unknown as (this: unknown, dados: unknown, ...rest: unknown[]) => unknown;
             ws.send = function (this: unknown, dados: unknown, ...rest: unknown[]): unknown {
               try {
                 if (typeof dados === "string" && dados.length > 0) {
@@ -334,11 +463,20 @@ export function instalarHooks(opcoes: OpcoesInstalarHooks): HooksApi {
               } catch {
                 // observacao nunca bloqueia o envio
               }
-              return (enviarOrig as unknown as (...a: unknown[]) => unknown).apply(ws, [dados, ...rest]);
+              return enviarOrig!.apply(ws, [dados, ...rest]);
             } as typeof ws.send;
           }
         } catch {
           // envio original segue sem observacao
+        }
+        try {
+          const cru = enviarOrig;
+          registrarWs(
+            ws,
+            cru === null ? null : (dados: string) => cru.call(ws, dados),
+          );
+        } catch {
+          // registro indisponivel; hook segue observando
         }
         try {
           ws.addEventListener("message", (ev: MessageEvent) => {
@@ -675,13 +813,14 @@ export function instalarHooks(opcoes: OpcoesInstalarHooks): HooksApi {
   };
 
   // Marca a API antes de instalar para bloquear reentrada/dupla instalacao.
-  const recursos: HooksRecursos = { ws: false, fetch: false, xhr: false, maps: false, clones: false };
+  const recursos: HooksRecursos = { ws: false, fetch: false, xhr: false, maps: false, wsSend: false, clones: false };
   const api: HooksApi = {
     instalado: true,
     versao: HOOKS_VERSAO,
     origem,
     config: copiarConfigHooks(config),
     recursos,
+    enviarWs: enviarWsSintetico,
   };
   try {
     win[HOOKS_MARCA] = api;
@@ -694,6 +833,7 @@ export function instalarHooks(opcoes: OpcoesInstalarHooks): HooksApi {
   recursos.xhr = instalarXhr();
   recursos.maps = instalarMapsHook({ win, config, emitir: emitirSeguro });
   recursos.clones = instalarAdaptadoresClones();
+  recursos.wsSend = config.wsSend && recursos.ws;
 
   emitirSeguro({
     tipo: "pronto",

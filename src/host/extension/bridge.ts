@@ -29,7 +29,16 @@ interface ApiCoreMin {
   entregarPano(entrada: unknown): unknown;
   entregarResposta(entrada: unknown): unknown;
   entregarGameState?(frame: unknown): unknown;
+  entregarEventoHud?(entrada: unknown): unknown;
   estado(): EstadoCoreMin | null;
+}
+
+interface ResultadoWsAck {
+  ok: boolean;
+  motivo: string;
+  enviados?: number;
+  conexoes?: number;
+  bytes?: number;
 }
 
 interface EstadoCoreMin {
@@ -155,6 +164,20 @@ const metaPorPano = new Map<string, MetaPano>();
 const respostasPorPano = new Map<string, RespostaResolve>();
 const vistos = new Set<string>();
 const reentreguesComMeta = new Set<string>();
+const MAX_FRAME_WS_CHARS = 16_384;
+const TIMEOUT_WS_SEND_MS = 3000;
+const MOTIVOS_WS = new Set([
+  "enviado",
+  "ws-send-desligado",
+  "sem-conexao",
+  "conexao-fechada",
+  "invalido",
+  "falha-envio",
+  "sem-hook",
+  "timeout",
+]);
+let wsSeq = 0;
+const wsPendentes = new Map<number, { resolver: (r: ResultadoWsAck) => void; timer: ReturnType<typeof setTimeout> }>();
 
 function mensagemErro(erro: unknown): string {
   const texto = erro instanceof Error ? erro.message : String(erro);
@@ -580,6 +603,79 @@ function processarEventos(lista: unknown): void {
  * Entrega o frame ao Core (`entregarGameState`) quando disponivel; o Core
  * valida e mescla apenas o que for estado de partida.
  */
+function entregarEventoHudCore(entrada: { texto: string; tom: "info" | "ok" | "erro" }): void {
+  const core = obterCore();
+  if (core === null || typeof core.entregarEventoHud !== "function") return;
+  try {
+    core.entregarEventoHud(entrada);
+  } catch (erro) {
+    registrarErro("entregarEventoHud", erro);
+  }
+}
+
+function ackWsNormalizado(bruto: unknown): ResultadoWsAck | null {
+  if (bruto === null || typeof bruto !== "object" || Array.isArray(bruto)) return null;
+  const o = bruto as Record<string, unknown>;
+  const motivo = typeof o.motivo === "string" && MOTIVOS_WS.has(o.motivo) ? o.motivo : o.ok === true ? "enviado" : "falha-envio";
+  const n = (v: unknown): number =>
+    typeof v === "number" && Number.isFinite(v) && v >= 0 ? Math.min(1000, Math.trunc(v)) : 0;
+  const ack: ResultadoWsAck = {
+    ok: o.ok === true && motivo === "enviado",
+    motivo,
+    enviados: n(o.enviados),
+    conexoes: n(o.conexoes),
+  };
+  if (typeof o.bytes === "number" && Number.isFinite(o.bytes) && o.bytes >= 0) ack.bytes = Math.min(100_000, Math.trunc(o.bytes));
+  return ack;
+}
+
+/**
+ * Pede ao main hook (mesmo canal da extensao) o envio sintetico de um frame WS
+ * ja montado; o hook valida e responde `ws-send-ack`. Entrega o resultado ao
+ * Core como evento HUD transitorio. Origin-agnostico: nao conhece hospedeiros.
+ */
+function solicitarEnvioWs(frame: unknown): Promise<ResultadoWsAck> {
+  const invalido: ResultadoWsAck = { ok: false, motivo: "invalido", enviados: 0, conexoes: 0 };
+  if (typeof frame !== "string" || frame === "" || frame.length > MAX_FRAME_WS_CHARS) return Promise.resolve(invalido);
+  try {
+    const reqId = ++wsSeq;
+    return new Promise<ResultadoWsAck>((resolver) => {
+      const timer = setTimeout(() => {
+        wsPendentes.delete(reqId);
+        resolver({ ok: false, motivo: "timeout", enviados: 0, conexoes: 0 });
+      }, TIMEOUT_WS_SEND_MS);
+      wsPendentes.set(reqId, { resolver, timer });
+      postarMainWorld({ tipo: "ws-send", reqId, frame });
+    });
+  } catch {
+    return Promise.resolve({ ok: false, motivo: "sem-hook", enviados: 0, conexoes: 0 });
+  }
+}
+
+function processarAckWs(bruto: unknown): void {
+  if (bruto === null || typeof bruto !== "object" || Array.isArray(bruto)) return;
+  const dados = bruto as Record<string, unknown>;
+  const reqId = typeof dados.reqId === "number" && Number.isFinite(dados.reqId) ? Math.trunc(dados.reqId) : null;
+  if (reqId === null) return;
+  const pend = wsPendentes.get(reqId);
+  if (pend === undefined) return;
+  clearTimeout(pend.timer);
+  wsPendentes.delete(reqId);
+  const ack = ackWsNormalizado(dados) ?? { ok: false, motivo: "falha-envio", enviados: 0, conexoes: 0 };
+  entregarEventoHudCore(
+    ack.ok
+      ? { texto: "Emote enviado via WS", tom: "ok" }
+      : { texto: `ws-send recusado (${ack.motivo})`, tom: "erro" },
+  );
+  pend.resolver(ack);
+}
+
+try {
+  (globalThis as unknown as Record<string, unknown>).__GG_EXT_ENVIAR_WS__ = solicitarEnvioWs;
+} catch {
+  // sem global para expor a funcao
+}
+
 function processarHook(bruto: unknown): void {
   if (bruto === null || typeof bruto !== "object" || Array.isArray(bruto)) return;
   const ev = bruto as Record<string, unknown>;
@@ -613,6 +709,7 @@ try {
       if (dados === null || typeof dados !== "object" || dados[MARCA] !== CANAL) return;
       if (dados.tipo === "pano") processarEventos(dados.eventos);
       else if (dados.tipo === "hook") processarHook(dados.evento);
+      else if (dados.tipo === "ws-send-ack") processarAckWs(dados);
     } catch (erro) {
       registrarErro("message", erro);
     }
