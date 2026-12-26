@@ -8,6 +8,8 @@ data/logs/
 data/autoplay-state.json
 data/sessao-humana.json
 data/dashboard.html
+data/remote-config.json
+data/pacotes/
 data/snapshots/
 data/updates/
 
