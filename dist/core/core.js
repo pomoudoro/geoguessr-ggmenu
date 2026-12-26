@@ -206,7 +206,7 @@
     "intro.custom.titulo": "Chat-Emojis",
     "intro.custom.descricao": "Reagiert w\xE4hrend der Partie auf Emojis des Gegners. In Legit aus.",
     "intro.meta.titulo": "Meta: L\xE4nder und Hinweise",
-    "intro.meta.descricao": "S/A/B/C-Tier-Liste mit Kennzeichen, Fahrseite, Landschaft, Pollern und Fahrbahnlinien; lokale Suche auf Portugiesisch und Englisch.",
+    "intro.meta.descricao": "S/A/B/C-Tier-Liste mit Kennzeichen, Fahrseite, Landschaft, Pollern und Fahrbahnlinien; lokale Suche auf Portugiesisch und Englisch; Offline-Quiz.",
     "intro.diag.titulo": "Diagnose",
     "intro.diag.descricao": "Versionen, Core-Zustand, Logs, Selektor-Inspektion und Verlauf.",
     "intro.cfg.titulo": "Einstellungen",
@@ -236,6 +236,27 @@
     "meta.direita": "Rechts",
     "meta.esquerda": "Links",
     "meta.filtroTier": "Nach Tier filtern",
+    // länderkarte + offline quiz
+    "card.titulo": "L\xE4nderkarte",
+    "quiz.titulo": "Offline-Quiz",
+    "quiz.descricao": "Teste die L\xE4nder der Tier-Liste ohne Netzwerk; der Punktestand bleibt nur im Speicher.",
+    "quiz.modo": "Modus",
+    "quiz.modo.multipla": "Multiple Choice",
+    "quiz.modo.flashcard": "Flashcard",
+    "quiz.campo": "Hinweis",
+    "quiz.campo.aleatoria": "Zuf\xE4llig",
+    "quiz.iniciar": "Neue Runde",
+    "quiz.revelar": "Antwort zeigen",
+    "quiz.acertei": "Richtig",
+    "quiz.errei": "Falsch",
+    "quiz.proxima": "Weiter",
+    "quiz.placar": "{acertos}/{total} richtig \xB7 Serie {sequencia} \xB7 Beste {melhor}",
+    "quiz.vazio": "Klicke auf Neue Runde, um zu starten.",
+    "quiz.pergunta": "Welches Land passt zu diesem Hinweis?",
+    "quiz.perguntaFlash": "Wie lautet der goldene Hinweis f\xFCr dieses Land?",
+    "quiz.correto": "Richtig!",
+    "quiz.incorreto": "Falsch. Antwort: {resposta}",
+    "quiz.atalhos": "Tastenk\xFCrzel: 1\u20134 antworten bei Multiple Choice; Enter weiter; Leertaste zeigt die Flashcard-Antwort.",
     // presets
     "preset.legit.subtitulo": "Normales Spiel",
     "preset.legit.descricao": "Standardprofil: Overlay, HUD und Minimap an; du setzt und best\xE4tigst die Sch\xE4tzung. Kein Auto-pin, Humanizer, Autoplay oder Emojis.",
@@ -328,6 +349,7 @@
     "cfg.stealth": "Ausnahmen unterdr\xFCcken",
     "cfg.streamer": "Streamer-Modus",
     "cfg.injecao": "Tiefe Injektion",
+    "cfg.card": "L\xE4nderkarte",
     "cfg.reset": "Einstellungen zur\xFCcksetzen"
   };
   var DETALHES_CONTROLES_DE = {
@@ -392,6 +414,7 @@
     "cfg.stealth": "Schreibt Core-Logs nicht in die Konsole, wenn aktiviert.",
     "cfg.streamer": "Streamer-Modus: blendet HUD und Panel aus und leert den Bildschirm f\xFCrs Streaming (Host nutzt --streamer).",
     "cfg.injecao": "Tiefe Injektion: Main-World-Hooks des Hosts (WS/fetch/XHR/maps), Fetch.enable und WS-Versand; deaktiviert beh\xE4lt Overlay, Auto-Pin und keyless-Aufl\xF6sung ohne Hooks (Host nutzt --no-injecao).",
+    "cfg.card": "L\xE4nderkarte im HUD: zeigt Tier, Kontinent, Kennzeichen, Fahrseite, Poller und goldenen Hinweis des aufgel\xF6sten Landes; im Streamer-Modus ausgeblendet.",
     "cfg.reset": "Setzt alle Einstellungen auf die Standardwerte zur\xFCck und speichert in localStorage."
   };
   var ROTULOS_OPCOES_DE = {
@@ -602,7 +625,7 @@
     "intro.custom.titulo": "Emojis en el chat",
     "intro.custom.descricao": "Reacciona a los emojis del oponente durante la partida. Desactivado en Legit.",
     "intro.meta.titulo": "Meta: pa\xEDses y pistas",
-    "intro.meta.descricao": "Tier list S/A/B/C con matr\xEDculas, direcci\xF3n, paisaje, bollards y l\xEDneas de carretera; b\xFAsqueda local en portugu\xE9s e ingl\xE9s.",
+    "intro.meta.descricao": "Tier list S/A/B/C con matr\xEDculas, direcci\xF3n, paisaje, bollards y l\xEDneas de carretera; b\xFAsqueda local en portugu\xE9s e ingl\xE9s; quiz offline.",
     "intro.diag.titulo": "Diagn\xF3stico",
     "intro.diag.descricao": "Versiones, estado del Core, logs, inspecci\xF3n de selectores e historial.",
     "intro.cfg.titulo": "Ajustes",
@@ -632,6 +655,27 @@
     "meta.direita": "Derecha",
     "meta.esquerda": "Izquierda",
     "meta.filtroTier": "Filtrar por tier",
+    // tarjeta del pais + quiz offline
+    "card.titulo": "Tarjeta del pa\xEDs",
+    "quiz.titulo": "Quiz offline",
+    "quiz.descricao": "Pon a prueba los pa\xEDses de la tier list sin red; el marcador queda solo en memoria.",
+    "quiz.modo": "Modo",
+    "quiz.modo.multipla": "Opci\xF3n m\xFAltiple",
+    "quiz.modo.flashcard": "Flashcard",
+    "quiz.campo": "Pista",
+    "quiz.campo.aleatoria": "Aleatoria",
+    "quiz.iniciar": "Nuevo desaf\xEDo",
+    "quiz.revelar": "Revelar respuesta",
+    "quiz.acertei": "Acert\xE9",
+    "quiz.errei": "Fall\xE9",
+    "quiz.proxima": "Siguiente",
+    "quiz.placar": "{acertos}/{total} aciertos \xB7 racha {sequencia} \xB7 mejor {melhor}",
+    "quiz.vazio": "Haz clic en Nuevo desaf\xEDo para empezar.",
+    "quiz.pergunta": "\xBFQu\xE9 pa\xEDs coincide con esta pista?",
+    "quiz.perguntaFlash": "\xBFCu\xE1l es la pista de oro de este pa\xEDs?",
+    "quiz.correto": "\xA1Correcto!",
+    "quiz.incorreto": "Incorrecto. Respuesta: {resposta}",
+    "quiz.atalhos": "Atajos: 1\u20134 responden en opci\xF3n m\xFAltiple; Enter avanza; Espacio revela en flashcard.",
     // presets
     "preset.legit.subtitulo": "Juego normal",
     "preset.legit.descricao": "Perfil predeterminado: overlay, HUD y minimapa activados; t\xFA marcas y confirmas la adivinanza. Sin auto-pin, humanizer, autoplay ni emojis.",
@@ -724,6 +768,7 @@
     "cfg.stealth": "Suprimir excepciones",
     "cfg.streamer": "Modo streamer",
     "cfg.injecao": "Inyecci\xF3n profunda",
+    "cfg.card": "Tarjeta del pa\xEDs",
     "cfg.reset": "Restablecer preferencias"
   };
   var DETALHES_CONTROLES_ES = {
@@ -788,6 +833,7 @@
     "cfg.stealth": "No escribe los logs del Core en la consola cuando est\xE1 activado.",
     "cfg.streamer": "Modo streamer: oculta HUD y panel y limpia la pantalla para streaming (el host usa --streamer).",
     "cfg.injecao": "Inyecci\xF3n profunda: hooks de main world del host (WS/fetch/XHR/maps), Fetch.enable y env\xEDo WS; desactivada mantiene overlay, auto-pin y resoluci\xF3n keyless sin hooks (el host usa --no-injecao).",
+    "cfg.card": "Tarjeta del pa\xEDs en el HUD: muestra tier, continente, matr\xEDculas, direcci\xF3n, bollards y pista de oro del pa\xEDs resuelto; oculta en modo streamer.",
     "cfg.reset": "Restaura todas las preferencias a los valores predeterminados y guarda en localStorage."
   };
   var ROTULOS_OPCOES_ES = {
@@ -998,7 +1044,7 @@
     "intro.custom.titulo": "Emojis du chat",
     "intro.custom.descricao": "R\xE9agit aux emojis de l'adversaire pendant la partie. D\xE9sactiv\xE9 en Legit.",
     "intro.meta.titulo": "Meta : pays et indices",
-    "intro.meta.descricao": "Tier list S/A/B/C avec plaques, sens de conduite, paysage, bollards et lignes de route ; recherche locale en portugais et anglais.",
+    "intro.meta.descricao": "Tier list S/A/B/C avec plaques, sens de conduite, paysage, bollards et lignes de route ; recherche locale en portugais et anglais ; quiz hors ligne.",
     "intro.diag.titulo": "Diagnostic",
     "intro.diag.descricao": "Versions, \xE9tat du Core, logs, inspection des s\xE9lecteurs et historique.",
     "intro.cfg.titulo": "R\xE9glages",
@@ -1028,6 +1074,27 @@
     "meta.direita": "Droite",
     "meta.esquerda": "Gauche",
     "meta.filtroTier": "Filtrer par tier",
+    // carte du pays + quiz hors ligne
+    "card.titulo": "Carte du pays",
+    "quiz.titulo": "Quiz hors ligne",
+    "quiz.descricao": "Testez les pays de la tier list sans r\xE9seau ; le score reste en m\xE9moire uniquement.",
+    "quiz.modo": "Mode",
+    "quiz.modo.multipla": "Choix multiple",
+    "quiz.modo.flashcard": "Flashcard",
+    "quiz.campo": "Indice",
+    "quiz.campo.aleatoria": "Al\xE9atoire",
+    "quiz.iniciar": "Nouveau d\xE9fi",
+    "quiz.revelar": "R\xE9v\xE9ler la r\xE9ponse",
+    "quiz.acertei": "Trouv\xE9",
+    "quiz.errei": "Rat\xE9",
+    "quiz.proxima": "Suivant",
+    "quiz.placar": "{acertos}/{total} bons \xB7 s\xE9rie {sequencia} \xB7 record {melhor}",
+    "quiz.vazio": "Cliquez sur Nouveau d\xE9fi pour commencer.",
+    "quiz.pergunta": "Quel pays correspond \xE0 cet indice ?",
+    "quiz.perguntaFlash": "Quel est l'indice cl\xE9 de ce pays ?",
+    "quiz.correto": "Correct !",
+    "quiz.incorreto": "Incorrect. R\xE9ponse : {resposta}",
+    "quiz.atalhos": "Raccourcis : 1\u20134 r\xE9pondent en choix multiple ; Entr\xE9e avance ; Espace r\xE9v\xE8le en flashcard.",
     // presets
     "preset.legit.subtitulo": "Jeu normal",
     "preset.legit.descricao": "Profil par d\xE9faut : overlay, HUD et mini-carte activ\xE9s ; vous placez et confirmez l'estimation. Sans auto-pin, humanizer, autoplay ni emojis.",
@@ -1120,6 +1187,7 @@
     "cfg.stealth": "Supprimer les exceptions",
     "cfg.streamer": "Mode streamer",
     "cfg.injecao": "Injection profonde",
+    "cfg.card": "Carte du pays",
     "cfg.reset": "R\xE9initialiser les pr\xE9f\xE9rences"
   };
   var DETALHES_CONTROLES_FR = {
@@ -1184,6 +1252,7 @@
     "cfg.stealth": "N'\xE9crit pas les logs du Core dans la console lorsqu'il est activ\xE9.",
     "cfg.streamer": "Mode streamer : masque HUD et panneau et nettoie l'\xE9cran pour le streaming (le host utilise --streamer).",
     "cfg.injecao": "Injection profonde : hooks main world de l'h\xF4te (WS/fetch/XHR/maps), Fetch.enable et envoi WS ; d\xE9sactiv\xE9e garde overlay, auto-pin et r\xE9solution keyless sans hooks (le host utilise --no-injecao).",
+    "cfg.card": "Carte du pays dans le HUD : affiche tier, continent, plaques, sens de conduite, bollards et indice cl\xE9 du pays r\xE9solu ; masqu\xE9e en mode streamer.",
     "cfg.reset": "Restaure toutes les pr\xE9f\xE9rences par d\xE9faut et enregistre dans localStorage."
   };
   var ROTULOS_OPCOES_FR = {
@@ -1493,8 +1562,8 @@
     ],
     "intro.meta.titulo": ["Meta: pa\xEDses e pistas", "Meta: countries and clues"],
     "intro.meta.descricao": [
-      "Tier list S/A/B/C com placas, dire\xE7\xE3o, paisagem, bollards e linhas de estrada; busca local em portugu\xEAs e ingl\xEAs.",
-      "S/A/B/C tier list with plates, driving side, landscape, bollards and road lines; local search in Portuguese and English."
+      "Tier list S/A/B/C com placas, dire\xE7\xE3o, paisagem, bollards e linhas de estrada; busca local em portugu\xEAs e ingl\xEAs; quiz offline.",
+      "S/A/B/C tier list with plates, driving side, landscape, bollards and road lines; local search in Portuguese and English; offline quiz."
     ],
     "intro.diag.titulo": ["Diagn\xF3stico", "Diagnostics"],
     "intro.diag.descricao": [
@@ -1558,6 +1627,36 @@
     "meta.direita": ["Direita", "Right"],
     "meta.esquerda": ["Esquerda", "Left"],
     "meta.filtroTier": ["Filtrar por tier", "Filter by tier"],
+    // card do pais + quiz offline
+    "card.titulo": ["Card do pa\xEDs", "Country card"],
+    "quiz.titulo": ["Quiz offline", "Offline quiz"],
+    "quiz.descricao": [
+      "Teste os pa\xEDses da tier list sem rede; o placar fica s\xF3 na mem\xF3ria.",
+      "Test the tier-list countries offline; the score stays in memory only."
+    ],
+    "quiz.modo": ["Modo", "Mode"],
+    "quiz.modo.multipla": ["M\xFAltipla escolha", "Multiple choice"],
+    "quiz.modo.flashcard": ["Flashcard", "Flashcard"],
+    "quiz.campo": ["Pista", "Clue"],
+    "quiz.campo.aleatoria": ["Aleat\xF3ria", "Random"],
+    "quiz.iniciar": ["Novo desafio", "New quiz"],
+    "quiz.revelar": ["Revelar resposta", "Reveal answer"],
+    "quiz.acertei": ["Acertei", "Got it"],
+    "quiz.errei": ["Errei", "Missed"],
+    "quiz.proxima": ["Pr\xF3xima", "Next"],
+    "quiz.placar": [
+      "{acertos}/{total} acertos \xB7 sequ\xEAncia {sequencia} \xB7 melhor {melhor}",
+      "{acertos}/{total} correct \xB7 streak {sequencia} \xB7 best {melhor}"
+    ],
+    "quiz.vazio": ["Clique em Novo desafio para come\xE7ar.", "Click New quiz to start."],
+    "quiz.pergunta": ["Qual pa\xEDs combina com esta pista?", "Which country matches this clue?"],
+    "quiz.perguntaFlash": ["Qual \xE9 a dica de ouro deste pa\xEDs?", "What is the key clue for this country?"],
+    "quiz.correto": ["Correto!", "Correct!"],
+    "quiz.incorreto": ["Incorreto. Resposta: {resposta}", "Incorrect. Answer: {resposta}"],
+    "quiz.atalhos": [
+      "Atalhos: 1\u20134 respondem na m\xFAltipla escolha; Enter avan\xE7a; Espa\xE7o revela no flashcard.",
+      "Shortcuts: 1\u20134 answer in multiple choice; Enter advances; Space reveals in flashcard."
+    ],
     // presets
     "preset.legit.subtitulo": ["Jogo normal", "Normal play"],
     "preset.legit.descricao": [
@@ -1693,6 +1792,7 @@
     "cfg.stealth": "Suppress exceptions",
     "cfg.streamer": "Streamer mode",
     "cfg.injecao": "Deep injection",
+    "cfg.card": "Country card",
     "cfg.reset": "Reset preferences"
   };
   var DETALHES_CONTROLES_EN = {
@@ -1757,6 +1857,7 @@
     "cfg.stealth": "Does not write Core logs to the console when on.",
     "cfg.streamer": "Streamer mode: hides HUD and panel and clears the screen for streaming (host uses --streamer).",
     "cfg.injecao": "Deep injection: host main-world hooks (WS/fetch/XHR/maps), Fetch.enable and WS send; when off keeps overlay, auto-pin and keyless resolution without hooks (host uses --no-injecao).",
+    "cfg.card": "Country card in the HUD: shows tier, continent, plates, driving side, bollards and key clue for the resolved country; hidden in streamer mode.",
     "cfg.reset": "Restores all preferences to defaults and saves to localStorage."
   };
   var ROTULOS_OPCOES_EN = {
@@ -3781,6 +3882,7 @@
       stealth: true,
       streamer: false,
       injecao: true,
+      card: true,
       lang: "pt"
     }
   };
@@ -3855,6 +3957,7 @@
     { id: "cfg.stealth", aba: "cfg", tipo: "toggle", rotulo: "Suprimir excecao", padrao: true },
     { id: "cfg.streamer", aba: "cfg", tipo: "toggle", rotulo: "Modo streamer", padrao: false, nota: "limpa HUD/painel da tela" },
     { id: "cfg.injecao", aba: "cfg", tipo: "toggle", rotulo: "Injecao profunda", padrao: true, nota: "hooks/WS/maps/Fetch no jogo" },
+    { id: "cfg.card", aba: "cfg", tipo: "toggle", rotulo: "Card do pais", padrao: true, nota: "HUD com tier e pistas do pais" },
     { id: "cfg.reset", aba: "cfg", tipo: "button", rotulo: "Resetar preferencias" }
   ];
   var IDS_CONTROLES = CONTROLES.map((c) => c.id);
@@ -3885,7 +3988,7 @@
     custom: "emojis no chat da partida: espelhar o oponente, mandar GG ou aleatorio; nunca durante pressa/emergencia",
     meta: "dados locais de estudo (sem rede); tiers S/A/B/C sao referencia rapida, nao regra absoluta",
     diag: "4 versoes medidas; asar sha256; export JSONL do historico",
-    cfg: "preferencias em localStorage gg_core_cfg_v1; RShift painel, F9 kill; streamer limpa HUD/painel; injecao profunda opcional"
+    cfg: "preferencias em localStorage gg_core_cfg_v1; RShift painel, F9 kill; streamer limpa HUD/painel; card do pais e injecao profunda opcionais"
   };
   var FONTES_SET = new Set(FONTES_UI);
   var ESTILOS_SET = new Set(ESTILOS_MAPA);
@@ -4103,6 +4206,8 @@
         return config.cfg.streamer;
       case "cfg.injecao":
         return config.cfg.injecao !== false;
+      case "cfg.card":
+        return config.cfg.card !== false;
       case "cfg.lang":
         return config.cfg.lang ?? "pt";
       default:
@@ -4465,6 +4570,12 @@
         const b2 = booleano(valor);
         if (b2 === null) return false;
         cfg.cfg.injecao = b2;
+        return true;
+      }
+      case "cfg.card": {
+        const b2 = booleano(valor);
+        if (b2 === null) return false;
+        cfg.cfg.card = b2;
         return true;
       }
       case "cfg.lang": {
@@ -5216,6 +5327,7 @@
         stealth: config.cfg.stealth,
         streamer: config.cfg.streamer,
         injecao: config.cfg.injecao !== false,
+        card: config.cfg.card !== false,
         lang: config.cfg.lang ?? "pt"
       }
     });
@@ -5338,6 +5450,7 @@
     "cfg.stealth": "N\xE3o escreve logs do Core no console quando ligado.",
     "cfg.streamer": "Modo streamer: esconde HUD e painel e limpa a tela para transmiss\xE3o (host usa --streamer).",
     "cfg.injecao": "Inje\xE7\xE3o profunda: hooks de main world (WS/fetch/XHR/maps), Fetch.enable e envio WS do host; desligada mant\xE9m overlay, auto-pin e resolu\xE7\xE3o keyless sem hooks (host usa --no-injecao).",
+    "cfg.card": "Card do pa\xEDs no HUD: mostra tier, continente, placas, dire\xE7\xE3o, bollards e dica de ouro do pa\xEDs resolvido; oculto no modo streamer.",
     "cfg.reset": "Volta todas as prefer\xEAncias aos padr\xF5es e salva no localStorage."
   };
   function dicaControle(id) {
@@ -6156,6 +6269,906 @@
       bollards: b("Postes raros; cercas de madeira", "Rare posts; wooden fences"),
       linhas: b("Brancas; estradas rurais sem pintura", "White; rural roads unpainted"),
       dica: b("Estepe sem \xE1rvores + ger + cir\xEDlico", "Treeless steppe + gers + Cyrillic")
+    },
+    {
+      id: "uy",
+      nome: b("Uruguai", "Uruguay"),
+      tier: "A",
+      continente: b("Am\xE9rica do Sul", "South America"),
+      placas: b("Brancas com faixa azul e 'UY' no topo; letras azuis e n\xFAmeros pretos", "White with blue top band and 'UY'; blue letters and black digits"),
+      direcao: "direita",
+      paisagem: b("Pampas planos, praias, palmeiras, sinais em espanhol, arquitetura baixa", "Flat pampas, beaches, palm trees, Spanish signs, low-rise towns"),
+      bollards: b("Postes brancos com faixa preta/refletiva; cercas de arame", "White posts with black/reflective band; wire fences"),
+      linhas: b("Brancas no centro e na borda; amarelas raramente", "White center and edge lines; yellow rare"),
+      dica: b("Placa 'UY' + pampas + sinais em espanhol com 'Ruta'", "'UY' plate + pampas + Spanish 'Ruta' signs")
+    },
+    {
+      id: "py",
+      nome: b("Paraguai", "Paraguay"),
+      tier: "B",
+      continente: b("Am\xE9rica do Sul", "South America"),
+      placas: b("Mercosul branca com faixa azul; letras e n\xFAmeros pretos", "White Mercosul plate with blue band; black letters and digits"),
+      direcao: "direita",
+      paisagem: b("Campos vermelhos, chaco seco, palmeiras, bil\xEDngue espanhol/guarani", "Red soil fields, dry Chaco, palms, Spanish/Guarani bilingual signs"),
+      bollards: b("Postes de concreto brancos e cercas rurais", "White concrete posts and rural fences"),
+      linhas: b("Brancas; centro amarelo raro", "White; yellow center rare"),
+      dica: b("Mercosul + guarani em placas + terra vermelha", "Mercosul + Guarani on signs + red dirt")
+    },
+    {
+      id: "bo",
+      nome: b("Bol\xEDvia", "Bolivia"),
+      tier: "B",
+      continente: b("Am\xE9rica do Sul", "South America"),
+      placas: b("Brancas com letras pretas e faixa superior; formato antigo com letras grandes", "White with black letters and top band; older layout with large letters"),
+      direcao: "direita",
+      paisagem: b("Altiplano e salares, montanhas \xE1ridas, mercados, espanhol/aymara/qu\xEDchua", "Altiplano and salt flats, arid mountains, markets, Spanish/Aymara/Quechua"),
+      bollards: b("Postes raros; muros de tijolo e cercas simples", "Rare posts; brick walls and simple fences"),
+      linhas: b("Brancas e amarelas, frequentemente apagadas", "White and yellow, often faded"),
+      dica: b("Altitude \xE1rida + cholitas + placas andinas", "Arid highlands + cholitas + Andean plates")
+    },
+    {
+      id: "ec",
+      nome: b("Equador", "Ecuador"),
+      tier: "A",
+      continente: b("Am\xE9rica do Sul", "South America"),
+      placas: b("Brancas com letras pretas e faixa azul 'EC'; formato de 3 letras + 4 n\xFAmeros", "White with black letters and blue 'EC' band; 3 letters + 4 digits"),
+      direcao: "direita",
+      paisagem: b("Andes e vulc\xF5es, bananeiras, selva amaz\xF4nica, sinais em espanhol com 'Ecuador'", "Andes and volcanoes, banana plants, Amazon, Spanish signs with 'Ecuador'"),
+      bollards: b("Postes brancos com faixa preta e cercas de madeira", "White posts with black band and wooden fences"),
+      linhas: b("Brancas no centro/borda; amarelas em zonas urbanas", "White center/edge; yellow in urban areas"),
+      dica: b("Placa com 'EC' + Andes + 'Quito' ou 'Guayaquil' em outdoors", "'EC' plate + Andes + 'Quito' or 'Guayaquil' signs")
+    },
+    {
+      id: "ve",
+      nome: b("Venezuela", "Venezuela"),
+      tier: "B",
+      continente: b("Am\xE9rica do Sul", "South America"),
+      placas: b("Brancas com letras pretas e faixa amarela; formato antigo com 'V' e n\xFAmeros", "White with black letters and yellow band; older 'V' + digits layout"),
+      direcao: "direita",
+      paisagem: b("Praias caribenhas, cordilheira dos Andes, favelas em morros, sinais em espanhol", "Caribbean beaches, Andes, hillside barrios, Spanish signs"),
+      bollards: b("Postes brancos/amarelos e cercas de concreto", "White/yellow posts and concrete fences"),
+      linhas: b("Brancas; centro amarelo comum", "White; yellow center common"),
+      dica: b("Placas em espanhol + 'Venezuela' + relevo andino/caribenho", "Spanish signs + 'Venezuela' + Andean/Caribbean relief")
+    },
+    {
+      id: "gy",
+      nome: b("Guiana", "Guyana"),
+      tier: "C",
+      continente: b("Am\xE9rica do Sul", "South America"),
+      placas: b("Brancas com letras pretas; formato antigo com fundo amarelo", "White with black letters; older yellow backgrounds"),
+      direcao: "esquerda",
+      paisagem: b("Selva tropical, rios largos, casas de madeira, ingl\xEAs e crioulo", "Rainforest, wide rivers, wooden houses, English and Creole signs"),
+      bollards: b("Postes raros; valas e cercas de madeira", "Rare posts; canals and wooden fences"),
+      linhas: b("Brancas; estradas rurais vermelhas sem pintura", "White; red rural roads unpainted"),
+      dica: b("Dire\xE7\xE3o \xE0 esquerda + selva + ingl\xEAs no norte da Am\xE9rica do Sul", "Left-hand traffic + rainforest + English in northern South America")
+    },
+    {
+      id: "sr",
+      nome: b("Suriname", "Suriname"),
+      tier: "C",
+      continente: b("Am\xE9rica do Sul", "South America"),
+      placas: b("Brancas com letras pretas e faixa azul; holand\xEAs e 'SR' ocasional", "White with black letters and blue band; Dutch and occasional 'SR'"),
+      direcao: "esquerda",
+      paisagem: b("Selva, rios, casas de madeira coloridas, neerland\xEAs e sranan tongo", "Jungle, rivers, colourful wooden houses, Dutch and Sranan Tongo"),
+      bollards: b("Postes raros; valas e pontes de madeira", "Rare posts; canals and wooden bridges"),
+      linhas: b("Brancas; asfalto desgastado em estradas rurais", "White; worn asphalt on rural roads"),
+      dica: b("Dire\xE7\xE3o \xE0 esquerda + letras holandesas + bandeira em pr\xE9dios p\xFAblicos", "Left-hand traffic + Dutch lettering + flags on public buildings")
+    },
+    {
+      id: "gt",
+      nome: b("Guatemala", "Guatemala"),
+      tier: "B",
+      continente: b("Am\xE9rica do Norte", "North America"),
+      placas: b("Brancas com letras pretas e faixa azul; formato de 3 letras + 3 n\xFAmeros", "White with black letters and blue band; 3 letters + 3 digits"),
+      direcao: "direita",
+      paisagem: b("Montanhas vulc\xE2nicas, mercados de tecido colorido, ru\xEDnas maias, espanhol", "Volcanic mountains, colourful textile markets, Maya ruins, Spanish signs"),
+      bollards: b("Postes de concreto e muretas pintadas", "Concrete posts and painted kerbs"),
+      linhas: b("Brancas; centro amarelo em vias principais", "White; yellow center on main roads"),
+      dica: b("Placa com faixa azul + ind\xEDgena com traje t\xEDpico + vulc\xE3o", "Blue-band plate + traditional dress + volcano")
+    },
+    {
+      id: "cr",
+      nome: b("Costa Rica", "Costa Rica"),
+      tier: "A",
+      continente: b("Am\xE9rica do Norte", "North America"),
+      placas: b("Brancas com letras pretas e faixa azul; formato de 3 letras + 3 n\xFAmeros", "White with black letters and blue band; 3 letters + 3 digits"),
+      direcao: "direita",
+      paisagem: b("Selva \xFAmida, praias, vulc\xF5es, fauna, placas de 'Pura Vida' e espanhol", "Rainforest, beaches, volcanoes, wildlife, 'Pura Vida' and Spanish signs"),
+      bollards: b("Postes brancos/pretos e cercas de madeira", "White/black posts and wooden fences"),
+      linhas: b("Brancas; centro amarelo em rodovias", "White; yellow center on highways"),
+      dica: b("Placa 'CR' + bandeira azul/branca/vermelha + 'Pura Vida'", "'CR' plate + blue/white/red flag + 'Pura Vida'")
+    },
+    {
+      id: "pa",
+      nome: b("Panam\xE1", "Panama"),
+      tier: "A",
+      continente: b("Am\xE9rica do Norte", "North America"),
+      placas: b("Brancas com letras pretas e faixa azul; formato de 3 letras + 4 n\xFAmeros", "White with black letters and blue band; 3 letters + 4 digits"),
+      direcao: "direita",
+      paisagem: b("Canal, arranha-c\xE9us, selva tropical, praias caribenhas, espanhol/ingl\xEAs", "Canal, skyscrapers, rainforest, Caribbean beaches, Spanish/English signs"),
+      bollards: b("Postes brancos com faixa preta e muretas de concreto", "White posts with black band and concrete kerbs"),
+      linhas: b("Brancas; centro amarelo em rodovias", "White; yellow center on highways"),
+      dica: b("Placa 'PA' + Canal do Panam\xE1 + t\xE1xis amarelos", "'PA' plate + Panama Canal + yellow taxis")
+    },
+    {
+      id: "cu",
+      nome: b("Cuba", "Cuba"),
+      tier: "B",
+      continente: b("Am\xE9rica do Norte", "North America"),
+      placas: b("Brancas com letras pretas e faixa azul; formato antigo com letras grandes", "White with black letters and blue band; older large-letter layout"),
+      direcao: "direita",
+      paisagem: b("Carros cl\xE1ssicos dos anos 50, pr\xE9dios coloniais, palmeiras, mar do Caribe", "1950s classic cars, colonial buildings, palms, Caribbean Sea"),
+      bollards: b("Postes raros; muros baixos e cal\xE7adas gastas", "Rare posts; low walls and worn pavements"),
+      linhas: b("Brancas e amarelas, frequentemente apagadas", "White and yellow, often faded"),
+      dica: b("Carros antigos americanos + pr\xE9dios coloniais + espanhol", "Old American cars + colonial buildings + Spanish")
+    },
+    {
+      id: "do",
+      nome: b("Rep\xFAblica Dominicana", "Dominican Republic"),
+      tier: "B",
+      continente: b("Am\xE9rica do Norte", "North America"),
+      placas: b("Brancas com letras pretas e faixa azul; formato de letras + n\xFAmeros", "White with black letters and blue band; letters + digits"),
+      direcao: "direita",
+      paisagem: b("Praias de resort, palmeiras, zona colonial, motocicletas, espanhol", "Resort beaches, palms, colonial zone, motorbikes, Spanish signs"),
+      bollards: b("Postes de concreto e muretas pintadas", "Concrete posts and painted kerbs"),
+      linhas: b("Brancas; centro amarelo comum", "White; yellow center common"),
+      dica: b("Placa 'DO' + praias caribenhas + resorts e espanhol", "'DO' plate + Caribbean beaches + resorts and Spanish")
+    },
+    {
+      id: "pr",
+      nome: b("Porto Rico", "Puerto Rico"),
+      tier: "B",
+      continente: b("Am\xE9rica do Norte", "North America"),
+      placas: b("Brancas com letras pretas; placas americanas adaptadas e bandeira porto-riquenha", "White with black letters; adapted US-style plates and Puerto Rican flag"),
+      direcao: "direita",
+      paisagem: b("Estradas americanas, sinais em espanhol/ingl\xEAs, montanhas verdes, praias", "US-style roads, Spanish/English signs, green mountains, beaches"),
+      bollards: b("Postes de metal e hidrantes amarelos/vermelhos", "Metal posts and yellow/red hydrants"),
+      linhas: b("Brancas e amarelas no padr\xE3o americano", "White and yellow in US pattern"),
+      dica: b("Sinais em ingl\xEAs e espanhol juntos + placas dos EUA + bandeira local", "English and Spanish signs together + US-style roads + local flag")
+    },
+    {
+      id: "jm",
+      nome: b("Jamaica", "Jamaica"),
+      tier: "B",
+      continente: b("Am\xE9rica do Norte", "North America"),
+      placas: b("Brancas com letras pretas e faixa azul; formato de 3 letras + 3 n\xFAmeros", "White with black letters and blue band; 3 letters + 3 digits"),
+      direcao: "esquerda",
+      paisagem: b("Montanhas verdes, praias, casas de madeira coloridas, ingl\xEAs com pato\xE1", "Green mountains, beaches, colourful wooden houses, English/Creole"),
+      bollards: b("Postes raros; muros de concreto e cercas de arame", "Rare posts; concrete walls and wire fences"),
+      linhas: b("Brancas; centro amarelo nas vias principais", "White; yellow center on main roads"),
+      dica: b("Dire\xE7\xE3o \xE0 esquerda + placas em ingl\xEAs + bandeira verde/amarela/preta", "Left-hand traffic + English signs + green/gold/black flag")
+    },
+    {
+      id: "ht",
+      nome: b("Haiti", "Haiti"),
+      tier: "C",
+      continente: b("Am\xE9rica do Norte", "North America"),
+      placas: b("Brancas com letras pretas e faixa azul; formato franc\xEAs/crioulo", "White with black letters and blue band; French/Creole style"),
+      direcao: "direita",
+      paisagem: b("Montanhas \xE1ridas, casas de concreto inacabadas, crioulo haitiano e franc\xEAs", "Arid mountains, unfinished concrete houses, Haitian Creole and French"),
+      bollards: b("Postes raros; muros e valas abertas", "Rare posts; walls and open drains"),
+      linhas: b("Brancas e amarelas, pouco vis\xEDveis", "White and yellow, barely visible"),
+      dica: b("Placas em franc\xEAs/crioulo + relevo seco + motot\xE1xis", "French/Creole signs + dry relief + moto-taxis")
+    },
+    {
+      id: "hn",
+      nome: b("Honduras", "Honduras"),
+      tier: "C",
+      continente: b("Am\xE9rica do Norte", "North America"),
+      placas: b("Brancas com letras pretas e faixa azul; formato de 3 letras + 4 n\xFAmeros", "White with black letters and blue band; 3 letters + 4 digits"),
+      direcao: "direita",
+      paisagem: b("Montanhas verdes, vales secos, palmeiras, espanhol e placas de comunidade", "Green mountains, dry valleys, palms, Spanish and community signs"),
+      bollards: b("Postes de concreto e cercas de arame farpado", "Concrete posts and barbed-wire fences"),
+      linhas: b("Brancas; centro amarelo nas principais", "White; yellow center on main roads"),
+      dica: b("Placa 'HN' + relevo montanhoso + espanhol com 'Honduras' em letreiros", "'HN' plate + mountainous relief + Spanish signs naming Honduras")
+    },
+    {
+      id: "ni",
+      nome: b("Nicar\xE1gua", "Nicaragua"),
+      tier: "C",
+      continente: b("Am\xE9rica do Norte", "North America"),
+      placas: b("Brancas com letras pretas e faixa azul; formato de 3 letras + 4 n\xFAmeros", "White with black letters and blue band; 3 letters + 4 digits"),
+      direcao: "direita",
+      paisagem: b("Vulc\xF5es, lagos, campos de caf\xE9, cal\xE7adas de paralelep\xEDpedo, espanhol", "Volcanoes, lakes, coffee fields, cobblestones, Spanish signs"),
+      bollards: b("Postes de concreto e muretas coloridas", "Concrete posts and painted kerbs"),
+      linhas: b("Brancas; centro amarelo nas vias principais", "White; yellow center on main roads"),
+      dica: b("Placa 'NI' + lagos/vulc\xF5es + espanhol com nomes de departamentos", "'NI' plate + lakes/volcanoes + Spanish department names")
+    },
+    {
+      id: "sv",
+      nome: b("El Salvador", "El Salvador"),
+      tier: "B",
+      continente: b("Am\xE9rica do Norte", "North America"),
+      placas: b("Brancas com letras pretas e faixa azul; formato de 3 letras + 4 n\xFAmeros", "White with black letters and blue band; 3 letters + 4 digits"),
+      direcao: "direita",
+      paisagem: b("Vulc\xF5es e montanhas verdes, planta\xE7\xF5es de caf\xE9, espanhol, d\xF3lar americano", "Volcanoes and green mountains, coffee farms, Spanish signs, US dollar"),
+      bollards: b("Postes brancos/pretos e muros de concreto", "White/black posts and concrete walls"),
+      linhas: b("Brancas; centro amarelo em rodovias", "White; yellow center on highways"),
+      dica: b("Placa 'SV' + vulc\xF5es + letreiros em espanhol e d\xF3lar", "'SV' plate + volcanoes + Spanish signs and US dollar")
+    },
+    {
+      id: "bz",
+      nome: b("Belize", "Belize"),
+      tier: "C",
+      continente: b("Am\xE9rica do Norte", "North America"),
+      placas: b("Brancas com letras pretas e faixa azul; formato de letras + n\xFAmeros", "White with black letters and blue band; letters + digits"),
+      direcao: "direita",
+      paisagem: b("Selva, recifes, casas de madeira sobre palafitas, ingl\xEAs e espanhol", "Jungle, reefs, wooden houses on stilts, English and Spanish"),
+      bollards: b("Postes raros; valas e pontes de madeira", "Rare posts; canals and wooden bridges"),
+      linhas: b("Brancas; estradas rurais sem pintura", "White; rural roads unpainted"),
+      dica: b("Ingl\xEAs caribenho + placas em espanhol + selva/mar do Caribe", "Caribbean English + Spanish signs + jungle/Caribbean Sea")
+    },
+    {
+      id: "lu",
+      nome: b("Luxemburgo", "Luxembourg"),
+      tier: "B",
+      continente: b("Europa", "Europe"),
+      placas: b("Brancas com faixa azul UE e 'L'; letras amarelas em algumas placas antigas", "White with blue EU band and 'L'; some older plates with yellow letters"),
+      direcao: "direita",
+      paisagem: b("Castelos, vales arborizados, vilas limpas, placas em franc\xEAs/alem\xE3o/luxemburgu\xEAs", "Castles, wooded valleys, tidy villages, French/German/Luxembourgish signs"),
+      bollards: b("Postes brancos com faixa preta e refletor", "White posts with black band and reflector"),
+      linhas: b("Brancas no centro e borda; amarelas em obras", "White center and edge; yellow in roadworks"),
+      dica: b("Faixa UE 'L' + tr\xE2nsito \xE0 direita + placas em tr\xEAs l\xEDnguas", "EU band 'L' + right-hand traffic + trilingual signs")
+    },
+    {
+      id: "sk",
+      nome: b("Eslov\xE1quia", "Slovakia"),
+      tier: "A",
+      continente: b("Europa", "Europe"),
+      placas: b("Brancas com faixa azul UE e 'SK'; letras pretas", "White with blue EU band and 'SK'; black letters"),
+      direcao: "direita",
+      paisagem: b("Montanhas Tatra, castelos, vilas rurais, placas em eslovaco com acentos", "Tatra mountains, castles, rural villages, Slovak signs with accents"),
+      bollards: b("Postes brancos com faixa preta e refletor", "White posts with black band and reflector"),
+      linhas: b("Brancas no centro e borda; amarelas em zonas de estacionamento", "White center and edge; yellow in parking zones"),
+      dica: b("Faixa UE 'SK' + letras \u013E/\u0161/\u010D + Tatra ao fundo", "EU band 'SK' + Slovak letters + Tatras backdrop")
+    },
+    {
+      id: "hu",
+      nome: b("Hungria", "Hungary"),
+      tier: "A",
+      continente: b("Europa", "Europe"),
+      placas: b("Brancas com faixa azul UE e 'H'; letras pretas", "White with blue EU band and 'H'; black letters"),
+      direcao: "direita",
+      paisagem: b("Plan\xEDcie Puszta, rio Dan\xFAbio, arquitetura com telhados vermelhos, h\xFAngaro", "Puszta plains, Danube, red-roof architecture, Hungarian signs"),
+      bollards: b("Postes brancos com faixa preta e refletor", "White posts with black band and reflector"),
+      linhas: b("Brancas no centro/borda; amarelas em \xE1reas urbanas", "White center/edge; yellow in urban areas"),
+      dica: b("Faixa UE 'H' + letras \u0151/\u0171 + placas 'Budapest' ou 'Balaton'", "EU band 'H' + \u0151/\u0171 letters + 'Budapest' or 'Balaton' signs")
+    },
+    {
+      id: "ro",
+      nome: b("Rom\xEAnia", "Romania"),
+      tier: "B",
+      continente: b("Europa", "Europe"),
+      placas: b("Brancas com faixa azul UE e 'RO'; letras pretas", "White with blue EU band and 'RO'; black letters"),
+      direcao: "direita",
+      paisagem: b("C\xE1rpatos, aldeias com feno, igrejas ortodoxas, letras \u0219/\u021B", "Carpathians, haystack villages, Orthodox churches, \u0219/\u021B letters"),
+      bollards: b("Postes brancos com faixa preta e cercas rurais", "White posts with black band and rural fences"),
+      linhas: b("Brancas; amarelas em cidades", "White; yellow in cities"),
+      dica: b("Faixa UE 'RO' + letras \u0219/\u021B + carro\xE7as e feno", "EU band 'RO' + \u0219/\u021B letters + horse carts and haystacks")
+    },
+    {
+      id: "bg",
+      nome: b("Bulg\xE1ria", "Bulgaria"),
+      tier: "B",
+      continente: b("Europa", "Europe"),
+      placas: b("Brancas com faixa azul UE e 'BG'; letras pretas", "White with blue EU band and 'BG'; black letters"),
+      direcao: "direita",
+      paisagem: b("Montanhas Balc\xE3s, mosteiros, arquitetura sovi\xE9tica, cir\xEDlico", "Balkan mountains, monasteries, Soviet-era blocks, Cyrillic signs"),
+      bollards: b("Postes brancos/pretos e muretas de concreto", "White/black posts and concrete kerbs"),
+      linhas: b("Brancas; amarelas em vias urbanas", "White; yellow in urban roads"),
+      dica: b("Faixa UE 'BG' + cir\xEDlico + paisagem balc\xE2nica", "EU band 'BG' + Cyrillic + Balkan landscape")
+    },
+    {
+      id: "si",
+      nome: b("Eslov\xEAnia", "Slovenia"),
+      tier: "B",
+      continente: b("Europa", "Europe"),
+      placas: b("Brancas com faixa azul UE e 'SLO'; letras pretas", "White with blue EU band and 'SLO'; black letters"),
+      direcao: "direita",
+      paisagem: b("Alpes Julianos, lagos, igrejas em colina, florestas verdes, esloveno", "Julian Alps, lakes, hilltop churches, green forests, Slovene signs"),
+      bollards: b("Postes brancos com faixa preta e delineadores", "White posts with black band and delineators"),
+      linhas: b("Brancas no centro e borda; amarelas raras", "White center and edge; yellow rare"),
+      dica: b("Faixa UE 'SLO' + letras \u010D/\u0161/\u017E + igrejas em colina", "EU band 'SLO' + \u010D/\u0161/\u017E letters + hilltop churches")
+    },
+    {
+      id: "rs",
+      nome: b("S\xE9rvia", "Serbia"),
+      tier: "B",
+      continente: b("Europa", "Europe"),
+      placas: b("Brancas com faixa azul 'SRB' (fora da UE) e letras pretas", "White with blue 'SRB' band (non-EU) and black letters"),
+      direcao: "direita",
+      paisagem: b("Vales, colinas, arquitetura socialista, cir\xEDlico e latino", "Valleys, hills, socialist-era blocks, Cyrillic and Latin"),
+      bollards: b("Postes brancos/pretos e guardrails", "White/black posts and guardrails"),
+      linhas: b("Brancas; amarelas em vias urbanas", "White; yellow in urban roads"),
+      dica: b("Faixa 'SRB' sem estrelas UE + cir\xEDlico/latino misturados", "'SRB' band without EU stars + mixed Cyrillic/Latin")
+    },
+    {
+      id: "ba",
+      nome: b("B\xF3snia e Herzegovina", "Bosnia and Herzegovina"),
+      tier: "B",
+      continente: b("Europa", "Europe"),
+      placas: b("Brancas com faixa azul e 'BIH'; letras pretas", "White with blue band and 'BIH'; black letters"),
+      direcao: "direita",
+      paisagem: b("Montanhas verdes, mesquitas e igrejas pr\xF3ximas, reconstru\xE7\xE3o, latino/cir\xEDlico", "Green mountains, mosques and churches side by side, rebuilt towns, Latin/Cyrillic"),
+      bollards: b("Postes brancos/pretos e guardrails de metal", "White/black posts and metal guardrails"),
+      linhas: b("Brancas no centro/borda; amarelas em cidades", "White center/edge; yellow in cities"),
+      dica: b("Faixa 'BIH' + mesquitas e igrejas juntas + relevo c\xE1rstico", "'BIH' band + mosques and churches together + karst relief")
+    },
+    {
+      id: "me",
+      nome: b("Montenegro", "Montenegro"),
+      tier: "B",
+      continente: b("Europa", "Europe"),
+      placas: b("Brancas com faixa azul e 'MNE'; letras pretas", "White with blue band and 'MNE'; black letters"),
+      direcao: "direita",
+      paisagem: b("Montanhas \xEDngremes, fiorde de Kotor, casas de telhado vermelho, cir\xEDlico/latino", "Steep mountains, Bay of Kotor, red-roof houses, Cyrillic/Latin"),
+      bollards: b("Postes brancos/pretos e muros de pedra", "White/black posts and stone walls"),
+      linhas: b("Brancas; amarelas em centros urbanos", "White; yellow in town centres"),
+      dica: b("Faixa 'MNE' + montanhas junto ao mar + top\xF4nimos em latino e cir\xEDlico", "'MNE' band + mountains by the sea + Latin and Cyrillic names")
+    },
+    {
+      id: "mk",
+      nome: b("Maced\xF4nia do Norte", "North Macedonia"),
+      tier: "B",
+      continente: b("Europa", "Europe"),
+      placas: b("Brancas com faixa azul e 'NMK'; letras pretas", "White with blue band and 'NMK'; black letters"),
+      direcao: "direita",
+      paisagem: b("Montanhas \xE1ridas, lagos Ohrid/Prespa, mesquitas e igrejas ortodoxas, cir\xEDlico", "Arid mountains, Lake Ohrid/Prespa, mosques and Orthodox churches, Cyrillic"),
+      bollards: b("Postes brancos/pretos e muretas de concreto", "White/black posts and concrete kerbs"),
+      linhas: b("Brancas; centro amarelo em cidades", "White; yellow centre in cities"),
+      dica: b("Faixa 'NMK' + cir\xEDlico + mesquitas/igrejas e lagos", "'NMK' band + Cyrillic + mosques/churches and lakes")
+    },
+    {
+      id: "al",
+      nome: b("Alb\xE2nia", "Albania"),
+      tier: "B",
+      continente: b("Europa", "Europe"),
+      placas: b("Brancas com faixa azul e 'AL'; letras pretas", "White with blue band and 'AL'; black letters"),
+      direcao: "direita",
+      paisagem: b("Montanhas, costa adri\xE1tica, mesquitas, bunkers de concreto, alban\xEAs", "Mountains, Adriatic coast, mosques, concrete bunkers, Albanian signs"),
+      bollards: b("Postes brancos/pretos e muros de pedra", "White/black posts and stone walls"),
+      linhas: b("Brancas; amarelas em \xE1reas urbanas", "White; yellow in urban areas"),
+      dica: b("Faixa 'AL' + bunkers de concreto + letras \xEB/\xE7", "'AL' band + concrete bunkers + \xEB/\xE7 letters")
+    },
+    {
+      id: "ua",
+      nome: b("Ucr\xE2nia", "Ukraine"),
+      tier: "A",
+      continente: b("Europa", "Europe"),
+      placas: b("Brancas com faixa azul e amarela 'UA'; letras pretas", "White with blue and yellow 'UA' band; black letters"),
+      direcao: "direita",
+      paisagem: b("Plan\xEDcies de trigo, igrejas de c\xFApula dourada, blocos sovi\xE9ticos, cir\xEDlico", "Wheat plains, golden-domed churches, Soviet blocks, Cyrillic signs"),
+      bollards: b("Postes brancos/pretos e muretas pintadas", "White/black posts and painted kerbs"),
+      linhas: b("Brancas no centro/borda; amarelas em cidades", "White center/edge; yellow in cities"),
+      dica: b("Faixa azul/amarela 'UA' + letras \u0456/\u0457/\u0454 + cir\xEDlico", "Blue/yellow 'UA' band + \u0456/\u0457/\u0454 letters + Cyrillic")
+    },
+    {
+      id: "by",
+      nome: b("Bielorr\xFAssia", "Belarus"),
+      tier: "B",
+      continente: b("Europa", "Europe"),
+      placas: b("Brancas com faixa azul e 'BY'; letras pretas", "White with blue band and 'BY'; black letters"),
+      direcao: "direita",
+      paisagem: b("Florestas planas, fazendas coletivas, arquitetura sovi\xE9tica, cir\xEDlico/bielorrusso", "Flat forests, collective farms, Soviet architecture, Cyrillic/Belarusian"),
+      bollards: b("Postes brancos/pretos e cercas de concreto", "White/black posts and concrete fences"),
+      linhas: b("Brancas; amarelas em vias principais", "White; yellow on main roads"),
+      dica: b("Faixa 'BY' sem estrelas UE + letras \u045E/\u0456 + estradas largas e vazias", "'BY' band without EU stars + \u045E/\u0456 letters + wide empty roads")
+    },
+    {
+      id: "md",
+      nome: b("Mold\xE1via", "Moldova"),
+      tier: "B",
+      continente: b("Europa", "Europe"),
+      placas: b("Brancas com faixa azul e 'MD'; letras pretas", "White with blue band and 'MD'; black letters"),
+      direcao: "direita",
+      paisagem: b("Colinas de vinhedos, vilas rurais, igrejas ortodoxas, romeno/cir\xEDlico", "Vineyard hills, rural villages, Orthodox churches, Romanian/Cyrillic"),
+      bollards: b("Postes brancos/pretos e cercas de madeira", "White/black posts and wooden fences"),
+      linhas: b("Brancas; amarelas em cidades", "White; yellow in cities"),
+      dica: b("Faixa 'MD' + vinhedos + placas em romeno com 'Chi\u0219in\u0103u'", "'MD' band + vineyards + Romanian signs with 'Chi\u0219in\u0103u'")
+    },
+    {
+      id: "lt",
+      nome: b("Litu\xE2nia", "Lithuania"),
+      tier: "A",
+      continente: b("Europa", "Europe"),
+      placas: b("Brancas com faixa azul UE e 'LT'; letras pretas", "White with blue EU band and 'LT'; black letters"),
+      direcao: "direita",
+      paisagem: b("Plan\xEDcies, florestas de b\xE9tulas, igrejas de madeira, letras \u0105/\u0117/\u0173", "Plains, birch forests, wooden churches, \u0105/\u0117/\u0173 letters"),
+      bollards: b("Postes brancos com faixa preta e refletor", "White posts with black band and reflector"),
+      linhas: b("Brancas no centro/borda; amarelas em cidades", "White center/edge; yellow in cities"),
+      dica: b("Faixa UE 'LT' + letras \u0105/\u0117/\u0173 + plan\xEDcie b\xE1ltica", "EU band 'LT' + \u0105/\u0117/\u0173 letters + Baltic plain")
+    },
+    {
+      id: "lv",
+      nome: b("Let\xF4nia", "Latvia"),
+      tier: "A",
+      continente: b("Europa", "Europe"),
+      placas: b("Brancas com faixa azul UE e 'LV'; letras pretas", "White with blue EU band and 'LV'; black letters"),
+      direcao: "direita",
+      paisagem: b("Florestas de pinheiros, Riga art nouveau, letras \u0101/\u0113/\u012B/\u016B", "Pine forests, Riga art nouveau, \u0101/\u0113/\u012B/\u016B letters"),
+      bollards: b("Postes brancos com faixa preta e refletor", "White posts with black band and reflector"),
+      linhas: b("Brancas; amarelas em \xE1reas urbanas", "White; yellow in urban areas"),
+      dica: b("Faixa UE 'LV' + letras \u0101/\u0113/\u012B/\u016B + arquitetura art nouveau", "EU band 'LV' + \u0101/\u0113/\u012B/\u016B letters + art nouveau buildings")
+    },
+    {
+      id: "ge",
+      nome: b("Ge\xF3rgia", "Georgia"),
+      tier: "B",
+      continente: b("Europa/\xC1sia", "Europe/Asia"),
+      placas: b("Brancas com letras pretas, faixa com bandeira e 'GE'; 2 letras + 3 n\xFAmeros", "White with black letters, flag band and 'GE'; 2 letters + 3 digits"),
+      direcao: "direita",
+      paisagem: b("C\xE1ucaso, igrejas ortodoxas, vinhedos, alfabeto georgiano arredondado", "Caucasus, Orthodox churches, vineyards, rounded Georgian script"),
+      bollards: b("Postes raros; guardrails de metal e muros de pedra", "Rare posts; metal guardrails and stone walls"),
+      linhas: b("Brancas; centro amarelo em vias principais", "White; yellow centre on main roads"),
+      dica: b("Alfabeto georgiano + C\xE1ucaso + faixa com bandeira nacional", "Georgian script + Caucasus + national flag band")
+    },
+    {
+      id: "am",
+      nome: b("Arm\xEAnia", "Armenia"),
+      tier: "B",
+      continente: b("Europa/\xC1sia", "Europe/Asia"),
+      placas: b("Brancas com letras pretas e 'AM'; 2 letras + 3 n\xFAmeros", "White with black letters and 'AM'; 2 letters + 3 digits"),
+      direcao: "direita",
+      paisagem: b("Montanhas vulc\xE2nicas, mosteiros de pedra, alfabeto arm\xEAnio, paisagem \xE1rida", "Volcanic mountains, stone monasteries, Armenian script, arid landscape"),
+      bollards: b("Postes raros; guardrails e muros de pedra", "Rare posts; guardrails and stone walls"),
+      linhas: b("Brancas; centro amarelo em vias principais", "White; yellow centre on main roads"),
+      dica: b("Alfabeto arm\xEAnio + mosteiros de pedra + Monte Ararat ao fundo", "Armenian script + stone monasteries + Mount Ararat backdrop")
+    },
+    {
+      id: "az",
+      nome: b("Azerbaij\xE3o", "Azerbaijan"),
+      tier: "B",
+      continente: b("Europa/\xC1sia", "Europe/Asia"),
+      placas: b("Brancas com letras pretas e 'AZ'; 2 letras + 3 n\xFAmeros", "White with black letters and 'AZ'; 2 letters + 3 digits"),
+      direcao: "direita",
+      paisagem: b("Mar C\xE1spio, arquitetura modernista em Baku, estepes semi\xE1ridas, alfabeto latino", "Caspian Sea, modern Baku architecture, semi-arid steppes, Latin script"),
+      bollards: b("Postes brancos/pretos e guardrails", "White/black posts and guardrails"),
+      linhas: b("Brancas; centro amarelo em rodovias", "White; yellow centre on highways"),
+      dica: b("Baku moderno \xE0 beira do C\xE1spio + estepes + letras \u0259/\u011F/\u015F", "Modern Baku on the Caspian + steppes + \u0259/\u011F/\u015F letters")
+    },
+    {
+      id: "kz",
+      nome: b("Cazaquist\xE3o", "Kazakhstan"),
+      tier: "B",
+      continente: b("\xC1sia", "Asia"),
+      placas: b("Brancas com letras pretas e 'KZ'; formato de 3 letras + n\xFAmeros", "White with black letters and 'KZ'; 3 letters + digits"),
+      direcao: "direita",
+      paisagem: b("Estepes imensas, montanhas nevadas, arquitetura sovi\xE9tica e futurista, cir\xEDlico/latino", "Vast steppes, snowy mountains, Soviet and futuristic architecture, Cyrillic/Latin"),
+      bollards: b("Postes raros; guardrails e placas de neve", "Rare posts; guardrails and snow poles"),
+      linhas: b("Brancas; centro amarelo em rodovias", "White; yellow centre on highways"),
+      dica: b("Estepes vazias + letras \u049B/\u04A3/\u04AF + cidades com blocos sovi\xE9ticos", "Empty steppes + \u049B/\u04A3/\u04AF letters + Soviet-style cities")
+    },
+    {
+      id: "uz",
+      nome: b("Uzbequist\xE3o", "Uzbekistan"),
+      tier: "C",
+      continente: b("\xC1sia", "Asia"),
+      placas: b("Brancas com letras pretas e 'UZ'; formato de 3 letras + n\xFAmeros", "White with black letters and 'UZ'; letters + digits"),
+      direcao: "direita",
+      paisagem: b("Cidades de seda (Samarcanda), mesquitas com azulejos, deserto, cir\xEDlico/latino", "Silk Road cities (Samarkand), tiled mosques, desert, Cyrillic/Latin"),
+      bollards: b("Postes raros; muros e cercas met\xE1licas", "Rare posts; walls and metal fences"),
+      linhas: b("Brancas; centro amarelo em vias principais", "White; yellow centre on main roads"),
+      dica: b("Azulejos turquesa + letras o\u02BB/g\u02BB + arquitetura da Rota da Seda", "Turquoise tiles + o\u02BB/g\u02BB letters + Silk Road architecture")
+    },
+    {
+      id: "kr",
+      nome: b("Coreia do Sul", "South Korea"),
+      tier: "A",
+      continente: b("\xC1sia", "Asia"),
+      placas: b("Brancas com letras pretas; verdes para ve\xEDculos el\xE9tricos, com hangul", "White with black letters; green for EVs, with hangul"),
+      direcao: "direita",
+      paisagem: b("Montanhas verdes, arranha-c\xE9us densos, sinais em hangul, templos budistas", "Green mountains, dense high-rises, hangul signs, Buddhist temples"),
+      bollards: b("Postes brancos com faixa refletiva e guardrails amarelos", "White posts with reflective band and yellow guardrails"),
+      linhas: b("Brancas e amarelas; centro azul em rodovias expressas", "White and yellow; blue centre on expressways"),
+      dica: b("Hangul + dire\xE7\xE3o \xE0 direita + centro azul de rodovia", "Hangul + right-hand traffic + blue expressway centre line")
+    },
+    {
+      id: "cn",
+      nome: b("China", "China"),
+      tier: "B",
+      continente: b("\xC1sia", "Asia"),
+      placas: b("Azuis para carros comuns e verdes para novos energ\xE9ticos; letras brancas e caracteres chineses", "Blue for regular cars and green for NEVs; white letters and Chinese characters"),
+      direcao: "direita",
+      paisagem: b("Megacidades com pr\xE9dios altos, campos de arroz, estradas largas, caracteres simplificados", "High-rise megacities, rice terraces, wide roads, simplified characters"),
+      bollards: b("Postes brancos/azuis e guardrails met\xE1licos", "White/blue posts and metal guardrails"),
+      linhas: b("Brancas; amarelas em rodovias", "White; yellow on highways"),
+      dica: b("Placas azuis/verdes + caracteres simplificados + estradas largas", "Blue/green plates + simplified characters + wide roads")
+    },
+    {
+      id: "tw",
+      nome: b("Taiwan", "Taiwan"),
+      tier: "B",
+      continente: b("\xC1sia", "Asia"),
+      placas: b("Brancas com letras pretas e n\xFAmeros; letras grandes", "White with black letters and digits; large characters"),
+      direcao: "direita",
+      paisagem: b("Montanhas verdes, scooters, pr\xE9dios com grades, caracteres tradicionais", "Green mountains, scooters, barred-window buildings, traditional characters"),
+      bollards: b("Postes brancos com faixa preta e scooters nas cal\xE7adas", "White posts with black band and scooters on pavements"),
+      linhas: b("Brancas; centro amarelo em vias principais", "White; yellow centre on main roads"),
+      dica: b("Caracteres tradicionais + scooters + montanhas tropicais", "Traditional Chinese + scooters + tropical mountains")
+    },
+    {
+      id: "hk",
+      nome: b("Hong Kong", "Hong Kong"),
+      tier: "B",
+      continente: b("\xC1sia", "Asia"),
+      placas: b("Brancas com letras pretas; traseira amarela, formato de 2 letras + 4 n\xFAmeros", "White with black letters; yellow rear plates, 2 letters + 4 digits"),
+      direcao: "esquerda",
+      paisagem: b("Arranha-c\xE9us densos, montanhas, barcos no porto, chin\xEAs tradicional + ingl\xEAs", "Dense skyscrapers, mountains, harbour boats, traditional Chinese + English"),
+      bollards: b("Postes met\xE1licos e grades de prote\xE7\xE3o", "Metal posts and safety railings"),
+      linhas: b("Brancas; amarelas em algumas ruas e pontes", "White; yellow on some streets and bridges"),
+      dica: b("Dire\xE7\xE3o \xE0 esquerda + placas traseiras amarelas + ingl\xEAs/chin\xEAs", "Left-hand traffic + yellow rear plates + English/Chinese")
+    },
+    {
+      id: "vn",
+      nome: b("Vietn\xE3", "Vietnam"),
+      tier: "A",
+      continente: b("\xC1sia", "Asia"),
+      placas: b("Brancas para carros, amarelas para motos; letras pretas e n\xFAmeros", "White for cars, yellow for motorbikes; black letters and digits"),
+      direcao: "direita",
+      paisagem: b("Motos em massa, campos de arroz, casas estreitas, letras latinas com acentos", "Masses of motorbikes, rice fields, narrow houses, accented Latin letters"),
+      bollards: b("Postes brancos/vermelhos e muretas de concreto", "White/red posts and concrete kerbs"),
+      linhas: b("Brancas; faixas amarelas em vias urbanas", "White; yellow markings in cities"),
+      dica: b("Motos + letras vietnamitas (\u0111/\u01A1/\u01B0) + dire\xE7\xE3o \xE0 direita", "Motorbikes + Vietnamese letters (\u0111/\u01A1/\u01B0) + right-hand traffic")
+    },
+    {
+      id: "la",
+      nome: b("Laos", "Laos"),
+      tier: "B",
+      continente: b("\xC1sia", "Asia"),
+      placas: b("Brancas com letras pretas e n\xFAmeros; letras laocianas em ve\xEDculos oficiais", "White with black letters and digits; Lao script on official vehicles"),
+      direcao: "direita",
+      paisagem: b("Montanhas verdes, rios, templos dourados, casas de madeira, letras laocianas", "Green mountains, rivers, golden temples, wooden houses, Lao script"),
+      bollards: b("Postes raros; muros e cercas simples", "Rare posts; walls and simple fences"),
+      linhas: b("Brancas; centro amarelo raramente vis\xEDvel", "White; yellow centre rarely visible"),
+      dica: b("Templos dourados + letras laocianas + estradas rurais lentas", "Golden temples + Lao script + slow rural roads")
+    },
+    {
+      id: "kh",
+      nome: b("Camboja", "Cambodia"),
+      tier: "B",
+      continente: b("\xC1sia", "Asia"),
+      placas: b("Brancas com letras pretas; azuis para ve\xEDculos especiais; letras khmer", "White with black letters; blue for special vehicles; Khmer script"),
+      direcao: "direita",
+      paisagem: b("Templos de Angkor, campos alagados, casas sobre palafitas, letras khmer", "Angkor temples, flooded fields, stilt houses, Khmer script"),
+      bollards: b("Postes raros; muros e cercas de madeira", "Rare posts; walls and wooden fences"),
+      linhas: b("Brancas; centro amarelo em rodovias", "White; yellow centre on highways"),
+      dica: b("Letras khmer + templos de Angkor + paisagem rural alagada", "Khmer script + Angkor temples + flooded rural landscape")
+    },
+    {
+      id: "mm",
+      nome: b("Mianmar", "Myanmar"),
+      tier: "C",
+      continente: b("\xC1sia", "Asia"),
+      placas: b("Brancas com letras pretas; placas vermelhas para uso especial", "White with black letters; red plates for special use"),
+      direcao: "direita",
+      paisagem: b("Pagodes douradas, campos de arroz, rios, letras birmanesas circulares", "Golden pagodas, rice fields, rivers, circular Burmese script"),
+      bollards: b("Postes raros; muros e cercas de bambu", "Rare posts; walls and bamboo fences"),
+      linhas: b("Brancas; estradas rurais frequentemente sem pintura", "White; rural roads often unpainted"),
+      dica: b("Letras birmanesas arredondadas + pagodes douradas + dire\xE7\xE3o \xE0 direita", "Round Burmese script + golden pagodas + right-hand traffic")
+    },
+    {
+      id: "my",
+      nome: b("Mal\xE1sia", "Malaysia"),
+      tier: "A",
+      continente: b("\xC1sia", "Asia"),
+      placas: b("Pretas com letras brancas; formato de 1-3 letras + n\xFAmeros", "Black with white letters; 1-3 letters + digits"),
+      direcao: "esquerda",
+      paisagem: b("Palmeiras de dend\xEA, floresta tropical, mesquitas e arranha-c\xE9us, malaio/ingl\xEAs", "Oil palm plantations, rainforest, mosques and skyscrapers, Malay/English"),
+      bollards: b("Postes brancos/pretos e guardrails verdes", "White/black posts and green guardrails"),
+      linhas: b("Brancas no centro/borda; amarelas em vias urbanas", "White centre/edge; yellow in urban areas"),
+      dica: b("Dire\xE7\xE3o \xE0 esquerda + placas pretas + letras 'Jalan' e 'Kuala Lumpur'", "Left-hand traffic + black plates + 'Jalan' and 'Kuala Lumpur' signs")
+    },
+    {
+      id: "sg",
+      nome: b("Singapura", "Singapore"),
+      tier: "A",
+      continente: b("\xC1sia", "Asia"),
+      placas: b("Pretas com letras brancas; formatos especiais para t\xE1xis e ve\xEDculos comerciais", "Black with white letters; special layouts for taxis and goods vehicles"),
+      direcao: "esquerda",
+      paisagem: b("Metr\xF3pole limpa e densa, arranha-c\xE9us, \xE1rvores tropicais, ingl\xEAs/malaio/chin\xEAs/t\xE2mil", "Clean dense metropolis, skyscrapers, tropical trees, English/Malay/Chinese/Tamil"),
+      bollards: b("Postes met\xE1licos e grades, hidrantes e placas de tr\xE2nsito bil\xEDngues", "Metal posts and railings, hydrants and bilingual road signs"),
+      linhas: b("Brancas; faixas amarelas em pontos de \xF4nibus e zonas de carga", "White; yellow markings at bus stops and loading zones"),
+      dica: b("Dire\xE7\xE3o \xE0 esquerda + placas pretas + ingl\xEAs/malaio/chin\xEAs/t\xE2mil juntos", "Left-hand traffic + black plates + English/Malay/Chinese/Tamil together")
+    },
+    {
+      id: "pk",
+      nome: b("Paquist\xE3o", "Pakistan"),
+      tier: "B",
+      continente: b("\xC1sia", "Asia"),
+      placas: b("Brancas com letras pretas e faixa superior; formato de 2-3 letras + n\xFAmeros", "White with black letters and top band; 2-3 letters + digits"),
+      direcao: "esquerda",
+      paisagem: b("Montanhas \xE1ridas, vales verdes, mesquitas, caminh\xF5es decorados, urdu/ingl\xEAs", "Arid mountains, green valleys, mosques, decorated trucks, Urdu/English"),
+      bollards: b("Postes raros; muros de tijolo e guardrails", "Rare posts; brick walls and guardrails"),
+      linhas: b("Brancas; centro amarelo em rodovias", "White; yellow centre on highways"),
+      dica: b("Dire\xE7\xE3o \xE0 esquerda + caminh\xF5es pintados + letras urdu", "Left-hand traffic + painted trucks + Urdu script")
+    },
+    {
+      id: "bd",
+      nome: b("Bangladesh", "Bangladesh"),
+      tier: "B",
+      continente: b("\xC1sia", "Asia"),
+      placas: b("Brancas com letras pretas; letras em bengali e ingl\xEAs", "White with black letters; Bengali and English lettering"),
+      direcao: "esquerda",
+      paisagem: b("Delta de rios, campos de arroz, riquix\xE1s verdes, letras bengali, muita gente", "River delta, rice fields, green rickshaws, Bengali script, crowded roads"),
+      bollards: b("Postes raros; muros e cercas simples", "Rare posts; walls and simple fences"),
+      linhas: b("Brancas; centro amarelo em rodovias", "White; yellow centre on highways"),
+      dica: b("Dire\xE7\xE3o \xE0 esquerda + letras bengali + riquix\xE1s verdes", "Left-hand traffic + Bengali script + green rickshaws")
+    },
+    {
+      id: "lk",
+      nome: b("Sri Lanka", "Sri Lanka"),
+      tier: "B",
+      continente: b("\xC1sia", "Asia"),
+      placas: b("Brancas com letras pretas; letras em sinhala/t\xE2mil e ingl\xEAs", "White with black letters; Sinhala/Tamil and English lettering"),
+      direcao: "esquerda",
+      paisagem: b("Palmeiras, planta\xE7\xF5es de ch\xE1, templos budistas, letras sinhala arredondadas", "Palm trees, tea plantations, Buddhist temples, rounded Sinhala script"),
+      bollards: b("Postes brancos/pretos e muros coloridos", "White/black posts and colourful walls"),
+      linhas: b("Brancas; centro amarelo em vias principais", "White; yellow centre on main roads"),
+      dica: b("Dire\xE7\xE3o \xE0 esquerda + letras sinhala + 'Sri Lanka' e ch\xE1", "Left-hand traffic + Sinhala script + 'Sri Lanka' and tea")
+    },
+    {
+      id: "np",
+      nome: b("Nepal", "Nepal"),
+      tier: "B",
+      continente: b("\xC1sia", "Asia"),
+      placas: b("Brancas com letras pretas; placas vermelhas para ve\xEDculos oficiais; letras devan\xE1gari", "White with black letters; red plates for official vehicles; Devanagari script"),
+      direcao: "esquerda",
+      paisagem: b("Himalaia, colinas verdes, templos, estupas, letras devan\xE1gari e bandeiras coloridas", "Himalayas, green hills, temples, stupas, Devanagari script and prayer flags"),
+      bollards: b("Postes raros; muros de pedra e guardrails", "Rare posts; stone walls and guardrails"),
+      linhas: b("Brancas; estradas de montanha sinuosas", "White; winding mountain roads"),
+      dica: b("Dire\xE7\xE3o \xE0 esquerda + letras devan\xE1gari + montanhas do Himalaia", "Left-hand traffic + Devanagari script + Himalayan mountains")
+    },
+    {
+      id: "eg",
+      nome: b("Egito", "Egypt"),
+      tier: "A",
+      continente: b("\xC1frica", "Africa"),
+      placas: b("Brancas com letras pretas e n\xFAmeros; letras em \xE1rabe e ingl\xEAs", "White with black letters and digits; Arabic and English lettering"),
+      direcao: "direita",
+      paisagem: b("Deserto, palmeiras, pr\xE9dios de tijolo, mesquitas, letras \xE1rabes, rio Nilo", "Desert, palms, brick buildings, mosques, Arabic script, Nile River"),
+      bollards: b("Postes raros; muros e cal\xE7adas irregulares", "Rare posts; walls and uneven pavements"),
+      linhas: b("Brancas e amarelas; pouco vis\xEDveis em estradas rurais", "White and yellow; faint on rural roads"),
+      dica: b("\xC1rabe + placas brancas + deserto e palmeiras / Rio Nilo", "Arabic + white plates + desert and palms / Nile River")
+    },
+    {
+      id: "ma",
+      nome: b("Marrocos", "Morocco"),
+      tier: "A",
+      continente: b("\xC1frica", "Africa"),
+      placas: b("Brancas com letras pretas e n\xFAmeros; algumas com faixa azul e 'MA'", "White with black letters and digits; some with blue band and 'MA'"),
+      direcao: "direita",
+      paisagem: b("Montanhas Atlas, medinas, palmeiras, casas de barro, \xE1rabe/franc\xEAs/berbere", "Atlas mountains, medinas, palms, mud-brick villages, Arabic/French/Berber"),
+      bollards: b("Postes raros; muros e cal\xE7adas de pedra", "Rare posts; walls and stone pavements"),
+      linhas: b("Brancas no centro/borda; amarelas em cidades", "White centre/edge; yellow in cities"),
+      dica: b("Medina com muralhas + Atlas + \xE1rabe e franc\xEAs nas placas", "Walled medina + Atlas + Arabic and French on signs")
+    },
+    {
+      id: "dz",
+      nome: b("Arg\xE9lia", "Algeria"),
+      tier: "B",
+      continente: b("\xC1frica", "Africa"),
+      placas: b("Brancas com letras pretas e n\xFAmeros; faixa com 'DZ' e \xE1rabe", "White with black letters and digits; band with 'DZ' and Arabic"),
+      direcao: "direita",
+      paisagem: b("Deserto do Saara, o\xE1sis, montanhas costeiras, \xE1rabe e franc\xEAs", "Sahara desert, oases, coastal mountains, Arabic and French"),
+      bollards: b("Postes raros; muros e guardrails", "Rare posts; walls and guardrails"),
+      linhas: b("Brancas; centro amarelo em rodovias", "White; yellow centre on highways"),
+      dica: b("Letras \xE1rabe/franc\xEAs + Saara + faixa 'DZ'", "Arabic/French signs + Sahara + 'DZ' band")
+    },
+    {
+      id: "tn",
+      nome: b("Tun\xEDsia", "Tunisia"),
+      tier: "A",
+      continente: b("\xC1frica", "Africa"),
+      placas: b("Brancas com letras pretas e n\xFAmeros; faixa com 'TN' e \xE1rabe", "White with black letters and digits; 'TN' band and Arabic"),
+      direcao: "direita",
+      paisagem: b("Mediterr\xE2neo, casas brancas e azuis, oliveiras, palmeiras, \xE1rabe/franc\xEAs", "Mediterranean, white-and-blue houses, olive trees, palms, Arabic/French"),
+      bollards: b("Postes raros; muros caiados e cal\xE7adas", "Rare posts; whitewashed walls and pavements"),
+      linhas: b("Brancas no centro/borda; amarelas em cidades", "White centre/edge; yellow in cities"),
+      dica: b("Casas brancas/azuis + placas em \xE1rabe e franc\xEAs + 'TN'", "White/blue houses + Arabic and French signs + 'TN'")
+    },
+    {
+      id: "ng",
+      nome: b("Nig\xE9ria", "Nigeria"),
+      tier: "B",
+      continente: b("\xC1frica", "Africa"),
+      placas: b("Brancas com letras pretas e n\xFAmeros; formatos estaduais e letras verdes", "White with black letters and digits; state layouts and green lettering"),
+      direcao: "direita",
+      paisagem: b("Cidades movimentadas, mercado, palmeiras, ingl\xEAs nigeriano, clima tropical", "Bustling cities, markets, palms, Nigerian English, tropical climate"),
+      bollards: b("Postes raros; muros e valas", "Rare posts; walls and open drains"),
+      linhas: b("Brancas; centro amarelo em vias principais", "White; yellow centre on main roads"),
+      dica: b("Ingl\xEAs com express\xF5es locais + placas brancas + tr\xE2nsito \xE0 direita", "English with local expressions + white plates + right-hand traffic")
+    },
+    {
+      id: "gh",
+      nome: b("Gana", "Ghana"),
+      tier: "B",
+      continente: b("\xC1frica", "Africa"),
+      placas: b("Brancas com letras pretas e n\xFAmeros; letras grandes e bandeira", "White with black letters and digits; large characters and flag"),
+      direcao: "direita",
+      paisagem: b("Costa do Golfo da Guin\xE9, palmeiras, casas coloridas, ingl\xEAs e twi", "Gulf of Guinea coast, palms, colourful houses, English and Twi"),
+      bollards: b("Postes raros; muros e valas", "Rare posts; walls and open drains"),
+      linhas: b("Brancas; centro amarelo em rodovias", "White; yellow centre on highways"),
+      dica: b("Ingl\xEAs + costa tropical + placas brancas com bandeira de Gana", "English + tropical coast + white plates with Ghana flag")
+    },
+    {
+      id: "sn",
+      nome: b("Senegal", "Senegal"),
+      tier: "B",
+      continente: b("\xC1frica", "Africa"),
+      placas: b("Brancas com letras pretas e n\xFAmeros; faixa com 'SN'", "White with black letters and digits; 'SN' band"),
+      direcao: "direita",
+      paisagem: b("Sahel semi\xE1rido, baob\xE1s, casas de barro, \xE1rabe/franc\xEAs/wolof", "Semi-arid Sahel, baobabs, mud-brick houses, Arabic/French/Wolof"),
+      bollards: b("Postes raros; muros e cercas simples", "Rare posts; walls and simple fences"),
+      linhas: b("Brancas; centro amarelo em vias principais", "White; yellow centre on main roads"),
+      dica: b("Baob\xE1s + franc\xEAs/\xE1rabe + faixa 'SN'", "Baobabs + French/Arabic + 'SN' band")
+    },
+    {
+      id: "et",
+      nome: b("Eti\xF3pia", "Ethiopia"),
+      tier: "B",
+      continente: b("\xC1frica", "Africa"),
+      placas: b("Brancas com letras pretas e n\xFAmeros; alfabeto et\xEDope e \xE1rabe/ingl\xEAs", "White with black letters and digits; Ge'ez script and Arabic/English"),
+      direcao: "direita",
+      paisagem: b("Terras altas, montanhas, igrejas rupestres, letras et\xEDopes, caf\xE9", "Highlands, mountains, rock-hewn churches, Ge'ez script, coffee"),
+      bollards: b("Postes raros; muros e guardrails", "Rare posts; walls and guardrails"),
+      linhas: b("Brancas; centro amarelo em rodovias", "White; yellow centre on highways"),
+      dica: b("Alfabeto et\xEDope (Ge'ez) + terras altas + dire\xE7\xE3o \xE0 direita", "Ge'ez script + highlands + right-hand traffic")
+    },
+    {
+      id: "tz",
+      nome: b("Tanz\xE2nia", "Tanzania"),
+      tier: "B",
+      continente: b("\xC1frica", "Africa"),
+      placas: b("Brancas com letras pretas na frente e amarelas atr\xE1s", "White with black letters front, yellow rear plates"),
+      direcao: "esquerda",
+      paisagem: b("Savana, Kilimanjaro, praias de Zanzibar, ingl\xEAs e sua\xEDli", "Savanna, Kilimanjaro, Zanzibar beaches, English and Swahili"),
+      bollards: b("Postes raros; pedras e cercas simples", "Rare posts; stones and simple fences"),
+      linhas: b("Brancas; centro amarelo raro", "White; yellow centre rare"),
+      dica: b("Dire\xE7\xE3o \xE0 esquerda + sua\xEDli + savana/Kilimanjaro", "Left-hand traffic + Swahili + savanna/Kilimanjaro")
+    },
+    {
+      id: "ug",
+      nome: b("Uganda", "Uganda"),
+      tier: "B",
+      continente: b("\xC1frica", "Africa"),
+      placas: b("Brancas com letras pretas e n\xFAmeros; letras grandes", "White with black letters and digits; large characters"),
+      direcao: "esquerda",
+      paisagem: b("Colinas verdes, bananeiras, Lago Vit\xF3ria, ingl\xEAs e luganda", "Green hills, banana plants, Lake Victoria, English and Luganda"),
+      bollards: b("Postes raros; muros e valas vermelhas", "Rare posts; walls and red-earth drains"),
+      linhas: b("Brancas; centro amarelo em vias principais", "White; yellow centre on main roads"),
+      dica: b("Dire\xE7\xE3o \xE0 esquerda + colinas verdes + ingl\xEAs com 'Kampala'", "Left-hand traffic + green hills + English signs with 'Kampala'")
+    },
+    {
+      id: "il",
+      nome: b("Israel", "Israel"),
+      tier: "A",
+      continente: b("\xC1sia", "Asia"),
+      placas: b("Amarelas com letras pretas e n\xFAmeros; formato de 3 d\xEDgitos + 2 letras", "Yellow with black letters and digits; 3 digits + 2 letters"),
+      direcao: "direita",
+      paisagem: b("Deserto de Neguev, cidades modernas, letras hebraicas e \xE1rabes, Mar Morto", "Negev desert, modern cities, Hebrew and Arabic script, Dead Sea"),
+      bollards: b("Postes brancos/azuis e muretas de concreto", "White/blue posts and concrete kerbs"),
+      linhas: b("Brancas no centro/borda; amarelas em vias urbanas", "White centre/edge; yellow in urban roads"),
+      dica: b("Placas amarelas + hebraico/\xE1rabe + deserto e sinaliza\xE7\xE3o em tr\xEAs l\xEDnguas", "Yellow plates + Hebrew/Arabic + desert and trilingual signs")
+    },
+    {
+      id: "jo",
+      nome: b("Jord\xE2nia", "Jordan"),
+      tier: "A",
+      continente: b("\xC1sia", "Asia"),
+      placas: b("Brancas com letras pretas e n\xFAmeros; algumas verdes para t\xE1xis", "White with black letters and digits; green plates for taxis"),
+      direcao: "direita",
+      paisagem: b("Deserto rochoso, Petra, montanhas \xE1ridas, \xE1rabe e ingl\xEAs", "Rocky desert, Petra, arid mountains, Arabic and English"),
+      bollards: b("Postes raros; muros de pedra e guardrails", "Rare posts; stone walls and guardrails"),
+      linhas: b("Brancas; centro amarelo em rodovias", "White; yellow centre on highways"),
+      dica: b("\xC1rabe + ingl\xEAs juntos + deserto rochoso e colinas de calc\xE1rio", "Arabic + English together + rocky desert and limestone hills")
+    },
+    {
+      id: "lb",
+      nome: b("L\xEDbano", "Lebanon"),
+      tier: "B",
+      continente: b("\xC1sia", "Asia"),
+      placas: b("Brancas com letras pretas e n\xFAmeros; algumas com faixa azul", "White with black letters and digits; some with blue band"),
+      direcao: "direita",
+      paisagem: b("Montanhas costeiras, mar Mediterr\xE2neo, pr\xE9dios densos, \xE1rabe/franc\xEAs/ingl\xEAs", "Coastal mountains, Mediterranean Sea, dense buildings, Arabic/French/English"),
+      bollards: b("Postes raros; muros e cal\xE7adas", "Rare posts; walls and pavements"),
+      linhas: b("Brancas; centro amarelo em vias principais", "White; yellow centre on main roads"),
+      dica: b("\xC1rabe e franc\xEAs + costa mediterr\xE2nea + relevo com cedros", "Arabic and French + Mediterranean coast + cedar-covered relief")
+    },
+    {
+      id: "sa",
+      nome: b("Ar\xE1bia Saudita", "Saudi Arabia"),
+      tier: "A",
+      continente: b("\xC1sia", "Asia"),
+      placas: b("Brancas com letras pretas e n\xFAmeros; letras em \xE1rabe e ingl\xEAs", "White with black letters and digits; Arabic and English lettering"),
+      direcao: "direita",
+      paisagem: b("Deserto vasto, dunas, mesquitas, arranha-c\xE9us, letras \xE1rabes e ingl\xEAs", "Vast desert, dunes, mosques, skyscrapers, Arabic and English signs"),
+      bollards: b("Postes raros; guardrails e muretas de concreto", "Rare posts; guardrails and concrete kerbs"),
+      linhas: b("Brancas; centro amarelo em rodovias", "White; yellow centre on highways"),
+      dica: b("\xC1rabe e ingl\xEAs lado a lado + deserto + placas brancas", "Arabic and English side by side + desert + white plates")
+    },
+    {
+      id: "qa",
+      nome: b("Catar", "Qatar"),
+      tier: "B",
+      continente: b("\xC1sia", "Asia"),
+      placas: b("Brancas com letras pretas e n\xFAmeros; letras em \xE1rabe e ingl\xEAs", "White with black letters and digits; Arabic and English lettering"),
+      direcao: "direita",
+      paisagem: b("Deserto, arranha-c\xE9us de Doha, ba\xEDa, letras \xE1rabes e ingl\xEAs", "Desert, Doha skyscrapers, bay, Arabic and English signs"),
+      bollards: b("Postes met\xE1licos e muretas de concreto", "Metal posts and concrete kerbs"),
+      linhas: b("Brancas e amarelas; faixas largas", "White and yellow; wide lanes"),
+      dica: b("Doha com arranha-c\xE9us + \xE1rabe/ingl\xEAs + deserto", "Doha skyline + Arabic/English + desert")
+    },
+    {
+      id: "kw",
+      nome: b("Kuwait", "Kuwait"),
+      tier: "B",
+      continente: b("\xC1sia", "Asia"),
+      placas: b("Brancas com letras pretas e n\xFAmeros; letras em \xE1rabe e ingl\xEAs", "White with black letters and digits; Arabic and English lettering"),
+      direcao: "direita",
+      paisagem: b("Deserto plano, torres do Kuwait, mesquitas, avenidas largas", "Flat desert, Kuwait Towers, mosques, wide avenues"),
+      bollards: b("Postes raros; guardrails e muretas", "Rare posts; guardrails and kerbs"),
+      linhas: b("Brancas e amarelas; faixas largas", "White and yellow; wide lanes"),
+      dica: b("Aridez plana + torres do Kuwait + \xE1rabe/ingl\xEAs", "Flat arid land + Kuwait Towers + Arabic/English")
+    },
+    {
+      id: "om",
+      nome: b("Om\xE3", "Oman"),
+      tier: "B",
+      continente: b("\xC1sia", "Asia"),
+      placas: b("Brancas com letras pretas e n\xFAmeros; letras em \xE1rabe e ingl\xEAs", "White with black letters and digits; Arabic and English lettering"),
+      direcao: "direita",
+      paisagem: b("Montanhas rochosas, desertos, costa de Muscata, mesquitas, \xE1rabe/ingl\xEAs", "Rocky mountains, deserts, Muscat coast, mosques, Arabic/English"),
+      bollards: b("Postes raros; guardrails e muretas", "Rare posts; guardrails and kerbs"),
+      linhas: b("Brancas; centro amarelo em rodovias", "White; yellow centre on highways"),
+      dica: b("Montanhas rochosas + \xE1rabe/ingl\xEAs + placas brancas", "Rocky mountains + Arabic/English + white plates")
+    },
+    {
+      id: "iq",
+      nome: b("Iraque", "Iraq"),
+      tier: "B",
+      continente: b("\xC1sia", "Asia"),
+      placas: b("Brancas com letras pretas e n\xFAmeros; algumas com faixa azul", "White with black letters and digits; some with blue band"),
+      direcao: "direita",
+      paisagem: b("Plan\xEDcies \xE1ridas, rios Tigre/Eufrates, pr\xE9dios de concreto, \xE1rabe/curdo", "Arid plains, Tigris/Euphrates rivers, concrete buildings, Arabic/Kurdish"),
+      bollards: b("Postes raros; muros e guardrails", "Rare posts; walls and guardrails"),
+      linhas: b("Brancas; centro amarelo em vias principais", "White; yellow centre on main roads"),
+      dica: b("\xC1rabe/curdo + rios + concreto e palmeiras dataeiras", "Arabic/Kurdish + rivers + concrete and date palms")
+    },
+    {
+      id: "ir",
+      nome: b("Ir\xE3", "Iran"),
+      tier: "B",
+      continente: b("\xC1sia", "Asia"),
+      placas: b("Brancas com letras pretas e n\xFAmeros; letras em persa e ingl\xEAs", "White with black letters and digits; Persian and English lettering"),
+      direcao: "direita",
+      paisagem: b("Montanhas \xE1ridas, mesquitas com azulejos, tr\xE1fego intenso, letras persas", "Arid mountains, tiled mosques, heavy traffic, Persian script"),
+      bollards: b("Postes raros; muretas e guardrails", "Rare posts; kerbs and guardrails"),
+      linhas: b("Brancas; centro amarelo em rodovias", "White; yellow centre on highways"),
+      dica: b("Letras persas (\u067E/\u0686/\u0698) + mesquitas azuis + relevo \xE1rido", "Persian letters (\u067E/\u0686/\u0698) + blue mosques + arid relief")
+    },
+    {
+      id: "cy",
+      nome: b("Chipre", "Cyprus"),
+      tier: "B",
+      continente: b("Europa", "Europe"),
+      placas: b("Brancas com letras pretas e n\xFAmeros; faixa azul com 'CY' e letras gregas/latinas", "White with black letters and digits; blue 'CY' band and Greek/Latin lettering"),
+      direcao: "esquerda",
+      paisagem: b("Praias mediterr\xE2neas, montanhas secas, vilas brancas, grego e ingl\xEAs", "Mediterranean beaches, dry mountains, white villages, Greek and English"),
+      bollards: b("Postes brancos/pretos e muretas de concreto", "White/black posts and concrete kerbs"),
+      linhas: b("Brancas; amarelas em \xE1reas urbanas", "White; yellow in urban areas"),
+      dica: b("Dire\xE7\xE3o \xE0 esquerda + grego/ingl\xEAs + faixa 'CY'", "Left-hand traffic + Greek/English + 'CY' band")
+    },
+    {
+      id: "mt",
+      nome: b("Malta", "Malta"),
+      tier: "A",
+      continente: b("Europa", "Europe"),
+      placas: b("Brancas com letras pretas e n\xFAmeros; faixa azul com 'M' e bandeira", "White with black letters and digits; blue 'M' band and flag"),
+      direcao: "esquerda",
+      paisagem: b("Pedra calc\xE1ria dourada, mar Mediterr\xE2neo, vilas densas, ingl\xEAs/malt\xEAs", "Golden limestone, Mediterranean Sea, dense towns, English/Maltese"),
+      bollards: b("Postes brancos/pretos e muretas de pedra", "White/black posts and stone kerbs"),
+      linhas: b("Brancas; amarelas em vias urbanas", "White; yellow in urban roads"),
+      dica: b("Dire\xE7\xE3o \xE0 esquerda + arquitetura de pedra dourada + ingl\xEAs/malt\xEAs e faixa 'M'", "Left-hand traffic + golden stone architecture + English/Maltese and 'M' band")
     }
   ];
   function normalizarBusca(texto3) {
@@ -6195,6 +7208,102 @@
       const base = normalizarBusca(campos.join(" "));
       return termos.every((termo) => base.includes(termo));
     });
+  }
+  function paisMetaPorId(id) {
+    if (typeof id !== "string") return null;
+    const normalizado = id.trim().toLowerCase();
+    if (normalizado === "") return null;
+    return PAISES_META.find((p) => p.id === normalizado) ?? null;
+  }
+  var MODOS_QUIZ = ["multipla", "flashcard"];
+  var CAMPOS_PISTA_QUIZ = ["dica", "paisagem", "placas", "bollards", "linhas"];
+  function criarEstadoQuiz() {
+    return { total: 0, acertos: 0, erros: 0, sequencia: 0, melhorSequencia: 0 };
+  }
+  function atualizarPlacarQuiz(estado, acertou) {
+    const sequencia = acertou ? estado.sequencia + 1 : 0;
+    return {
+      total: estado.total + 1,
+      acertos: estado.acertos + (acertou ? 1 : 0),
+      erros: estado.erros + (acertou ? 0 : 1),
+      sequencia,
+      melhorSequencia: Math.max(estado.melhorSequencia, sequencia)
+    };
+  }
+  function fatiarRng(rng, tamanho) {
+    if (tamanho <= 1) return 0;
+    let r = 0;
+    try {
+      r = rng();
+    } catch {
+      r = 0;
+    }
+    if (!Number.isFinite(r) || r < 0) r = 0;
+    if (r >= 1) r = 0.999999999;
+    return Math.min(tamanho - 1, Math.floor(r * tamanho));
+  }
+  function sortearPaisQuiz(paises, rng = Math.random) {
+    if (paises.length === 0) return null;
+    return paises[fatiarRng(rng, paises.length)] ?? null;
+  }
+  function gerarPerguntaQuiz(pais, todos, lang, modo, rng = Math.random, campo) {
+    if (modo === "flashcard") {
+      return {
+        paisId: pais.id,
+        modo,
+        campo: "nome",
+        enunciado: nomePaisMeta(pais, lang),
+        opcoes: [],
+        indiceCorreto: -1,
+        resposta: textoMeta(pais.dica, lang)
+      };
+    }
+    const campoEscolhido = campo !== void 0 && CAMPOS_PISTA_QUIZ.includes(campo) ? campo : CAMPOS_PISTA_QUIZ[fatiarRng(rng, CAMPOS_PISTA_QUIZ.length)] ?? "dica";
+    const resposta = nomePaisMeta(pais, lang);
+    const outros = todos.filter((p) => p.id !== pais.id);
+    const indices = outros.map((_, i) => i);
+    for (let i = indices.length - 1; i > 0; i--) {
+      const j = fatiarRng(rng, i + 1);
+      const a = indices[i];
+      const b2 = indices[j];
+      indices[i] = b2;
+      indices[j] = a;
+    }
+    const vistos = /* @__PURE__ */ new Set([resposta]);
+    const distratores = [];
+    for (const idx of indices) {
+      const p = outros[idx];
+      if (!p) continue;
+      const nome = nomePaisMeta(p, lang);
+      if (vistos.has(nome)) continue;
+      vistos.add(nome);
+      distratores.push(nome);
+      if (distratores.length === 3) break;
+    }
+    if (distratores.length < 3) return null;
+    const opcoes = [resposta, ...distratores];
+    for (let i = opcoes.length - 1; i > 0; i--) {
+      const j = fatiarRng(rng, i + 1);
+      const a = opcoes[i];
+      const b2 = opcoes[j];
+      opcoes[i] = b2;
+      opcoes[j] = a;
+    }
+    return {
+      paisId: pais.id,
+      modo,
+      campo: campoEscolhido,
+      enunciado: textoMeta(pais[campoEscolhido], lang),
+      opcoes,
+      indiceCorreto: opcoes.indexOf(resposta),
+      resposta
+    };
+  }
+  function verificarRespostaQuiz(pergunta, escolha) {
+    if (!pergunta || pergunta.modo !== "multipla") return false;
+    if (!Number.isInteger(escolha)) return false;
+    if (escolha < 0 || escolha >= pergunta.opcoes.length) return false;
+    return escolha === pergunta.indiceCorreto;
   }
 
   // src/core/ui.ts
@@ -6252,7 +7361,7 @@
     },
     meta: {
       titulo: "Meta: pa\xEDses e pistas",
-      descricao: "Tier list S/A/B/C com placas, dire\xE7\xE3o, paisagem, bollards e linhas de estrada; busca local em portugu\xEAs e ingl\xEAs."
+      descricao: "Tier list S/A/B/C com placas, dire\xE7\xE3o, paisagem, bollards e linhas de estrada; busca local em portugu\xEAs e ingl\xEAs; quiz offline."
     },
     diag: {
       titulo: "Diagn\xF3stico",
@@ -6355,6 +7464,22 @@
 }
 .gg-evento[data-tom="ok"] { color: #86efac; border-color: rgba(74, 222, 128, .35); }
 .gg-evento[data-tom="erro"] { color: #fca5a5; border-color: rgba(248, 113, 113, .35); }
+.gg-pais-card {
+  margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--gg-line);
+  display: flex; flex-direction: column; gap: 4px;
+}
+.gg-pais-cab { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.gg-pais-nome { color: #f2f7fc; font-size: 12.5px; font-weight: 700; }
+.gg-pais-cont { color: var(--gg-muted); font-size: 10px; font-weight: 600; }
+.gg-pais-tier {
+  font-weight: 800; font-size: 10px; padding: 1px 7px; border-radius: 999px;
+  border: 1px solid #2c4258; color: #cfe0f2;
+}
+.gg-pais-tier[data-tier="S"] { color: #fcd34d; border-color: #7a5b14; }
+.gg-pais-tier[data-tier="A"] { color: #6ee7b7; border-color: #1d6b52; }
+.gg-pais-linhas { display: grid; gap: 2px; font-size: 10.5px; color: var(--gg-text2); line-height: 1.35; }
+.gg-pais-linhas b { color: #cfe0f2; font-weight: 600; }
+.gg-pais-dica { color: #fcd34d; }
 
 /* ---------- Painel ---------- */
 .gg-panel {
@@ -6755,6 +7880,22 @@
 .gg-meta-linhas { margin-top: 6px; display: grid; gap: 3px; font-size: 12px; color: #a9b8ca; line-height: 1.35; }
 .gg-meta-linhas b { color: #cfe0f2; font-weight: 600; }
 .gg-meta-dica { color: #fcd34d; }
+.gg-quiz { margin-top: 12px; }
+.gg-quiz-controles { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 8px 0; }
+.gg-quiz-controles label { display: inline-flex; align-items: center; gap: 5px; color: var(--gg-muted); font-size: 10px; font-weight: 600; }
+.gg-quiz-controles select { background: #0d1722; color: #e6edf5; border: 1px solid #223243; border-radius: 8px; padding: 5px 7px; font: inherit; font-size: 11px; cursor: pointer; }
+.gg-quiz-placar { color: #7b8da2; font-size: 10.5px; margin: 4px 0 2px; }
+.gg-quiz-enunciado { margin: 8px 0 4px; color: #e6edf5; font-size: 12px; font-weight: 600; line-height: 1.4; }
+.gg-quiz-sub { margin: 0 0 6px; color: #7b8da2; font-size: 10.5px; }
+.gg-quiz-opcoes { display: grid; gap: 5px; margin-top: 6px; }
+.gg-quiz-opcao { text-align: left; }
+.gg-quiz-opcao[data-estado="ok"] { border-color: rgba(52, 211, 153, .6); background: rgba(52, 211, 153, .12); color: #c9f7e4; }
+.gg-quiz-opcao[data-estado="erro"] { border-color: rgba(248, 113, 113, .55); background: rgba(248, 113, 113, .1); color: #fca5a5; }
+.gg-quiz-acoes { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+.gg-quiz-resposta { margin: 6px 0; padding: 7px 9px; border-radius: 8px; border: 1px solid var(--gg-line); background: rgba(16, 25, 36, .62); color: #fcd34d; font-size: 11.5px; line-height: 1.45; }
+.gg-quiz-feedback { margin: 6px 0 0; font-size: 11px; font-weight: 600; color: var(--gg-text2); }
+.gg-quiz-feedback[data-tom="ok"] { color: #8de8bd; }
+.gg-quiz-feedback[data-tom="erro"] { color: #fca5a5; }
 @media (prefers-reduced-motion: reduce) {
   .gg-panel, .gg-hud { animation: none; }
   .gg-wrap * { transition: none !important; }
@@ -6830,12 +7971,36 @@
   }
   function htmlMeta(lang) {
     const opcoesTier = TIERS_META.map((tier) => `<option value="${tier}">${tier}</option>`).join("");
+    const opcoesModo = MODOS_QUIZ.map(
+      (m) => `<option value="${m}">${escaparAtributo(tt(lang, m === "flashcard" ? "quiz.modo.flashcard" : "quiz.modo.multipla"))}</option>`
+    ).join("");
+    const opcoesCampo = [
+      `<option value="aleatoria">${escaparAtributo(tt(lang, "quiz.campo.aleatoria"))}</option>`,
+      ...CAMPOS_PISTA_QUIZ.map(
+        (c) => `<option value="${c}">${escaparAtributo(tt(lang, `meta.${c}`))}</option>`
+      )
+    ].join("");
     return `<div class="gg-meta-busca">
   <input type="search" data-meta-busca placeholder="${escaparAtributo(tt(lang, "meta.buscaPlaceholder"))}" aria-label="${escaparAtributo(tt(lang, "meta.buscaAria"))}">
   <select data-meta-tier aria-label="${escaparAtributo(tt(lang, "meta.filtroTier"))}"><option value="todos">${escaparAtributo(tt(lang, "meta.todos"))}</option>${opcoesTier}</select>
   <span class="gg-meta-contagem" data-meta-contagem></span>
 </div>
-<div class="gg-meta-lista" data-meta-lista></div>`;
+<div class="gg-meta-lista" data-meta-lista></div>
+<div class="gg-cartao gg-quiz" data-quiz>
+  <div class="gg-cartao-cab">
+    <span class="gg-cartao-titulo">${escaparAtributo(tt(lang, "quiz.titulo"))}</span>
+    <span class="gg-selo" data-quiz-selo></span>
+  </div>
+  <p class="gg-nota-rodape">${escaparAtributo(tt(lang, "quiz.descricao"))}</p>
+  <div class="gg-quiz-controles">
+    <label>${escaparAtributo(tt(lang, "quiz.modo"))} <select data-quiz-modo>${opcoesModo}</select></label>
+    <label>${escaparAtributo(tt(lang, "quiz.campo"))} <select data-quiz-campo>${opcoesCampo}</select></label>
+    <button type="button" class="gg-botao gg-botao-mini gg-botao-destaque" data-quiz-acao="iniciar">${escaparAtributo(tt(lang, "quiz.iniciar"))}</button>
+  </div>
+  <div class="gg-quiz-placar" data-quiz-placar></div>
+  <div data-quiz-corpo></div>
+  <p class="gg-nota-rodape">${escaparAtributo(tt(lang, "quiz.atalhos"))}</p>
+</div>`;
   }
   function htmlExtrasAntes(aba, lang) {
     switch (aba) {
@@ -6936,6 +8101,7 @@
           <div class="gg-hud-l2" data-hud-l2>${escaparAtributo(linha2)}</div>
         </div>
       </div>
+      <div class="gg-pais-card" data-pais-card style="display:none"></div>
       <div class="gg-dica" data-dica style="display:none"></div>
       <div class="gg-evento" data-hud-evento data-tom="info" style="display:none"></div>
     </div>`;
@@ -7038,6 +8204,14 @@
     let copiarTimer = null;
     let onbCartao = 0;
     let onbConcluido = false;
+    let quizModo = "multipla";
+    let quizCampo = "aleatoria";
+    let quizEstado = criarEstadoQuiz();
+    let quizPergunta = null;
+    let quizRespondida = null;
+    let quizRevelado = false;
+    let quizAvaliado = false;
+    let quizAcertou = null;
     function q(seletor) {
       return shadow.querySelector(seletor);
     }
@@ -7140,12 +8314,175 @@
 </article>`;
       }).join("");
     }
+    function renderizarCardPais(estado, config, lang) {
+      const card = q("[data-pais-card]");
+      if (!card) return;
+      const r = estado.resposta;
+      const pais = r && r.ok && r.pais ? paisMetaPorId(r.pais) : null;
+      const visivel = estado.ativo && !estado.morto && config.loc.hud && config.cfg.card !== false && pais !== null;
+      if (!visivel || !pais) {
+        card.style.display = "none";
+        card.innerHTML = "";
+        return;
+      }
+      const direcao = tt(lang, pais.direcao === "esquerda" ? "meta.esquerda" : "meta.direita");
+      const linha = (rotulo, valor) => `<div><b>${escaparAtributo(rotulo)}:</b> ${escaparAtributo(valor)}</div>`;
+      card.innerHTML = `<div class="gg-pais-cab"><span class="gg-pais-nome">${escaparAtributo(nomePaisMeta(pais, lang))}</span><span class="gg-pais-tier" data-tier="${pais.tier}">${pais.tier}</span><span class="gg-pais-cont">${escaparAtributo(textoMeta(pais.continente, lang))}</span></div>
+<div class="gg-pais-linhas">
+  ${linha(tt(lang, "meta.placas"), textoMeta(pais.placas, lang))}
+  ${linha(tt(lang, "meta.direcao"), direcao)}
+  ${linha(tt(lang, "meta.bollards"), textoMeta(pais.bollards, lang))}
+  <div class="gg-pais-dica"><b>${escaparAtributo(tt(lang, "meta.dica"))}:</b> ${escaparAtributo(textoMeta(pais.dica, lang))}</div>
+</div>`;
+      card.style.display = "flex";
+    }
+    function lerSelecaoQuiz() {
+      const modoEl = q("[data-quiz-modo]");
+      if (modoEl && MODOS_QUIZ.includes(modoEl.value)) quizModo = modoEl.value;
+      const campoEl = q("[data-quiz-campo]");
+      if (campoEl) {
+        const v = campoEl.value;
+        if (v === "aleatoria") quizCampo = "aleatoria";
+        else if (CAMPOS_PISTA_QUIZ.includes(v)) quizCampo = v;
+      }
+    }
+    function renderizarQuiz(config) {
+      const corpo = q("[data-quiz-corpo]");
+      if (!corpo) return;
+      const lang = langDe(config);
+      const modoEl = q("[data-quiz-modo]");
+      if (modoEl) modoEl.value = quizModo;
+      const campoEl = q("[data-quiz-campo]");
+      if (campoEl) campoEl.value = quizCampo;
+      const modoAtivo = quizPergunta?.modo ?? quizModo;
+      setTexto("[data-quiz-selo]", tt(lang, modoAtivo === "flashcard" ? "quiz.modo.flashcard" : "quiz.modo.multipla"));
+      setTexto(
+        "[data-quiz-placar]",
+        tt(lang, "quiz.placar", {
+          acertos: quizEstado.acertos,
+          total: quizEstado.total,
+          sequencia: quizEstado.sequencia,
+          melhor: quizEstado.melhorSequencia
+        })
+      );
+      const pergunta = quizPergunta;
+      if (!pergunta) {
+        corpo.innerHTML = `<p class="gg-nota-rodape" data-quiz-vazio>${escaparAtributo(tt(lang, "quiz.vazio"))}</p>`;
+        return;
+      }
+      if (pergunta.modo === "flashcard") {
+        const partes2 = [
+          `<p class="gg-quiz-sub">${escaparAtributo(tt(lang, "quiz.perguntaFlash"))}</p>`,
+          `<div class="gg-quiz-enunciado">${escaparAtributo(pergunta.enunciado)}</div>`
+        ];
+        if (!quizRevelado) {
+          partes2.push(
+            `<div class="gg-quiz-acoes"><button type="button" class="gg-botao gg-botao-mini gg-botao-destaque" data-quiz-acao="revelar">${escaparAtributo(tt(lang, "quiz.revelar"))}</button></div>`
+          );
+        } else {
+          partes2.push(`<div class="gg-quiz-resposta">${escaparAtributo(pergunta.resposta)}</div>`);
+          if (!quizAvaliado) {
+            partes2.push(
+              `<div class="gg-quiz-acoes"><button type="button" class="gg-botao gg-botao-mini" data-quiz-acao="acertei">${escaparAtributo(tt(lang, "quiz.acertei"))}</button><button type="button" class="gg-botao gg-botao-mini" data-quiz-acao="errei">${escaparAtributo(tt(lang, "quiz.errei"))}</button></div>`
+            );
+          } else {
+            const ok = quizAcertou === true;
+            partes2.push(
+              `<p class="gg-quiz-feedback" data-quiz-feedback data-tom="${ok ? "ok" : "erro"}">${escaparAtributo(tt(lang, ok ? "quiz.correto" : "quiz.errei"))}</p>`
+            );
+            partes2.push(
+              `<div class="gg-quiz-acoes"><button type="button" class="gg-botao gg-botao-mini gg-botao-destaque" data-quiz-acao="proxima">${escaparAtributo(tt(lang, "quiz.proxima"))}</button></div>`
+            );
+          }
+        }
+        corpo.innerHTML = partes2.join("");
+        return;
+      }
+      const partes = [
+        `<p class="gg-quiz-sub">${escaparAtributo(tt(lang, "quiz.pergunta"))}</p>`,
+        `<div class="gg-quiz-enunciado">${escaparAtributo(pergunta.enunciado)}</div>`
+      ];
+      const opcoes = [];
+      for (let i = 0; i < pergunta.opcoes.length; i++) {
+        const texto3 = pergunta.opcoes[i] ?? "";
+        let estado = "";
+        if (quizRespondida !== null) {
+          if (i === pergunta.indiceCorreto) estado = "ok";
+          else if (i === quizRespondida) estado = "erro";
+        }
+        opcoes.push(
+          `<button type="button" class="gg-botao gg-quiz-opcao" data-quiz-opcao="${i}"${estado ? ` data-estado="${estado}"` : ""}>${i + 1}. ${escaparAtributo(texto3)}</button>`
+        );
+      }
+      partes.push(`<div class="gg-quiz-opcoes">${opcoes.join("")}</div>`);
+      if (quizRespondida !== null) {
+        const ok = quizAcertou === true;
+        partes.push(
+          `<p class="gg-quiz-feedback" data-quiz-feedback data-tom="${ok ? "ok" : "erro"}">${escaparAtributo(ok ? tt(lang, "quiz.correto") : tt(lang, "quiz.incorreto", { resposta: pergunta.resposta }))}</p>`
+        );
+        partes.push(
+          `<div class="gg-quiz-acoes"><button type="button" class="gg-botao gg-botao-mini gg-botao-destaque" data-quiz-acao="proxima">${escaparAtributo(tt(lang, "quiz.proxima"))}</button></div>`
+        );
+      }
+      corpo.innerHTML = partes.join("");
+    }
+    function iniciarDesafioQuiz(config) {
+      lerSelecaoQuiz();
+      const lang = langDe(config);
+      const anterior = quizPergunta?.paisId ?? null;
+      let pais = sortearPaisQuiz(PAISES_META);
+      if (pais && anterior !== null && pais.id === anterior && PAISES_META.length > 1) {
+        pais = sortearPaisQuiz(PAISES_META.filter((p) => p.id !== anterior)) ?? pais;
+      }
+      quizRespondida = null;
+      quizRevelado = false;
+      quizAvaliado = false;
+      quizAcertou = null;
+      if (!pais) {
+        quizPergunta = null;
+      } else {
+        const campo = quizCampo === "aleatoria" ? void 0 : quizCampo;
+        quizPergunta = gerarPerguntaQuiz(pais, PAISES_META, lang, quizModo, Math.random, campo);
+      }
+      renderizarQuiz(config);
+    }
+    function responderQuiz(indice, config) {
+      const pergunta = quizPergunta;
+      if (!pergunta || pergunta.modo !== "multipla" || quizRespondida !== null) return;
+      if (!Number.isInteger(indice) || indice < 0 || indice >= pergunta.opcoes.length) return;
+      const ok = verificarRespostaQuiz(pergunta, indice);
+      quizEstado = atualizarPlacarQuiz(quizEstado, ok);
+      quizRespondida = indice;
+      quizAcertou = ok;
+      renderizarQuiz(config);
+    }
+    function avaliarFlashcardQuiz(acertou, config) {
+      const pergunta = quizPergunta;
+      if (!pergunta || pergunta.modo !== "flashcard" || !quizRevelado || quizAvaliado) return;
+      quizEstado = atualizarPlacarQuiz(quizEstado, acertou);
+      quizAvaliado = true;
+      quizAcertou = acertou;
+      renderizarQuiz(config);
+    }
+    function traduzirQuizAtual(lang) {
+      const pergunta = quizPergunta;
+      if (!pergunta) return;
+      const pais = paisMetaPorId(pergunta.paisId);
+      if (!pais) return;
+      const campo = pergunta.campo === "nome" ? void 0 : pergunta.campo;
+      quizPergunta = gerarPerguntaQuiz(pais, PAISES_META, lang, pergunta.modo, Math.random, campo);
+      quizRespondida = null;
+      quizRevelado = false;
+      quizAvaliado = false;
+      quizAcertou = null;
+    }
     function trocarIdiomaRender(lang) {
       if (capturando) cancelarCaptura();
       const estadoAnterior = ultimoEstado;
       const configAnterior = ultimaConfig;
       const extrasAnteriores = ultimosExtras;
       const painelEstavaAberto = painelAberto;
+      traduzirQuizAtual(lang);
       wrap.innerHTML = htmlPainel(lang);
       idiomaRenderizado = lang;
       setDisplay("[data-painel]", painelEstavaAberto);
@@ -7155,7 +8492,11 @@
       const sel = q("[data-idioma]");
       if (sel) sel.value = lang;
       renderizarMeta(configAnterior);
-      if (estadoAnterior) atualizarResumo(estadoAnterior, configAnterior, extrasAnteriores);
+      renderizarQuiz(configAnterior);
+      if (estadoAnterior) {
+        atualizarResumo(estadoAnterior, configAnterior, extrasAnteriores);
+        renderizarCardPais(estadoAnterior, configAnterior, lang);
+      }
       atualizarOnboarding(configAnterior, extrasAnteriores);
     }
     function desenharMapa(canvas, estado, config) {
@@ -7734,6 +9075,11 @@
       }
       setTexto("[data-hud-l1]", "");
       setTexto("[data-hud-l2]", "");
+      const cardEl = q("[data-pais-card]");
+      if (cardEl) {
+        cardEl.style.display = "none";
+        cardEl.innerHTML = "";
+      }
       const dicaEl = q("[data-dica]");
       if (dicaEl) {
         dicaEl.style.display = "none";
@@ -7788,6 +9134,7 @@
       }
       setTexto("[data-hud-l1]", linhas.linha1);
       setTexto("[data-hud-l2]", linhas.linha2);
+      renderizarCardPais(estado, config, lang);
       atualizarDicaHud(estado, config, extras);
       atualizarEventoHud(config, extras);
       atualizarCabecalhoPresets(estado, config, extras);
@@ -7874,6 +9221,15 @@
       cancelarCaptura();
       acoes.capturarHotkey(id, tecla);
     }
+    function soltarFocoQuiz() {
+      const ativo = shadow.activeElement;
+      if (ativo && typeof ativo.blur === "function") {
+        try {
+          ativo.blur();
+        } catch {
+        }
+      }
+    }
     function copiarCoordenada() {
       const r = ultimoEstado?.resposta;
       if (!r || !r.ok || r.lat === null || r.lng === null) return;
@@ -7956,6 +9312,26 @@
         copiarCoordenada();
         return;
       }
+      const quizAcao = alvo.closest("[data-quiz-acao]")?.getAttribute("data-quiz-acao");
+      if (quizAcao) {
+        if (quizAcao === "iniciar" || quizAcao === "proxima") iniciarDesafioQuiz(ultimaConfig);
+        else if (quizAcao === "revelar") {
+          if (quizPergunta?.modo === "flashcard" && !quizRevelado) {
+            quizRevelado = true;
+            renderizarQuiz(ultimaConfig);
+          }
+        } else if (quizAcao === "acertei") avaliarFlashcardQuiz(true, ultimaConfig);
+        else if (quizAcao === "errei") avaliarFlashcardQuiz(false, ultimaConfig);
+        soltarFocoQuiz();
+        return;
+      }
+      const quizOpcao = alvo.closest("[data-quiz-opcao]")?.getAttribute("data-quiz-opcao");
+      if (quizOpcao !== null && quizOpcao !== void 0) {
+        const indice = Number(quizOpcao);
+        if (Number.isInteger(indice)) responderQuiz(indice, ultimaConfig);
+        soltarFocoQuiz();
+        return;
+      }
       const acao = alvo.closest("[data-acao]")?.getAttribute("data-acao");
       if (acao === "fechar") {
         acoes.fecharPainel();
@@ -8009,6 +9385,11 @@
         renderizarMeta(ultimaConfig);
         return;
       }
+      if (alvo && (alvo.hasAttribute("data-quiz-modo") || alvo.hasAttribute("data-quiz-campo"))) {
+        lerSelecaoQuiz();
+        if (quizPergunta !== null) iniciarDesafioQuiz(ultimaConfig);
+        return;
+      }
       const id = alvo?.getAttribute("data-controle");
       if (!id) return;
       const spec = CONTROLES.find((c) => c.id === id);
@@ -8031,7 +9412,54 @@
       acoes.setConfig({ [id]: Number(alvo?.value) });
     };
     const aoTeclar = (evento) => {
-      if (capturando) tratarCaptura(evento);
+      if (capturando) {
+        tratarCaptura(evento);
+        return;
+      }
+      if (!painelAberto || abaAtiva !== "meta" || removido) return;
+      const focado = shadow.activeElement;
+      const tagFoco = focado?.tagName?.toUpperCase?.() ?? "";
+      if (tagFoco === "INPUT" || tagFoco === "SELECT" || tagFoco === "TEXTAREA") return;
+      const tecla = teclaDoEvento(evento);
+      if (tecla === null) return;
+      const emControle = tagFoco === "BUTTON" || tagFoco === "A";
+      const pergunta = quizPergunta;
+      if (!pergunta) {
+        if (tecla === "ENTER" && !emControle) {
+          evento.preventDefault();
+          iniciarDesafioQuiz(ultimaConfig);
+        }
+        return;
+      }
+      if (pergunta.modo === "multipla") {
+        if (tecla === "1" || tecla === "2" || tecla === "3" || tecla === "4") {
+          evento.preventDefault();
+          evento.stopPropagation();
+          responderQuiz(Number(tecla) - 1, ultimaConfig);
+          return;
+        }
+        if (tecla === "ENTER" && !emControle && quizRespondida !== null) {
+          evento.preventDefault();
+          iniciarDesafioQuiz(ultimaConfig);
+        }
+        return;
+      }
+      if (emControle) return;
+      if (tecla === "SPACE" && !quizRevelado) {
+        evento.preventDefault();
+        quizRevelado = true;
+        renderizarQuiz(ultimaConfig);
+        return;
+      }
+      if (quizRevelado && !quizAvaliado && (tecla === "1" || tecla === "2")) {
+        evento.preventDefault();
+        avaliarFlashcardQuiz(tecla === "1", ultimaConfig);
+        return;
+      }
+      if (tecla === "ENTER" && quizAvaliado) {
+        evento.preventDefault();
+        iniciarDesafioQuiz(ultimaConfig);
+      }
     };
     shadow.addEventListener("click", aoClicar);
     shadow.addEventListener("change", aoMudar);
@@ -8041,6 +9469,7 @@
     abrirAba("locator");
     sincronizarControles(configInicial);
     renderizarMeta(configInicial);
+    renderizarQuiz(configInicial);
     return {
       host,
       atualizar,

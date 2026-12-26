@@ -195,7 +195,7 @@ export const TEXTOS_ES = {
     "intro.custom.titulo": "Emojis en el chat",
     "intro.custom.descricao": "Reacciona a los emojis del oponente durante la partida. Desactivado en Legit.",
     "intro.meta.titulo": "Meta: países y pistas",
-    "intro.meta.descricao": "Tier list S/A/B/C con matrículas, dirección, paisaje, bollards y líneas de carretera; búsqueda local en portugués e inglés.",
+    "intro.meta.descricao": "Tier list S/A/B/C con matrículas, dirección, paisaje, bollards y líneas de carretera; búsqueda local en portugués e inglés; quiz offline.",
     "intro.diag.titulo": "Diagnóstico",
     "intro.diag.descricao": "Versiones, estado del Core, logs, inspección de selectores e historial.",
     "intro.cfg.titulo": "Ajustes",
@@ -225,6 +225,27 @@ export const TEXTOS_ES = {
     "meta.direita": "Derecha",
     "meta.esquerda": "Izquierda",
     "meta.filtroTier": "Filtrar por tier",
+    // tarjeta del pais + quiz offline
+    "card.titulo": "Tarjeta del país",
+    "quiz.titulo": "Quiz offline",
+    "quiz.descricao": "Pon a prueba los países de la tier list sin red; el marcador queda solo en memoria.",
+    "quiz.modo": "Modo",
+    "quiz.modo.multipla": "Opción múltiple",
+    "quiz.modo.flashcard": "Flashcard",
+    "quiz.campo": "Pista",
+    "quiz.campo.aleatoria": "Aleatoria",
+    "quiz.iniciar": "Nuevo desafío",
+    "quiz.revelar": "Revelar respuesta",
+    "quiz.acertei": "Acerté",
+    "quiz.errei": "Fallé",
+    "quiz.proxima": "Siguiente",
+    "quiz.placar": "{acertos}/{total} aciertos · racha {sequencia} · mejor {melhor}",
+    "quiz.vazio": "Haz clic en Nuevo desafío para empezar.",
+    "quiz.pergunta": "¿Qué país coincide con esta pista?",
+    "quiz.perguntaFlash": "¿Cuál es la pista de oro de este país?",
+    "quiz.correto": "¡Correcto!",
+    "quiz.incorreto": "Incorrecto. Respuesta: {resposta}",
+    "quiz.atalhos": "Atajos: 1–4 responden en opción múltiple; Enter avanza; Espacio revela en flashcard.",
     // presets
     "preset.legit.subtitulo": "Juego normal",
     "preset.legit.descricao": "Perfil predeterminado: overlay, HUD y minimapa activados; tú marcas y confirmas la adivinanza. Sin auto-pin, humanizer, autoplay ni emojis.",
@@ -318,6 +339,7 @@ export const ROTULOS_CONTROLES_ES = {
     "cfg.stealth": "Suprimir excepciones",
     "cfg.streamer": "Modo streamer",
     "cfg.injecao": "Inyección profunda",
+    "cfg.card": "Tarjeta del país",
     "cfg.reset": "Restablecer preferencias",
 };
 /** Detalle (linea de apoyo) ES por control. */
@@ -384,6 +406,7 @@ export const TOOLTIPS_CONTROLES_ES = {
     "cfg.stealth": "No escribe los logs del Core en la consola cuando está activado.",
     "cfg.streamer": "Modo streamer: oculta HUD y panel y limpia la pantalla para streaming (el host usa --streamer).",
     "cfg.injecao": "Inyección profunda: hooks de main world del host (WS/fetch/XHR/maps), Fetch.enable y envío WS; desactivada mantiene overlay, auto-pin y resolución keyless sin hooks (el host usa --no-injecao).",
+    "cfg.card": "Tarjeta del país en el HUD: muestra tier, continente, matrículas, dirección, bollards y pista de oro del país resuelto; oculta en modo streamer.",
     "cfg.reset": "Restaura todas las preferencias a los valores predeterminados y guarda en localStorage.",
 };
 /** Rotulos ES de opciones de dropdown. */

@@ -8,7 +8,7 @@
  */
 import { ABAS, ABAS_AVANCADAS, ABAS_ESTUDO, ASAR, BLOCOS_PAINEL, CONTROLES, DICA_MS, NOTAS_ABA, PRESETS, STEAM_APPID, VERSOES_APP, controleEhBasico, detectarPreset, dicaControle, distanciaPalpiteM, estadoCabecalho, formatarCoord, formatarDistancia, formatarLatencia, haversineM, lerControle, montarLinhasHud, normalizarLng, projetarMercator, resumoAsar, resumoContadores, resumoVersoes, rotuloFonte, rotuloTecla, teclaDoEvento, truncarPanoId, } from "./nucleo.js";
 import { IDIOMAS, dicaControleLang, detalheControleLang, introLang, normalizarIdioma, notaLang, presetTextoLang, rotuloAbaLang, rotuloControleLang, rotuloOpcaoLang, t, } from "./i18n.js";
-import { PAISES_META, TIERS_META, buscarPaisesMeta, nomePaisMeta, textoMeta, } from "./tierlist.js";
+import { CAMPOS_PISTA_QUIZ, MODOS_QUIZ, PAISES_META, TIERS_META, atualizarPlacarQuiz, buscarPaisesMeta, criarEstadoQuiz, gerarPerguntaQuiz, nomePaisMeta, paisMetaPorId, sortearPaisQuiz, textoMeta, verificarRespostaQuiz, } from "./tierlist.js";
 import { resumoPistas } from "./pistas.js";
 /**
  * Id aleatório do host no DOM: evita fingerprint por id fixo. Usa
@@ -73,7 +73,7 @@ const INTRO_ABAS = {
     },
     meta: {
         titulo: "Meta: países e pistas",
-        descricao: "Tier list S/A/B/C com placas, direção, paisagem, bollards e linhas de estrada; busca local em português e inglês.",
+        descricao: "Tier list S/A/B/C com placas, direção, paisagem, bollards e linhas de estrada; busca local em português e inglês; quiz offline.",
     },
     diag: {
         titulo: "Diagnóstico",
@@ -176,6 +176,22 @@ const CSS = `
 }
 .gg-evento[data-tom="ok"] { color: #86efac; border-color: rgba(74, 222, 128, .35); }
 .gg-evento[data-tom="erro"] { color: #fca5a5; border-color: rgba(248, 113, 113, .35); }
+.gg-pais-card {
+  margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--gg-line);
+  display: flex; flex-direction: column; gap: 4px;
+}
+.gg-pais-cab { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.gg-pais-nome { color: #f2f7fc; font-size: 12.5px; font-weight: 700; }
+.gg-pais-cont { color: var(--gg-muted); font-size: 10px; font-weight: 600; }
+.gg-pais-tier {
+  font-weight: 800; font-size: 10px; padding: 1px 7px; border-radius: 999px;
+  border: 1px solid #2c4258; color: #cfe0f2;
+}
+.gg-pais-tier[data-tier="S"] { color: #fcd34d; border-color: #7a5b14; }
+.gg-pais-tier[data-tier="A"] { color: #6ee7b7; border-color: #1d6b52; }
+.gg-pais-linhas { display: grid; gap: 2px; font-size: 10.5px; color: var(--gg-text2); line-height: 1.35; }
+.gg-pais-linhas b { color: #cfe0f2; font-weight: 600; }
+.gg-pais-dica { color: #fcd34d; }
 
 /* ---------- Painel ---------- */
 .gg-panel {
@@ -576,6 +592,22 @@ const CSS = `
 .gg-meta-linhas { margin-top: 6px; display: grid; gap: 3px; font-size: 12px; color: #a9b8ca; line-height: 1.35; }
 .gg-meta-linhas b { color: #cfe0f2; font-weight: 600; }
 .gg-meta-dica { color: #fcd34d; }
+.gg-quiz { margin-top: 12px; }
+.gg-quiz-controles { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 8px 0; }
+.gg-quiz-controles label { display: inline-flex; align-items: center; gap: 5px; color: var(--gg-muted); font-size: 10px; font-weight: 600; }
+.gg-quiz-controles select { background: #0d1722; color: #e6edf5; border: 1px solid #223243; border-radius: 8px; padding: 5px 7px; font: inherit; font-size: 11px; cursor: pointer; }
+.gg-quiz-placar { color: #7b8da2; font-size: 10.5px; margin: 4px 0 2px; }
+.gg-quiz-enunciado { margin: 8px 0 4px; color: #e6edf5; font-size: 12px; font-weight: 600; line-height: 1.4; }
+.gg-quiz-sub { margin: 0 0 6px; color: #7b8da2; font-size: 10.5px; }
+.gg-quiz-opcoes { display: grid; gap: 5px; margin-top: 6px; }
+.gg-quiz-opcao { text-align: left; }
+.gg-quiz-opcao[data-estado="ok"] { border-color: rgba(52, 211, 153, .6); background: rgba(52, 211, 153, .12); color: #c9f7e4; }
+.gg-quiz-opcao[data-estado="erro"] { border-color: rgba(248, 113, 113, .55); background: rgba(248, 113, 113, .1); color: #fca5a5; }
+.gg-quiz-acoes { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+.gg-quiz-resposta { margin: 6px 0; padding: 7px 9px; border-radius: 8px; border: 1px solid var(--gg-line); background: rgba(16, 25, 36, .62); color: #fcd34d; font-size: 11.5px; line-height: 1.45; }
+.gg-quiz-feedback { margin: 6px 0 0; font-size: 11px; font-weight: 600; color: var(--gg-text2); }
+.gg-quiz-feedback[data-tom="ok"] { color: #8de8bd; }
+.gg-quiz-feedback[data-tom="erro"] { color: #fca5a5; }
 @media (prefers-reduced-motion: reduce) {
   .gg-panel, .gg-hud { animation: none; }
   .gg-wrap * { transition: none !important; }
@@ -665,12 +697,32 @@ function htmlIntro(aba, lang) {
 }
 function htmlMeta(lang) {
     const opcoesTier = TIERS_META.map((tier) => `<option value="${tier}">${tier}</option>`).join("");
+    const opcoesModo = MODOS_QUIZ.map((m) => `<option value="${m}">${escaparAtributo(tt(lang, m === "flashcard" ? "quiz.modo.flashcard" : "quiz.modo.multipla"))}</option>`).join("");
+    const opcoesCampo = [
+        `<option value="aleatoria">${escaparAtributo(tt(lang, "quiz.campo.aleatoria"))}</option>`,
+        ...CAMPOS_PISTA_QUIZ.map((c) => `<option value="${c}">${escaparAtributo(tt(lang, `meta.${c}`))}</option>`),
+    ].join("");
     return `<div class="gg-meta-busca">
   <input type="search" data-meta-busca placeholder="${escaparAtributo(tt(lang, "meta.buscaPlaceholder"))}" aria-label="${escaparAtributo(tt(lang, "meta.buscaAria"))}">
   <select data-meta-tier aria-label="${escaparAtributo(tt(lang, "meta.filtroTier"))}"><option value="todos">${escaparAtributo(tt(lang, "meta.todos"))}</option>${opcoesTier}</select>
   <span class="gg-meta-contagem" data-meta-contagem></span>
 </div>
-<div class="gg-meta-lista" data-meta-lista></div>`;
+<div class="gg-meta-lista" data-meta-lista></div>
+<div class="gg-cartao gg-quiz" data-quiz>
+  <div class="gg-cartao-cab">
+    <span class="gg-cartao-titulo">${escaparAtributo(tt(lang, "quiz.titulo"))}</span>
+    <span class="gg-selo" data-quiz-selo></span>
+  </div>
+  <p class="gg-nota-rodape">${escaparAtributo(tt(lang, "quiz.descricao"))}</p>
+  <div class="gg-quiz-controles">
+    <label>${escaparAtributo(tt(lang, "quiz.modo"))} <select data-quiz-modo>${opcoesModo}</select></label>
+    <label>${escaparAtributo(tt(lang, "quiz.campo"))} <select data-quiz-campo>${opcoesCampo}</select></label>
+    <button type="button" class="gg-botao gg-botao-mini gg-botao-destaque" data-quiz-acao="iniciar">${escaparAtributo(tt(lang, "quiz.iniciar"))}</button>
+  </div>
+  <div class="gg-quiz-placar" data-quiz-placar></div>
+  <div data-quiz-corpo></div>
+  <p class="gg-nota-rodape">${escaparAtributo(tt(lang, "quiz.atalhos"))}</p>
+</div>`;
 }
 function htmlExtrasAntes(aba, lang) {
     switch (aba) {
@@ -772,6 +824,7 @@ function htmlHud(lang) {
           <div class="gg-hud-l2" data-hud-l2>${escaparAtributo(linha2)}</div>
         </div>
       </div>
+      <div class="gg-pais-card" data-pais-card style="display:none"></div>
       <div class="gg-dica" data-dica style="display:none"></div>
       <div class="gg-evento" data-hud-evento data-tom="info" style="display:none"></div>
     </div>`;
@@ -875,6 +928,14 @@ export function criarUi(doc, acoes, configInicial) {
     let copiarTimer = null;
     let onbCartao = 0;
     let onbConcluido = false;
+    let quizModo = "multipla";
+    let quizCampo = "aleatoria";
+    let quizEstado = criarEstadoQuiz();
+    let quizPergunta = null;
+    let quizRespondida = null;
+    let quizRevelado = false;
+    let quizAvaliado = false;
+    let quizAcertou = null;
     function q(seletor) {
         return shadow.querySelector(seletor);
     }
@@ -989,6 +1050,172 @@ export function criarUi(doc, acoes, configInicial) {
         })
             .join("");
     }
+    function renderizarCardPais(estado, config, lang) {
+        const card = q("[data-pais-card]");
+        if (!card)
+            return;
+        const r = estado.resposta;
+        const pais = r && r.ok && r.pais ? paisMetaPorId(r.pais) : null;
+        const visivel = estado.ativo &&
+            !estado.morto &&
+            config.loc.hud &&
+            config.cfg.card !== false &&
+            pais !== null;
+        if (!visivel || !pais) {
+            card.style.display = "none";
+            card.innerHTML = "";
+            return;
+        }
+        const direcao = tt(lang, pais.direcao === "esquerda" ? "meta.esquerda" : "meta.direita");
+        const linha = (rotulo, valor) => `<div><b>${escaparAtributo(rotulo)}:</b> ${escaparAtributo(valor)}</div>`;
+        card.innerHTML = `<div class="gg-pais-cab"><span class="gg-pais-nome">${escaparAtributo(nomePaisMeta(pais, lang))}</span><span class="gg-pais-tier" data-tier="${pais.tier}">${pais.tier}</span><span class="gg-pais-cont">${escaparAtributo(textoMeta(pais.continente, lang))}</span></div>
+<div class="gg-pais-linhas">
+  ${linha(tt(lang, "meta.placas"), textoMeta(pais.placas, lang))}
+  ${linha(tt(lang, "meta.direcao"), direcao)}
+  ${linha(tt(lang, "meta.bollards"), textoMeta(pais.bollards, lang))}
+  <div class="gg-pais-dica"><b>${escaparAtributo(tt(lang, "meta.dica"))}:</b> ${escaparAtributo(textoMeta(pais.dica, lang))}</div>
+</div>`;
+        card.style.display = "flex";
+    }
+    function lerSelecaoQuiz() {
+        const modoEl = q("[data-quiz-modo]");
+        if (modoEl && MODOS_QUIZ.includes(modoEl.value))
+            quizModo = modoEl.value;
+        const campoEl = q("[data-quiz-campo]");
+        if (campoEl) {
+            const v = campoEl.value;
+            if (v === "aleatoria")
+                quizCampo = "aleatoria";
+            else if (CAMPOS_PISTA_QUIZ.includes(v))
+                quizCampo = v;
+        }
+    }
+    function renderizarQuiz(config) {
+        const corpo = q("[data-quiz-corpo]");
+        if (!corpo)
+            return;
+        const lang = langDe(config);
+        const modoEl = q("[data-quiz-modo]");
+        if (modoEl)
+            modoEl.value = quizModo;
+        const campoEl = q("[data-quiz-campo]");
+        if (campoEl)
+            campoEl.value = quizCampo;
+        const modoAtivo = quizPergunta?.modo ?? quizModo;
+        setTexto("[data-quiz-selo]", tt(lang, modoAtivo === "flashcard" ? "quiz.modo.flashcard" : "quiz.modo.multipla"));
+        setTexto("[data-quiz-placar]", tt(lang, "quiz.placar", {
+            acertos: quizEstado.acertos,
+            total: quizEstado.total,
+            sequencia: quizEstado.sequencia,
+            melhor: quizEstado.melhorSequencia,
+        }));
+        const pergunta = quizPergunta;
+        if (!pergunta) {
+            corpo.innerHTML = `<p class="gg-nota-rodape" data-quiz-vazio>${escaparAtributo(tt(lang, "quiz.vazio"))}</p>`;
+            return;
+        }
+        if (pergunta.modo === "flashcard") {
+            const partes = [
+                `<p class="gg-quiz-sub">${escaparAtributo(tt(lang, "quiz.perguntaFlash"))}</p>`,
+                `<div class="gg-quiz-enunciado">${escaparAtributo(pergunta.enunciado)}</div>`,
+            ];
+            if (!quizRevelado) {
+                partes.push(`<div class="gg-quiz-acoes"><button type="button" class="gg-botao gg-botao-mini gg-botao-destaque" data-quiz-acao="revelar">${escaparAtributo(tt(lang, "quiz.revelar"))}</button></div>`);
+            }
+            else {
+                partes.push(`<div class="gg-quiz-resposta">${escaparAtributo(pergunta.resposta)}</div>`);
+                if (!quizAvaliado) {
+                    partes.push(`<div class="gg-quiz-acoes"><button type="button" class="gg-botao gg-botao-mini" data-quiz-acao="acertei">${escaparAtributo(tt(lang, "quiz.acertei"))}</button><button type="button" class="gg-botao gg-botao-mini" data-quiz-acao="errei">${escaparAtributo(tt(lang, "quiz.errei"))}</button></div>`);
+                }
+                else {
+                    const ok = quizAcertou === true;
+                    partes.push(`<p class="gg-quiz-feedback" data-quiz-feedback data-tom="${ok ? "ok" : "erro"}">${escaparAtributo(tt(lang, ok ? "quiz.correto" : "quiz.errei"))}</p>`);
+                    partes.push(`<div class="gg-quiz-acoes"><button type="button" class="gg-botao gg-botao-mini gg-botao-destaque" data-quiz-acao="proxima">${escaparAtributo(tt(lang, "quiz.proxima"))}</button></div>`);
+                }
+            }
+            corpo.innerHTML = partes.join("");
+            return;
+        }
+        const partes = [
+            `<p class="gg-quiz-sub">${escaparAtributo(tt(lang, "quiz.pergunta"))}</p>`,
+            `<div class="gg-quiz-enunciado">${escaparAtributo(pergunta.enunciado)}</div>`,
+        ];
+        const opcoes = [];
+        for (let i = 0; i < pergunta.opcoes.length; i++) {
+            const texto = pergunta.opcoes[i] ?? "";
+            let estado = "";
+            if (quizRespondida !== null) {
+                if (i === pergunta.indiceCorreto)
+                    estado = "ok";
+                else if (i === quizRespondida)
+                    estado = "erro";
+            }
+            opcoes.push(`<button type="button" class="gg-botao gg-quiz-opcao" data-quiz-opcao="${i}"${estado ? ` data-estado="${estado}"` : ""}>${i + 1}. ${escaparAtributo(texto)}</button>`);
+        }
+        partes.push(`<div class="gg-quiz-opcoes">${opcoes.join("")}</div>`);
+        if (quizRespondida !== null) {
+            const ok = quizAcertou === true;
+            partes.push(`<p class="gg-quiz-feedback" data-quiz-feedback data-tom="${ok ? "ok" : "erro"}">${escaparAtributo(ok ? tt(lang, "quiz.correto") : tt(lang, "quiz.incorreto", { resposta: pergunta.resposta }))}</p>`);
+            partes.push(`<div class="gg-quiz-acoes"><button type="button" class="gg-botao gg-botao-mini gg-botao-destaque" data-quiz-acao="proxima">${escaparAtributo(tt(lang, "quiz.proxima"))}</button></div>`);
+        }
+        corpo.innerHTML = partes.join("");
+    }
+    function iniciarDesafioQuiz(config) {
+        lerSelecaoQuiz();
+        const lang = langDe(config);
+        const anterior = quizPergunta?.paisId ?? null;
+        let pais = sortearPaisQuiz(PAISES_META);
+        if (pais && anterior !== null && pais.id === anterior && PAISES_META.length > 1) {
+            pais = sortearPaisQuiz(PAISES_META.filter((p) => p.id !== anterior)) ?? pais;
+        }
+        quizRespondida = null;
+        quizRevelado = false;
+        quizAvaliado = false;
+        quizAcertou = null;
+        if (!pais) {
+            quizPergunta = null;
+        }
+        else {
+            const campo = quizCampo === "aleatoria" ? undefined : quizCampo;
+            quizPergunta = gerarPerguntaQuiz(pais, PAISES_META, lang, quizModo, Math.random, campo);
+        }
+        renderizarQuiz(config);
+    }
+    function responderQuiz(indice, config) {
+        const pergunta = quizPergunta;
+        if (!pergunta || pergunta.modo !== "multipla" || quizRespondida !== null)
+            return;
+        if (!Number.isInteger(indice) || indice < 0 || indice >= pergunta.opcoes.length)
+            return;
+        const ok = verificarRespostaQuiz(pergunta, indice);
+        quizEstado = atualizarPlacarQuiz(quizEstado, ok);
+        quizRespondida = indice;
+        quizAcertou = ok;
+        renderizarQuiz(config);
+    }
+    function avaliarFlashcardQuiz(acertou, config) {
+        const pergunta = quizPergunta;
+        if (!pergunta || pergunta.modo !== "flashcard" || !quizRevelado || quizAvaliado)
+            return;
+        quizEstado = atualizarPlacarQuiz(quizEstado, acertou);
+        quizAvaliado = true;
+        quizAcertou = acertou;
+        renderizarQuiz(config);
+    }
+    function traduzirQuizAtual(lang) {
+        const pergunta = quizPergunta;
+        if (!pergunta)
+            return;
+        const pais = paisMetaPorId(pergunta.paisId);
+        if (!pais)
+            return;
+        const campo = pergunta.campo === "nome" ? undefined : pergunta.campo;
+        quizPergunta = gerarPerguntaQuiz(pais, PAISES_META, lang, pergunta.modo, Math.random, campo);
+        quizRespondida = null;
+        quizRevelado = false;
+        quizAvaliado = false;
+        quizAcertou = null;
+    }
     function trocarIdiomaRender(lang) {
         if (capturando)
             cancelarCaptura();
@@ -996,6 +1223,7 @@ export function criarUi(doc, acoes, configInicial) {
         const configAnterior = ultimaConfig;
         const extrasAnteriores = ultimosExtras;
         const painelEstavaAberto = painelAberto;
+        traduzirQuizAtual(lang);
         wrap.innerHTML = htmlPainel(lang);
         idiomaRenderizado = lang;
         setDisplay("[data-painel]", painelEstavaAberto);
@@ -1006,8 +1234,11 @@ export function criarUi(doc, acoes, configInicial) {
         if (sel)
             sel.value = lang;
         renderizarMeta(configAnterior);
-        if (estadoAnterior)
+        renderizarQuiz(configAnterior);
+        if (estadoAnterior) {
             atualizarResumo(estadoAnterior, configAnterior, extrasAnteriores);
+            renderizarCardPais(estadoAnterior, configAnterior, lang);
+        }
         atualizarOnboarding(configAnterior, extrasAnteriores);
     }
     function desenharMapa(canvas, estado, config) {
@@ -1675,6 +1906,11 @@ export function criarUi(doc, acoes, configInicial) {
         }
         setTexto("[data-hud-l1]", "");
         setTexto("[data-hud-l2]", "");
+        const cardEl = q("[data-pais-card]");
+        if (cardEl) {
+            cardEl.style.display = "none";
+            cardEl.innerHTML = "";
+        }
         const dicaEl = q("[data-dica]");
         if (dicaEl) {
             dicaEl.style.display = "none";
@@ -1738,6 +1974,7 @@ export function criarUi(doc, acoes, configInicial) {
         }
         setTexto("[data-hud-l1]", linhas.linha1);
         setTexto("[data-hud-l2]", linhas.linha2);
+        renderizarCardPais(estado, config, lang);
         atualizarDicaHud(estado, config, extras);
         atualizarEventoHud(config, extras);
         atualizarCabecalhoPresets(estado, config, extras);
@@ -1839,6 +2076,17 @@ export function criarUi(doc, acoes, configInicial) {
         cancelarCaptura();
         acoes.capturarHotkey(id, tecla);
     }
+    function soltarFocoQuiz() {
+        const ativo = shadow.activeElement;
+        if (ativo && typeof ativo.blur === "function") {
+            try {
+                ativo.blur();
+            }
+            catch {
+                // sem foco para soltar
+            }
+        }
+    }
     function copiarCoordenada() {
         const r = ultimoEstado?.resposta;
         if (!r || !r.ok || r.lat === null || r.lng === null)
@@ -1928,6 +2176,31 @@ export function criarUi(doc, acoes, configInicial) {
             copiarCoordenada();
             return;
         }
+        const quizAcao = alvo.closest("[data-quiz-acao]")?.getAttribute("data-quiz-acao");
+        if (quizAcao) {
+            if (quizAcao === "iniciar" || quizAcao === "proxima")
+                iniciarDesafioQuiz(ultimaConfig);
+            else if (quizAcao === "revelar") {
+                if (quizPergunta?.modo === "flashcard" && !quizRevelado) {
+                    quizRevelado = true;
+                    renderizarQuiz(ultimaConfig);
+                }
+            }
+            else if (quizAcao === "acertei")
+                avaliarFlashcardQuiz(true, ultimaConfig);
+            else if (quizAcao === "errei")
+                avaliarFlashcardQuiz(false, ultimaConfig);
+            soltarFocoQuiz();
+            return;
+        }
+        const quizOpcao = alvo.closest("[data-quiz-opcao]")?.getAttribute("data-quiz-opcao");
+        if (quizOpcao !== null && quizOpcao !== undefined) {
+            const indice = Number(quizOpcao);
+            if (Number.isInteger(indice))
+                responderQuiz(indice, ultimaConfig);
+            soltarFocoQuiz();
+            return;
+        }
         const acao = alvo.closest("[data-acao]")?.getAttribute("data-acao");
         if (acao === "fechar") {
             acoes.fecharPainel();
@@ -1986,6 +2259,12 @@ export function criarUi(doc, acoes, configInicial) {
             renderizarMeta(ultimaConfig);
             return;
         }
+        if (alvo && (alvo.hasAttribute("data-quiz-modo") || alvo.hasAttribute("data-quiz-campo"))) {
+            lerSelecaoQuiz();
+            if (quizPergunta !== null)
+                iniciarDesafioQuiz(ultimaConfig);
+            return;
+        }
         const id = alvo?.getAttribute("data-controle");
         if (!id)
             return;
@@ -2015,8 +2294,58 @@ export function criarUi(doc, acoes, configInicial) {
         acoes.setConfig({ [id]: Number(alvo?.value) });
     };
     const aoTeclar = (evento) => {
-        if (capturando)
+        if (capturando) {
             tratarCaptura(evento);
+            return;
+        }
+        if (!painelAberto || abaAtiva !== "meta" || removido)
+            return;
+        const focado = shadow.activeElement;
+        const tagFoco = focado?.tagName?.toUpperCase?.() ?? "";
+        if (tagFoco === "INPUT" || tagFoco === "SELECT" || tagFoco === "TEXTAREA")
+            return;
+        const tecla = teclaDoEvento(evento);
+        if (tecla === null)
+            return;
+        const emControle = tagFoco === "BUTTON" || tagFoco === "A";
+        const pergunta = quizPergunta;
+        if (!pergunta) {
+            if (tecla === "ENTER" && !emControle) {
+                evento.preventDefault();
+                iniciarDesafioQuiz(ultimaConfig);
+            }
+            return;
+        }
+        if (pergunta.modo === "multipla") {
+            if (tecla === "1" || tecla === "2" || tecla === "3" || tecla === "4") {
+                evento.preventDefault();
+                evento.stopPropagation();
+                responderQuiz(Number(tecla) - 1, ultimaConfig);
+                return;
+            }
+            if (tecla === "ENTER" && !emControle && quizRespondida !== null) {
+                evento.preventDefault();
+                iniciarDesafioQuiz(ultimaConfig);
+            }
+            return;
+        }
+        if (emControle)
+            return;
+        if (tecla === "SPACE" && !quizRevelado) {
+            evento.preventDefault();
+            quizRevelado = true;
+            renderizarQuiz(ultimaConfig);
+            return;
+        }
+        if (quizRevelado && !quizAvaliado && (tecla === "1" || tecla === "2")) {
+            evento.preventDefault();
+            avaliarFlashcardQuiz(tecla === "1", ultimaConfig);
+            return;
+        }
+        if (tecla === "ENTER" && quizAvaliado) {
+            evento.preventDefault();
+            iniciarDesafioQuiz(ultimaConfig);
+        }
     };
     shadow.addEventListener("click", aoClicar);
     shadow.addEventListener("change", aoMudar);
@@ -2026,6 +2355,7 @@ export function criarUi(doc, acoes, configInicial) {
     abrirAba("locator");
     sincronizarControles(configInicial);
     renderizarMeta(configInicial);
+    renderizarQuiz(configInicial);
     return {
         host,
         atualizar,

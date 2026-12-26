@@ -49,13 +49,23 @@ import {
   TOOLTIPS_CONTROLES_DE,
 } from "../src/core/i18n-de.js";
 import {
+  CAMPOS_PISTA_QUIZ,
+  MODOS_QUIZ,
   PAISES_META,
   TIERS_META,
+  atualizarPlacarQuiz,
   buscarPaisesMeta,
+  criarEstadoQuiz,
+  gerarPerguntaQuiz,
   nomePaisMeta,
   normalizarBusca,
+  paisMetaPorId,
+  sortearPaisQuiz,
   textoMeta,
+  verificarRespostaQuiz,
+  type PaisMeta,
 } from "../src/core/tierlist.js";
+import { paisesPista } from "../src/core/pistas.js";
 
 const T0 = new Date("2026-12-16T12:00:00.000Z");
 const PANO = "8gzc_5BP-ACBDvCSGoGFkw";
@@ -216,9 +226,10 @@ test("HUD, contadores, cabecalho e diagnostico em EN mantem dados e traduzem rot
   assert.match(diagPt, /config efetiva:/);
 });
 
-test("tierlist: 42 paises com schema completo, tiers e busca PT/EN", () => {
+test("tierlist: 117 paises alinhados a pistas com schema completo, tiers e busca PT/EN", () => {
   assert.deepEqual([...TIERS_META], ["S", "A", "B", "C"]);
-  assert.equal(PAISES_META.length, 42);
+  const idsPistas = paisesPista().map((id) => id.toLowerCase());
+  assert.equal(PAISES_META.length, idsPistas.length);
   const ids = new Set<string>();
   for (const p of PAISES_META) {
     assert.match(p.id, /^[a-z]{2}$/);
@@ -231,6 +242,12 @@ test("tierlist: 42 paises com schema completo, tiers e busca PT/EN", () => {
       assert.ok(campo.en.trim().length > 0);
     }
   }
+  assert.deepEqual([...ids].sort(), [...idsPistas].sort(), "todos os paises de pistas.ts tem card");
+  assert.equal(paisMetaPorId("BR")?.id, "br");
+  assert.equal(paisMetaPorId("  jp ")?.id, "jp");
+  assert.equal(paisMetaPorId("ZZ"), null);
+  assert.equal(paisMetaPorId(""), null);
+  assert.equal(paisMetaPorId(null), null);
   assert.ok(ids.has("ee"), "Estonia (ee) presente");
   assert.ok(ids.has("br") && ids.has("jp") && ids.has("mn"));
 
@@ -256,4 +273,112 @@ test("tierlist: 42 paises com schema completo, tiers e busca PT/EN", () => {
   assert.ok(buscarPaisesMeta("mercosul").some((p) => p.id === "br"));
   assert.ok(buscarPaisesMeta("área codes").some((p) => p.id === "br"));
   assert.equal(buscarPaisesMeta("zzzzzzzz").length, 0);
+});
+
+test("quiz offline: multipla escolha e flashcard deterministicos, validacao e placar", () => {
+  assert.deepEqual([...MODOS_QUIZ], ["multipla", "flashcard"]);
+  assert.deepEqual([...CAMPOS_PISTA_QUIZ], ["dica", "paisagem", "placas", "bollards", "linhas"]);
+  const sequencia = (...valores: number[]): (() => number) => {
+    let i = 0;
+    return () => valores[i++ % valores.length] ?? 0;
+  };
+  const jp = paisMetaPorId("JP");
+  assert.ok(jp);
+  assert.equal(sortearPaisQuiz([], sequencia(0)), null);
+  assert.equal(sortearPaisQuiz(PAISES_META, sequencia(0))?.id, PAISES_META[0]?.id);
+  assert.equal(sortearPaisQuiz(PAISES_META, sequencia(0.999999))?.id, PAISES_META[PAISES_META.length - 1]?.id);
+  assert.equal(sortearPaisQuiz(PAISES_META, sequencia(0, 0, 0, 0.5))?.id, PAISES_META[0]?.id, "rng reinicia por chamada");
+
+  for (const lang of ["pt", "en", "es", "fr", "de"] as const) {
+    const pergunta = gerarPerguntaQuiz(jp, PAISES_META, lang, "flashcard");
+    assert.ok(pergunta);
+    assert.equal(pergunta.modo, "flashcard");
+    assert.equal(pergunta.enunciado, nomePaisMeta(jp, lang));
+    assert.equal(pergunta.resposta, textoMeta(jp.dica, lang));
+    assert.deepEqual(pergunta.opcoes, []);
+    assert.equal(pergunta.indiceCorreto, -1);
+    assert.equal(verificarRespostaQuiz(pergunta, 0), false);
+  }
+
+  const mc = gerarPerguntaQuiz(jp, PAISES_META, "en", "multipla", sequencia(0.42, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6), "placas");
+  assert.ok(mc);
+  assert.equal(mc.modo, "multipla");
+  assert.equal(mc.campo, "placas");
+  assert.equal(mc.enunciado, textoMeta(jp.placas, "en"));
+  assert.equal(mc.resposta, "Japan");
+  assert.equal(mc.opcoes.length, 4);
+  assert.equal(new Set(mc.opcoes).size, 4);
+  assert.ok(mc.opcoes.includes("Japan"));
+  assert.equal(mc.indiceCorreto >= 0 && mc.indiceCorreto < 4, true);
+  assert.equal(mc.opcoes[mc.indiceCorreto], "Japan");
+  assert.equal(verificarRespostaQuiz(mc, mc.indiceCorreto), true);
+  for (let i = 0; i < 4; i++) {
+    if (i !== mc.indiceCorreto) assert.equal(verificarRespostaQuiz(mc, i), false);
+  }
+  assert.equal(verificarRespostaQuiz(mc, -1), false);
+  assert.equal(verificarRespostaQuiz(mc, 4), false);
+  assert.equal(verificarRespostaQuiz(mc, 1.5), false);
+  assert.equal(verificarRespostaQuiz(null, 0), false);
+
+  const mcPadrao = gerarPerguntaQuiz(jp, PAISES_META, "pt", "multipla", sequencia(0.99, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5));
+  assert.ok(mcPadrao);
+  assert.ok((CAMPOS_PISTA_QUIZ as readonly string[]).includes(mcPadrao.campo));
+  const rngQuebrado = (() => {
+    throw new Error("boom");
+  }) as () => number;
+  assert.equal(sortearPaisQuiz(PAISES_META, rngQuebrado)?.id, PAISES_META[0]?.id, "rng com erro usa fallback");
+  const poucos: PaisMeta[] = [jp, paisMetaPorId("br")!, paisMetaPorId("us")!];
+  assert.equal(gerarPerguntaQuiz(jp, poucos, "en", "multipla", sequencia(0.5, 0.1, 0.2)), null, "menos de 3 distratores");
+  assert.ok(gerarPerguntaQuiz(jp, poucos, "en", "flashcard", sequencia(0.5)), "flashcard funciona com 1 pais");
+
+  let placar = criarEstadoQuiz();
+  assert.deepEqual(placar, { total: 0, acertos: 0, erros: 0, sequencia: 0, melhorSequencia: 0 });
+  placar = atualizarPlacarQuiz(placar, true);
+  placar = atualizarPlacarQuiz(placar, true);
+  assert.deepEqual(placar, { total: 2, acertos: 2, erros: 0, sequencia: 2, melhorSequencia: 2 });
+  placar = atualizarPlacarQuiz(placar, false);
+  assert.deepEqual(placar, { total: 3, acertos: 2, erros: 1, sequencia: 0, melhorSequencia: 2 });
+  placar = atualizarPlacarQuiz(placar, true);
+  assert.deepEqual(placar, { total: 4, acertos: 3, erros: 1, sequencia: 1, melhorSequencia: 2 });
+});
+
+test("quiz: chaves novas existem e sao traduzidas nos 5 idiomas", () => {
+  const chaves = [
+    "card.titulo",
+    "quiz.titulo",
+    "quiz.descricao",
+    "quiz.modo",
+    "quiz.modo.multipla",
+    "quiz.modo.flashcard",
+    "quiz.campo",
+    "quiz.campo.aleatoria",
+    "quiz.iniciar",
+    "quiz.revelar",
+    "quiz.acertei",
+    "quiz.errei",
+    "quiz.proxima",
+    "quiz.placar",
+    "quiz.vazio",
+    "quiz.pergunta",
+    "quiz.perguntaFlash",
+    "quiz.correto",
+    "quiz.incorreto",
+    "quiz.atalhos",
+  ] as const;
+  for (const lang of ["pt", "en", "es", "fr", "de"] as const) {
+    for (const chave of chaves) {
+      const texto = t(lang, chave, { resposta: "X", acertos: 1, total: 2, sequencia: 1, melhor: 1 });
+      assert.ok(texto.trim().length > 0, `${lang}.${chave} preenchido`);
+      assert.equal(texto.includes("{"), false, `${lang}.${chave} sem placeholder pendente`);
+    }
+  }
+  assert.equal(t("en", "quiz.incorreto", { resposta: "Japan" }), "Incorrect. Answer: Japan");
+  assert.equal(t("pt", "quiz.incorreto", { resposta: "Japão" }), "Incorreto. Resposta: Japão");
+  assert.equal(t("pt", "quiz.placar", { acertos: 2, total: 3, sequencia: 1, melhor: 2 }), "2/3 acertos · sequência 1 · melhor 2");
+  assert.equal(rotuloControleLang("cfg.card", "en", "Card do pais"), "Country card");
+  assert.ok(dicaControleLang("cfg.card", "es", "PT").length > 0);
+  assert.ok(dicaControleLang("cfg.card", "fr", "PT").length > 0);
+  assert.ok(dicaControleLang("cfg.card", "de", "PT").length > 0);
+  assert.ok(ROTULOS_CONTROLES_EN["cfg.card"]);
+  assert.ok(TOOLTIPS_CONTROLES_EN["cfg.card"]);
 });

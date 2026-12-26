@@ -344,7 +344,7 @@ test("hub: allow-list, validacao pura e patch de config estrito", () => {
     human: { on: true, perfil: "nmpz" },
     custom: { on: true, mode: "gg", chance: 100, cooldown_s: 5 },
     auto: { pin: true, submit: false, only_move: true, delay: 3000, jitter: 0 },
-    cfg: { lang: "en", streamer: true, injecao: false },
+    cfg: { lang: "en", streamer: true, injecao: false, card: false },
     lixo: 1,
   });
   assert.equal(ok.ok, true);
@@ -356,6 +356,7 @@ test("hub: allow-list, validacao pura e patch de config estrito", () => {
     assert.equal(ok.patch.auto?.delay, 3000);
     assert.equal(ok.patch.cfg?.lang, "en");
     assert.equal(ok.patch.cfg?.injecao, false);
+    assert.equal(ok.patch.cfg?.card, false);
   }
   assert.equal(validarPatchConfigHub({ preset: "outro" }).ok, false);
   assert.equal(validarPatchConfigHub({ play: "x" }).ok, false);
@@ -380,6 +381,9 @@ test("hub: allow-list, validacao pura e patch de config estrito", () => {
   assert.equal(validarPatchConfigHub({ cfg: { injecao: true } }).ok, true);
   assert.equal(validarPatchConfigHub({ cfg: { injecao: false } }).ok, true);
   assert.equal(validarPatchConfigHub({ cfg: { injecao: "false" } }).ok, false);
+  assert.equal(validarPatchConfigHub({ cfg: { card: true } }).ok, true);
+  assert.equal(validarPatchConfigHub({ cfg: { card: false } }).ok, true);
+  assert.equal(validarPatchConfigHub({ cfg: { card: "false" } }).ok, false);
   // Preset competitivo (opt-in) e modo de fila ranqueada aceitos pelo hub.
   const comp = validarPatchConfigHub({ preset: "competitive" });
   assert.equal(comp.ok, true);
@@ -421,6 +425,9 @@ test("hub: dashboard POST /api/hub executa acoes com token/rate limit e HTML tem
   assert.match(html, /id="hubEmote"/);
   assert.match(html, /data-hub-campo="injecao"/);
   assert.match(html, /injecao: val\("injecao"\) === true/);
+  assert.match(html, /data-hub-campo="card"/);
+  assert.match(html, /card: val\("card"\) === true/);
+  assert.match(html, /hubSet\("card", res\.card !== false\)/);
 
   assert.equal((await fetch(`${srv.url}api/hub`)).status, 405);
   const semToken = await fetch(`${srv.url}api/hub`, { method: "POST", headers: { "content-type": "application/json" }, body: '{"acao":"status"}' });
@@ -727,9 +734,10 @@ test("parse: expressoes de clique DOM, visibilidade e cfg streamer", () => {
     undefined,
     undefined,
     undefined,
-    { streamer: false, lang: "pt", injecao: false },
+    { streamer: false, lang: "pt", injecao: false, card: false },
   );
   assert.match(cfgInj, /"injecao":false/);
+  assert.match(cfgInj, /"card":false/);
   const semCfg = montarExpressaoAplicarConfigAuto({ pin: false, submit: false, only_move: true, delay: 400, jitter: 120 });
   assert.doesNotMatch(semCfg, /"cfg"/);
 });
@@ -748,6 +756,7 @@ test("cli host: flags novas de streamer, webhook, ponte, dashboard, snapshots e 
   assert.equal(padrao.args.snapshots, false);
   assert.equal(padrao.args.dataDir, "data");
   assert.equal(padrao.args.injecao, true);
+  assert.equal(padrao.args.card, true);
 
   const cheio = parseArgsHost([
     "--streamer",
@@ -768,17 +777,22 @@ test("cli host: flags novas de streamer, webhook, ponte, dashboard, snapshots e 
   assert.equal(cheio.args.snapshots, true);
   assert.equal(cheio.args.dataDir, "data-teste");
 
-  const desliga = parseArgsHost(["--streamer", "--no-streamer", "--snapshots", "--no-snapshots", "--no-injecao", "--injecao"]);
+  const desliga = parseArgsHost(["--streamer", "--no-streamer", "--snapshots", "--no-snapshots", "--no-injecao", "--injecao", "--no-card", "--card"]);
   assert.equal(desliga.ok, true);
   if (desliga.ok) {
     assert.equal(desliga.args.streamer, false);
     assert.equal(desliga.args.snapshots, false);
     assert.equal(desliga.args.injecao, true, "ultima flag vence");
+    assert.equal(desliga.args.card, true, "ultima flag vence");
   }
   const semInjecao = parseArgsHost(["--no-injecao"]);
   assert.equal(semInjecao.ok, true);
   if (semInjecao.ok) assert.equal(semInjecao.args.injecao, false);
+  const semCard = parseArgsHost(["--no-card"]);
+  assert.equal(semCard.ok, true);
+  if (semCard.ok) assert.equal(semCard.args.card, false);
   assert.match(USO_HOST, /--injecao \/ --no-injecao/);
+  assert.match(USO_HOST, /--card \/ --no-card/);
   const erros: string[][] = [
     ["--webhook-url", "ftp://x"],
     ["--webhook-url"],

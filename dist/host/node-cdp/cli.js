@@ -20,6 +20,7 @@ export const USO_HOST = `Uso: node dist/host/node-cdp/cli.js [opcoes]
   --once                     encerra apos entregar 1 pano resolvido
   --hooks / --no-hooks       hooks de main world no boot (WS/fetch/XHR; default: ligado)
   --injecao / --no-injecao   injecao profunda: hooks/WS/maps/Fetch/ws-send (default: ligado)
+  --card / --no-card         card do pais no HUD: tier/pistas do pais resolvido (default: ligado)
   --fetch-intercept / --no-fetch-intercept  observa fetch/XHR nos hooks e via Fetch.enable CDP (default: ligado)
   --fetch-block-telemetry / --no-fetch-block-telemetry  bloqueia telemetria/analytics no Fetch.enable (default: desligado)
   --fetch-block-scripts / --no-fetch-block-scripts  bloqueia scripts de tracker/anuncio no Fetch.enable (default: desligado)
@@ -114,6 +115,7 @@ export function parseArgsHost(argv) {
         once: false,
         hooks: true,
         injecao: true,
+        card: true,
         fetchIntercept: true,
         fetchBlockTelemetry: false,
         fetchBlockScripts: false,
@@ -211,6 +213,14 @@ export function parseArgsHost(argv) {
         }
         if (arg === "--no-injecao") {
             args.injecao = false;
+            continue;
+        }
+        if (arg === "--card") {
+            args.card = true;
+            continue;
+        }
+        if (arg === "--no-card") {
+            args.card = false;
             continue;
         }
         if (arg === "--fetch-intercept") {
@@ -924,6 +934,7 @@ async function main() {
         once: args.once,
         hooks: args.hooks,
         injecao: args.injecao,
+        card: args.card,
         fetchIntercept: args.fetchIntercept,
         fetchBlockTelemetry: args.fetchBlockTelemetry,
         fetchBlockScripts: args.fetchBlockScripts,

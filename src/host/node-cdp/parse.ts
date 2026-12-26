@@ -704,6 +704,7 @@ export interface ConfigCfgHost {
   streamer?: boolean;
   lang?: Idioma;
   injecao?: boolean;
+  card?: boolean;
 }
 
 /** Expressão que fixa as configs AUTO/HUMAN/PLAY/CUSTOM/CFG efetivas no Core após cada injeção e devolve a config efetiva. */

@@ -206,7 +206,7 @@ export const TEXTOS_DE = {
   "intro.custom.titulo": "Chat-Emojis",
   "intro.custom.descricao": "Reagiert während der Partie auf Emojis des Gegners. In Legit aus.",
   "intro.meta.titulo": "Meta: Länder und Hinweise",
-  "intro.meta.descricao": "S/A/B/C-Tier-Liste mit Kennzeichen, Fahrseite, Landschaft, Pollern und Fahrbahnlinien; lokale Suche auf Portugiesisch und Englisch.",
+  "intro.meta.descricao": "S/A/B/C-Tier-Liste mit Kennzeichen, Fahrseite, Landschaft, Pollern und Fahrbahnlinien; lokale Suche auf Portugiesisch und Englisch; Offline-Quiz.",
   "intro.diag.titulo": "Diagnose",
   "intro.diag.descricao": "Versionen, Core-Zustand, Logs, Selektor-Inspektion und Verlauf.",
   "intro.cfg.titulo": "Einstellungen",
@@ -238,6 +238,28 @@ export const TEXTOS_DE = {
   "meta.direita": "Rechts",
   "meta.esquerda": "Links",
   "meta.filtroTier": "Nach Tier filtern",
+
+  // länderkarte + offline quiz
+  "card.titulo": "Länderkarte",
+  "quiz.titulo": "Offline-Quiz",
+  "quiz.descricao": "Teste die Länder der Tier-Liste ohne Netzwerk; der Punktestand bleibt nur im Speicher.",
+  "quiz.modo": "Modus",
+  "quiz.modo.multipla": "Multiple Choice",
+  "quiz.modo.flashcard": "Flashcard",
+  "quiz.campo": "Hinweis",
+  "quiz.campo.aleatoria": "Zufällig",
+  "quiz.iniciar": "Neue Runde",
+  "quiz.revelar": "Antwort zeigen",
+  "quiz.acertei": "Richtig",
+  "quiz.errei": "Falsch",
+  "quiz.proxima": "Weiter",
+  "quiz.placar": "{acertos}/{total} richtig · Serie {sequencia} · Beste {melhor}",
+  "quiz.vazio": "Klicke auf Neue Runde, um zu starten.",
+  "quiz.pergunta": "Welches Land passt zu diesem Hinweis?",
+  "quiz.perguntaFlash": "Wie lautet der goldene Hinweis für dieses Land?",
+  "quiz.correto": "Richtig!",
+  "quiz.incorreto": "Falsch. Antwort: {resposta}",
+  "quiz.atalhos": "Tastenkürzel: 1–4 antworten bei Multiple Choice; Enter weiter; Leertaste zeigt die Flashcard-Antwort.",
 
   // presets
   "preset.legit.subtitulo": "Normales Spiel",
@@ -334,6 +356,7 @@ export const ROTULOS_CONTROLES_DE: Readonly<Record<string, string>> = {
   "cfg.stealth": "Ausnahmen unterdrücken",
   "cfg.streamer": "Streamer-Modus",
   "cfg.injecao": "Tiefe Injektion",
+  "cfg.card": "Länderkarte",
   "cfg.reset": "Einstellungen zurücksetzen",
 };
 
@@ -402,6 +425,7 @@ export const TOOLTIPS_CONTROLES_DE: Readonly<Record<string, string>> = {
   "cfg.stealth": "Schreibt Core-Logs nicht in die Konsole, wenn aktiviert.",
   "cfg.streamer": "Streamer-Modus: blendet HUD und Panel aus und leert den Bildschirm fürs Streaming (Host nutzt --streamer).",
   "cfg.injecao": "Tiefe Injektion: Main-World-Hooks des Hosts (WS/fetch/XHR/maps), Fetch.enable und WS-Versand; deaktiviert behält Overlay, Auto-Pin und keyless-Auflösung ohne Hooks (Host nutzt --no-injecao).",
+  "cfg.card": "Länderkarte im HUD: zeigt Tier, Kontinent, Kennzeichen, Fahrseite, Poller und goldenen Hinweis des aufgelösten Landes; im Streamer-Modus ausgeblendet.",
   "cfg.reset": "Setzt alle Einstellungen auf die Standardwerte zurück und speichert in localStorage.",
 };
 

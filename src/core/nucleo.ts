@@ -139,6 +139,8 @@ export interface ConfigCfg {
   streamer: boolean;
   /** Injecao profunda no host (hooks/WS/maps/Fetch/ws-send); default true. */
   injecao: boolean;
+  /** Card do pais no HUD (tier/pistas do pais resolvido); default true. */
+  card: boolean;
   /** Idioma do painel/HUD/diagnostico (`pt` canonico ou `en`). */
   lang?: Idioma;
 }
@@ -225,6 +227,7 @@ export const CONFIG_PADRAO: ConfigCore = {
     stealth: true,
     streamer: false,
     injecao: true,
+    card: true,
     lang: "pt",
   },
 };
@@ -243,7 +246,7 @@ export function clonarConfig(config: ConfigCore): ConfigCore {
 }
 
 // ---------------------------------------------------------------------------
-// Catálogo dos 59 controles (55 editáveis + 4 botões), 8 abas
+// Catálogo dos 60 controles (56 editáveis + 4 botões), 8 abas
 // ---------------------------------------------------------------------------
 
 export type TipoControle = "toggle" | "dropdown" | "slider" | "keybind" | "button";
@@ -334,6 +337,7 @@ export const CONTROLES: readonly EspecificacaoControle[] = [
   { id: "cfg.stealth", aba: "cfg", tipo: "toggle", rotulo: "Suprimir excecao", padrao: true },
   { id: "cfg.streamer", aba: "cfg", tipo: "toggle", rotulo: "Modo streamer", padrao: false, nota: "limpa HUD/painel da tela" },
   { id: "cfg.injecao", aba: "cfg", tipo: "toggle", rotulo: "Injecao profunda", padrao: true, nota: "hooks/WS/maps/Fetch no jogo" },
+  { id: "cfg.card", aba: "cfg", tipo: "toggle", rotulo: "Card do pais", padrao: true, nota: "HUD com tier e pistas do pais" },
   { id: "cfg.reset", aba: "cfg", tipo: "button", rotulo: "Resetar preferencias" },
 ];
 
@@ -369,7 +373,7 @@ export const NOTAS_ABA: Record<AbaCore, string> = {
   custom: "emojis no chat da partida: espelhar o oponente, mandar GG ou aleatorio; nunca durante pressa/emergencia",
   meta: "dados locais de estudo (sem rede); tiers S/A/B/C sao referencia rapida, nao regra absoluta",
   diag: "4 versoes medidas; asar sha256; export JSONL do historico",
-  cfg: "preferencias em localStorage gg_core_cfg_v1; RShift painel, F9 kill; streamer limpa HUD/painel; injecao profunda opcional",
+  cfg: "preferencias em localStorage gg_core_cfg_v1; RShift painel, F9 kill; streamer limpa HUD/painel; card do pais e injecao profunda opcionais",
 };
 
 // ---------------------------------------------------------------------------
@@ -584,6 +588,7 @@ export function lerControle(config: ConfigCore, id: string): unknown {
     case "cfg.stealth": return config.cfg.stealth;
     case "cfg.streamer": return config.cfg.streamer;
     case "cfg.injecao": return config.cfg.injecao !== false;
+    case "cfg.card": return config.cfg.card !== false;
     case "cfg.lang": return config.cfg.lang ?? "pt";
     default: return undefined;
   }
@@ -710,6 +715,7 @@ function aplicarValor(cfg: ConfigCore, id: string, valor: unknown): boolean {
     case "cfg.stealth": { const b = booleano(valor); if (b === null) return false; cfg.cfg.stealth = b; return true; }
     case "cfg.streamer": { const b = booleano(valor); if (b === null) return false; cfg.cfg.streamer = b; return true; }
     case "cfg.injecao": { const b = booleano(valor); if (b === null) return false; cfg.cfg.injecao = b; return true; }
+    case "cfg.card": { const b = booleano(valor); if (b === null) return false; cfg.cfg.card = b; return true; }
     case "cfg.lang": { const l = normalizarIdioma(valor); if (l === null) return false; cfg.cfg.lang = l; return true; }
     default: return false;
   }
@@ -1803,6 +1809,7 @@ export function aplicarPreset(config: ConfigCore, id: string): ConfigCore {
       stealth: config.cfg.stealth,
       streamer: config.cfg.streamer,
       injecao: config.cfg.injecao !== false,
+      card: config.cfg.card !== false,
       lang: config.cfg.lang ?? "pt",
     },
   });
@@ -1891,7 +1898,7 @@ export function controleEhBasico(id: string): boolean {
   return CONTROLES_BASICOS.includes(id);
 }
 
-/** Tooltip de cada um dos 59 controles (55 editáveis + 4 botões). */
+/** Tooltip de cada um dos 60 controles (56 editáveis + 4 botões). */
 export const TOOLTIPS_CONTROLES: Readonly<Record<string, string>> = {
   "loc.on": "Resolve automaticamente o panoId da rodada pela rota keyless (F3 liga/desliga).",
   "loc.source": "Fonte da resolução: keyless-rpc é a única fonte de rede (GetMetadata sem API key); manual e cache são indicadores locais.",
@@ -1951,6 +1958,7 @@ export const TOOLTIPS_CONTROLES: Readonly<Record<string, string>> = {
   "cfg.stealth": "Não escreve logs do Core no console quando ligado.",
   "cfg.streamer": "Modo streamer: esconde HUD e painel e limpa a tela para transmissão (host usa --streamer).",
   "cfg.injecao": "Injeção profunda: hooks de main world (WS/fetch/XHR/maps), Fetch.enable e envio WS do host; desligada mantém overlay, auto-pin e resolução keyless sem hooks (host usa --no-injecao).",
+  "cfg.card": "Card do país no HUD: mostra tier, continente, placas, direção, bollards e dica de ouro do país resolvido; oculto no modo streamer.",
   "cfg.reset": "Volta todas as preferências aos padrões e salva no localStorage.",
 };
 

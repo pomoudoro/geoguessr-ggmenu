@@ -503,9 +503,9 @@ test("expressao de injecao opcional: hook com binding valida booleano e avisa o 
     undefined,
     undefined,
     undefined,
-    { streamer: false, lang: "pt", injecao: false },
+    { streamer: false, lang: "pt", injecao: false, card: false },
   );
-  assert.match(cfg, /cfg: \{"streamer":false,"lang":"pt","injecao":false\}/);
+  assert.match(cfg, /cfg: \{"streamer":false,"lang":"pt","injecao":false,"card":false\}/);
 });
 
 test("parseArgsHost: --lang aceita os 5 idiomas", () => {

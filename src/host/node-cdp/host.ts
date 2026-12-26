@@ -326,6 +326,8 @@ export interface OpcoesHost {
    * isolado (overlay/auto-pin/resolucao keyless) sem hooks.
    */
   injecao?: boolean;
+  /** Card do pais no HUD (cfg.card) via hub/CLI: default true. */
+  card?: boolean;
   /** Observa fetch/XHR nos hooks e via `Fetch.enable` no CDP: default true. */
   fetchIntercept?: boolean;
   /** Bloqueia endpoints de telemetria/analytics via `Fetch.failRequest` (default false). */
@@ -683,6 +685,7 @@ class HostSteam {
   #autoplayConfig: ConfigAutoplay;
   #emojiConfig: ConfigEmojiHost;
   #streamerAtivo: boolean;
+  #cardAtivo: boolean;
   #lang: Idioma;
   readonly #webhookUrl: string | null;
   readonly #bridgePorta: number;
@@ -933,6 +936,7 @@ class HostSteam {
     const pid = typeof opcoes.playerId === "string" ? opcoes.playerId.trim() : "";
     this.#playerId = pid !== "" ? pid : null;
     this.#streamerAtivo = opcoes.streamer === true;
+    this.#cardAtivo = opcoes.card !== false;
     this.#lang = normalizarIdioma(opcoes.lang) ?? "pt";
     const wurl = typeof opcoes.webhookUrl === "string" ? opcoes.webhookUrl.trim() : "";
     this.#webhookUrl = wurl !== "" && urlWebhookValida(wurl) ? wurl : null;
@@ -1413,7 +1417,7 @@ class HostSteam {
       this.#humanConfig ?? undefined,
       this.#autoplayConfig,
       this.#customConfigHost(),
-      { streamer: this.#streamerAtivo, lang: this.#lang, injecao: this.#injecaoAtiva },
+      { streamer: this.#streamerAtivo, lang: this.#lang, injecao: this.#injecaoAtiva, card: this.#cardAtivo },
     );
   }
 
@@ -6266,6 +6270,7 @@ class HostSteam {
       streamer: this.#streamerAtivo,
       lang: this.#lang,
       injecao: this.#injecaoAtiva,
+      card: this.#cardAtivo,
       legit: { legit: play.legit, legit_mode: play.legit_mode, legit_cada: play.legit_cada },
       config: {
         auto: { ...this.#autoConfig },
@@ -6312,6 +6317,7 @@ class HostSteam {
     let humanConfig: ConfigHumanHost | null = this.#humanConfig === null ? null : { ...this.#humanConfig };
     let emoji: ConfigEmojiHost = { ...this.#emojiConfig };
     let streamer = this.#streamerAtivo;
+    let card = this.#cardAtivo;
     let lang: Idioma = this.#lang;
     let playBase: ConfigAutoplay = { ...this.#autoplayConfig };
 
@@ -6413,6 +6419,7 @@ class HostSteam {
     if (patch.cfg !== undefined) {
       if (patch.cfg.lang !== undefined) lang = patch.cfg.lang;
       if (patch.cfg.streamer !== undefined) streamer = patch.cfg.streamer;
+      if (patch.cfg.card !== undefined) card = patch.cfg.card;
     }
 
     const playAntes = this.#autoplayConfig.on;
@@ -6423,6 +6430,7 @@ class HostSteam {
     this.#humanConfig = humanConfig;
     this.#emojiConfig = emoji;
     this.#streamerAtivo = streamer;
+    this.#cardAtivo = card;
     this.#lang = lang;
     this.#autoplayConfig = playProximo;
 
@@ -6628,6 +6636,7 @@ class HostSteam {
       legit: this.#autoplayConfig.legit,
       lang: this.#lang,
       injecao: this.#injecaoAtiva,
+      card: this.#cardAtivo,
     });
     return this.#statusHub();
   }
@@ -6644,6 +6653,7 @@ class HostSteam {
         sessao: this.#sessaoHumana?.snapshot(new Date()) ?? null,
         streamer: this.#streamerAtivo,
         injecao: this.#injecaoAtiva,
+        card: this.#cardAtivo,
       };
     }
     if (acao === "pausar" || acao === "retomar") {
@@ -6882,6 +6892,7 @@ class HostSteam {
       durationMs: this.#durationMs,
       connectTimeoutMs: this.#connectTimeoutMs,
       streamer: this.#streamerAtivo,
+      card: this.#cardAtivo,
       snapshots: this.#snapshotsAtivo,
       dashboardPort: this.#dashboardPorta,
       bridgePort: this.#bridgePorta,

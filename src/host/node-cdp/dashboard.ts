@@ -564,6 +564,7 @@ export function gerarDashboardHtml(dados: DadosDashboard): string {
           <label class="inline"><input type="checkbox" data-hub-campo="emojiOn"> Emojis</label>
           <label class="inline"><input type="checkbox" data-hub-campo="streamer"> Streamer</label>
           <label class="inline"><input type="checkbox" data-hub-campo="injecao"> Injeção profunda</label>
+          <label class="inline"><input type="checkbox" data-hub-campo="card"> Card do país</label>
         </div>
         <div class="hub-acoes" style="margin-top:9px">
           <button type="button" id="hubAplicar">Aplicar config</button>
@@ -880,6 +881,7 @@ function hubPreencher(res) {
     hubSet("emojiOn", custom.on === true);
     hubSet("streamer", res.streamer === true);
     hubSet("injecao", res.injecao !== false);
+    hubSet("card", res.card !== false);
     hubSet("lang", res.lang || "pt");
   }
   var logs = res.logs || [];
@@ -994,7 +996,7 @@ function hubInit() {
         pausa_longa_apos: num("humanPausaLongaApos", 5)
       },
       custom: { on: val("emojiOn") === true },
-      cfg: { lang: val("lang"), streamer: val("streamer") === true, injecao: val("injecao") === true }
+      cfg: { lang: val("lang"), streamer: val("streamer") === true, injecao: val("injecao") === true, card: val("card") === true }
     };
     try {
       var res = await hub("config", extra);
@@ -1146,6 +1148,7 @@ export interface PatchCfgHub {
   lang?: Idioma;
   streamer?: boolean;
   injecao?: boolean;
+  card?: boolean;
 }
 
 export interface PatchConfigHub {
@@ -1283,6 +1286,7 @@ export function validarPatchConfigHub(dados: Record<string, unknown>): { ok: tru
       lerEnumerado(o, "lang", ["pt", "en", "es", "fr", "de"], g),
       lerBooleano(o, "streamer", g),
       lerBooleano(o, "injecao", g),
+      lerBooleano(o, "card", g),
     ]);
     if (erro !== null) return { ok: false, motivo: `cfg.${erro}` };
     patch.cfg = g as PatchCfgHub;

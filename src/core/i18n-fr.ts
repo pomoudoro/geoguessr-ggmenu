@@ -206,7 +206,7 @@ export const TEXTOS_FR = {
   "intro.custom.titulo": "Emojis du chat",
   "intro.custom.descricao": "Réagit aux emojis de l'adversaire pendant la partie. Désactivé en Legit.",
   "intro.meta.titulo": "Meta : pays et indices",
-  "intro.meta.descricao": "Tier list S/A/B/C avec plaques, sens de conduite, paysage, bollards et lignes de route ; recherche locale en portugais et anglais.",
+  "intro.meta.descricao": "Tier list S/A/B/C avec plaques, sens de conduite, paysage, bollards et lignes de route ; recherche locale en portugais et anglais ; quiz hors ligne.",
   "intro.diag.titulo": "Diagnostic",
   "intro.diag.descricao": "Versions, état du Core, logs, inspection des sélecteurs et historique.",
   "intro.cfg.titulo": "Réglages",
@@ -238,6 +238,28 @@ export const TEXTOS_FR = {
   "meta.direita": "Droite",
   "meta.esquerda": "Gauche",
   "meta.filtroTier": "Filtrer par tier",
+
+  // carte du pays + quiz hors ligne
+  "card.titulo": "Carte du pays",
+  "quiz.titulo": "Quiz hors ligne",
+  "quiz.descricao": "Testez les pays de la tier list sans réseau ; le score reste en mémoire uniquement.",
+  "quiz.modo": "Mode",
+  "quiz.modo.multipla": "Choix multiple",
+  "quiz.modo.flashcard": "Flashcard",
+  "quiz.campo": "Indice",
+  "quiz.campo.aleatoria": "Aléatoire",
+  "quiz.iniciar": "Nouveau défi",
+  "quiz.revelar": "Révéler la réponse",
+  "quiz.acertei": "Trouvé",
+  "quiz.errei": "Raté",
+  "quiz.proxima": "Suivant",
+  "quiz.placar": "{acertos}/{total} bons · série {sequencia} · record {melhor}",
+  "quiz.vazio": "Cliquez sur Nouveau défi pour commencer.",
+  "quiz.pergunta": "Quel pays correspond à cet indice ?",
+  "quiz.perguntaFlash": "Quel est l'indice clé de ce pays ?",
+  "quiz.correto": "Correct !",
+  "quiz.incorreto": "Incorrect. Réponse : {resposta}",
+  "quiz.atalhos": "Raccourcis : 1–4 répondent en choix multiple ; Entrée avance ; Espace révèle en flashcard.",
 
   // presets
   "preset.legit.subtitulo": "Jeu normal",
@@ -334,6 +356,7 @@ export const ROTULOS_CONTROLES_FR: Readonly<Record<string, string>> = {
   "cfg.stealth": "Supprimer les exceptions",
   "cfg.streamer": "Mode streamer",
   "cfg.injecao": "Injection profonde",
+  "cfg.card": "Carte du pays",
   "cfg.reset": "Réinitialiser les préférences",
 };
 
@@ -402,6 +425,7 @@ export const TOOLTIPS_CONTROLES_FR: Readonly<Record<string, string>> = {
   "cfg.stealth": "N'écrit pas les logs du Core dans la console lorsqu'il est activé.",
   "cfg.streamer": "Mode streamer : masque HUD et panneau et nettoie l'écran pour le streaming (le host utilise --streamer).",
   "cfg.injecao": "Injection profonde : hooks main world de l'hôte (WS/fetch/XHR/maps), Fetch.enable et envoi WS ; désactivée garde overlay, auto-pin et résolution keyless sans hooks (le host utilise --no-injecao).",
+  "cfg.card": "Carte du pays dans le HUD : affiche tier, continent, plaques, sens de conduite, bollards et indice clé du pays résolu ; masquée en mode streamer.",
   "cfg.reset": "Restaure toutes les préférences par défaut et enregistre dans localStorage.",
 };
 

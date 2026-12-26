@@ -308,8 +308,8 @@ const TEXTOS = {
     ],
     "intro.meta.titulo": ["Meta: países e pistas", "Meta: countries and clues"],
     "intro.meta.descricao": [
-        "Tier list S/A/B/C com placas, direção, paisagem, bollards e linhas de estrada; busca local em português e inglês.",
-        "S/A/B/C tier list with plates, driving side, landscape, bollards and road lines; local search in Portuguese and English.",
+        "Tier list S/A/B/C com placas, direção, paisagem, bollards e linhas de estrada; busca local em português e inglês; quiz offline.",
+        "S/A/B/C tier list with plates, driving side, landscape, bollards and road lines; local search in Portuguese and English; offline quiz.",
     ],
     "intro.diag.titulo": ["Diagnóstico", "Diagnostics"],
     "intro.diag.descricao": [
@@ -373,6 +373,36 @@ const TEXTOS = {
     "meta.direita": ["Direita", "Right"],
     "meta.esquerda": ["Esquerda", "Left"],
     "meta.filtroTier": ["Filtrar por tier", "Filter by tier"],
+    // card do pais + quiz offline
+    "card.titulo": ["Card do país", "Country card"],
+    "quiz.titulo": ["Quiz offline", "Offline quiz"],
+    "quiz.descricao": [
+        "Teste os países da tier list sem rede; o placar fica só na memória.",
+        "Test the tier-list countries offline; the score stays in memory only.",
+    ],
+    "quiz.modo": ["Modo", "Mode"],
+    "quiz.modo.multipla": ["Múltipla escolha", "Multiple choice"],
+    "quiz.modo.flashcard": ["Flashcard", "Flashcard"],
+    "quiz.campo": ["Pista", "Clue"],
+    "quiz.campo.aleatoria": ["Aleatória", "Random"],
+    "quiz.iniciar": ["Novo desafio", "New quiz"],
+    "quiz.revelar": ["Revelar resposta", "Reveal answer"],
+    "quiz.acertei": ["Acertei", "Got it"],
+    "quiz.errei": ["Errei", "Missed"],
+    "quiz.proxima": ["Próxima", "Next"],
+    "quiz.placar": [
+        "{acertos}/{total} acertos · sequência {sequencia} · melhor {melhor}",
+        "{acertos}/{total} correct · streak {sequencia} · best {melhor}",
+    ],
+    "quiz.vazio": ["Clique em Novo desafio para começar.", "Click New quiz to start."],
+    "quiz.pergunta": ["Qual país combina com esta pista?", "Which country matches this clue?"],
+    "quiz.perguntaFlash": ["Qual é a dica de ouro deste país?", "What is the key clue for this country?"],
+    "quiz.correto": ["Correto!", "Correct!"],
+    "quiz.incorreto": ["Incorreto. Resposta: {resposta}", "Incorrect. Answer: {resposta}"],
+    "quiz.atalhos": [
+        "Atalhos: 1–4 respondem na múltipla escolha; Enter avança; Espaço revela no flashcard.",
+        "Shortcuts: 1–4 answer in multiple choice; Enter advances; Space reveals in flashcard.",
+    ],
     // presets
     "preset.legit.subtitulo": ["Jogo normal", "Normal play"],
     "preset.legit.descricao": [
@@ -457,7 +487,7 @@ export function t(lang, chave, vars) {
 // ---------------------------------------------------------------------------
 // Catalogos traduzidos (controles, tooltips, opcoes, presets)
 // ---------------------------------------------------------------------------
-/** Rotulo EN de cada um dos 58 controles (PT canonico continua em CONTROLES). */
+/** Rotulo EN de cada um dos 60 controles (PT canonico continua em CONTROLES). */
 export const ROTULOS_CONTROLES_EN = {
     "loc.on": "Resolve pano",
     "loc.source": "Source",
@@ -517,13 +547,14 @@ export const ROTULOS_CONTROLES_EN = {
     "cfg.stealth": "Suppress exceptions",
     "cfg.streamer": "Streamer mode",
     "cfg.injecao": "Deep injection",
+    "cfg.card": "Country card",
     "cfg.reset": "Reset preferences",
 };
 /** Detalhe (linha de apoio) EN por controle. */
 export const DETALHES_CONTROLES_EN = {
     "auto.submit": "clicks GUESS automatically",
 };
-/** Tooltip EN de cada um dos 59 controles. */
+/** Tooltip EN de cada um dos 60 controles. */
 export const TOOLTIPS_CONTROLES_EN = {
     "loc.on": "Automatically resolves the round panoId through the keyless route (F3 toggles).",
     "loc.source": "Resolution source: keyless-rpc is the only network source (GetMetadata without API key); manual and cache are local indicators.",
@@ -583,6 +614,7 @@ export const TOOLTIPS_CONTROLES_EN = {
     "cfg.stealth": "Does not write Core logs to the console when on.",
     "cfg.streamer": "Streamer mode: hides HUD and panel and clears the screen for streaming (host uses --streamer).",
     "cfg.injecao": "Deep injection: host main-world hooks (WS/fetch/XHR/maps), Fetch.enable and WS send; when off keeps overlay, auto-pin and keyless resolution without hooks (host uses --no-injecao).",
+    "cfg.card": "Country card in the HUD: shows tier, continent, plates, driving side, bollards and key clue for the resolved country; hidden in streamer mode.",
     "cfg.reset": "Restores all preferences to defaults and saves to localStorage.",
 };
 /** Rotulos EN das opcoes de dropdown. */

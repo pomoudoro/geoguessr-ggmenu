@@ -126,7 +126,7 @@ function estadoComRespostaOk(): EstadoCore {
   return reduzirResposta(estado, resposta);
 }
 
-test("CONTROLES: 59 ids únicos, 55 editáveis + 4 botões, 9 abas", () => {
+test("CONTROLES: 60 ids únicos, 56 editáveis + 4 botões, 9 abas", () => {
   const esperados = [
     "loc.on", "loc.source", "loc.cache", "loc.ttl", "loc.confirm", "loc.hud", "loc.decimals", "loc.country",
     "map.marker", "map.line", "map.dist", "map.zoom", "map.style",
@@ -138,14 +138,14 @@ test("CONTROLES: 59 ids únicos, 55 editáveis + 4 botões, 9 abas", () => {
     "play.legit", "play.legit_mode", "play.legit_cada",
     "custom.on", "custom.mode", "custom.chance", "custom.cooldown_s",
     "diag.frames", "diag.export", "diag.sel", "diag.version",
-    "cfg.hotkey", "cfg.kill", "cfg.stealth", "cfg.streamer", "cfg.injecao", "cfg.reset",
+    "cfg.hotkey", "cfg.kill", "cfg.stealth", "cfg.streamer", "cfg.injecao", "cfg.card", "cfg.reset",
   ];
   assert.deepEqual([...IDS_CONTROLES], esperados);
-  assert.equal(CONTROLES.length, 59);
-  assert.equal(new Set(IDS_CONTROLES).size, 59);
-  assert.equal(CONTROLES_EDITAVEIS.length, 55);
+  assert.equal(CONTROLES.length, 60);
+  assert.equal(new Set(IDS_CONTROLES).size, 60);
+  assert.equal(CONTROLES_EDITAVEIS.length, 56);
   assert.equal(CONTROLES_BOTOES.length, 4);
-  assert.equal(CONTROLES_EDITAVEIS.filter((c) => c.tipo !== "button").length, 55);
+  assert.equal(CONTROLES_EDITAVEIS.filter((c) => c.tipo !== "button").length, 56);
   assert.deepEqual(
     CONTROLES_BOTOES.map((c) => c.id),
     ["diag.export", "diag.sel", "diag.version", "cfg.reset"],
@@ -166,11 +166,11 @@ test("CONTROLES: 59 ids únicos, 55 editáveis + 4 botões, 9 abas", () => {
       porAba("diag"),
       porAba("cfg"),
     ],
-    [8, 5, 5, 18, 9, 4, 4, 6],
+    [8, 5, 5, 18, 9, 4, 4, 7],
   );
 });
 
-test("defaults dos 59 controles batem com menu.json", () => {
+test("defaults dos 60 controles batem com menu.json", () => {
   assert.deepEqual(CONFIG_PADRAO, {
     loc: { on: true, source: "keyless-rpc", cache: true, ttl: 24, confirm: true, hud: true, decimals: 5, country: true },
     map: { marker: true, line: true, dist: true, zoom: 3, style: "crosshair" },
@@ -208,7 +208,7 @@ test("defaults dos 59 controles batem com menu.json", () => {
     },
     custom: { on: false, mode: "espelhar", chance: 50, cooldown_s: 20 },
     diag: { frames: false },
-    cfg: { hotkey: "RSHIFT", kill: "F9", stealth: true, streamer: false, lang: "pt", injecao: true },
+    cfg: { hotkey: "RSHIFT", kill: "F9", stealth: true, streamer: false, lang: "pt", injecao: true, card: true },
   });
   for (const c of CONTROLES) {
     if (c.tipo === "button") {
@@ -256,6 +256,21 @@ test("cfg.injecao: default true, patch valida booleano, preset/clone preservam",
   assert.equal(aplicarPreset(desligada, "autoplay-solo").cfg.injecao, false);
   assert.equal(clonarConfig(desligada).cfg.injecao, false);
   assert.equal(lerControle(desligada, "cfg.injecao"), false);
+});
+
+test("cfg.card: default true, patch valida booleano, preset/clone preservam", () => {
+  assert.equal(CONFIG_PADRAO.cfg.card, true);
+  assert.equal(aplicarPatch(CONFIG_PADRAO, { "cfg.card": false }).cfg.card, false);
+  assert.equal(aplicarPatch(CONFIG_PADRAO, { cfg: { card: false } }).cfg.card, false);
+  assert.equal(aplicarPatch(CONFIG_PADRAO, { cfg: { card: "nao" } }).cfg.card, true);
+  assert.equal(aplicarPatch(CONFIG_PADRAO, { cfg: { card: 0 } }).cfg.card, true);
+  const semCard = aplicarPatch(CONFIG_PADRAO, { cfg: { card: false } });
+  assert.equal(aplicarPreset(semCard, "legit").cfg.card, false);
+  assert.equal(aplicarPreset(semCard, "autoplay-solo").cfg.card, false);
+  assert.equal(clonarConfig(semCard).cfg.card, false);
+  assert.equal(lerControle(semCard, "cfg.card"), false);
+  assert.equal(spec("cfg.card").aba, "cfg");
+  assert.equal(spec("cfg.card").tipo, "toggle");
 });
 
 test("custom: patch valida modo, chance e cooldown; streamer toggle", () => {
@@ -1110,11 +1125,11 @@ test("BLOCOS_PAINEL, tooltips, Enviar palpite e dica do HUD", () => {
 
   assert.equal(DICA_MS, 10_000);
   assert.equal(
-    textoDicaHud({ cfg: { hotkey: "RSHIFT", kill: "F9", stealth: true, streamer: false, injecao: true } }),
+    textoDicaHud({ cfg: { hotkey: "RSHIFT", kill: "F9", stealth: true, streamer: false, injecao: true, card: true } }),
     "RShift painel · F7 pausa · F9 desliga",
   );
   assert.equal(
-    textoDicaHud({ cfg: { hotkey: "F8", kill: "F10", stealth: true, streamer: false, injecao: true } }),
+    textoDicaHud({ cfg: { hotkey: "F8", kill: "F10", stealth: true, streamer: false, injecao: true, card: true } }),
     "F8 painel · F7 pausa · F10 desliga",
   );
   const storage = new MemoryStorageCore();
@@ -1649,6 +1664,332 @@ test("ui: evento HUD aparece, deduplica por seq, esconde no timer e respeita str
     ui.atualizar(estado, config, { eventoHud: { texto: "seq zero", tom: "ok" }, eventoHudSeq: 0 });
     assert.equal(evento.textContent, "novo evento");
 
+    ui.remover();
+  } finally {
+    globalThis.setTimeout = setTimeoutOriginal;
+    globalThis.clearTimeout = clearTimeoutOriginal;
+  }
+});
+
+interface FakeElUi {
+  tag: string;
+  textContent: string;
+  innerHTML: string;
+  value: string;
+  checked: boolean;
+  disabled: boolean;
+  scrollTop: number;
+  style: Record<string, string>;
+  dataset: Record<string, string>;
+  attributes: Map<string, string>;
+  classList: { add(c: string): void; remove(c: string): void; toggle(c: string, f?: boolean): void; contains(c: string): boolean };
+  setAttribute(k: string, v: string): void;
+  getAttribute(k: string): string | null;
+  hasAttribute(k: string): boolean;
+  appendChild(c: FakeElUi): FakeElUi;
+  remove(): void;
+  addEventListener(): void;
+  removeEventListener(): void;
+  querySelector(): null;
+  querySelectorAll(): never[];
+  getContext(): null;
+  blur(): void;
+  focus(): void;
+  attachShadow?: () => unknown;
+}
+
+function montarFakeUi(seletores: string[]) {
+  const criarEl = (tag: string): FakeElUi => {
+    const classes = new Set<string>();
+    return {
+      tag,
+      textContent: "",
+      innerHTML: "",
+      value: "",
+      checked: false,
+      disabled: false,
+      scrollTop: 0,
+      style: {},
+      dataset: {},
+      attributes: new Map<string, string>(),
+      classList: {
+        add: (c) => void classes.add(c),
+        remove: (c) => void classes.delete(c),
+        toggle: (c, f?: boolean) => {
+          const ligar = f === undefined ? !classes.has(c) : f;
+          if (ligar) classes.add(c);
+          else classes.delete(c);
+        },
+        contains: (c) => classes.has(c),
+      },
+      setAttribute(k, v) {
+        this.attributes.set(k, String(v));
+      },
+      getAttribute(k) {
+        return this.attributes.get(k) ?? null;
+      },
+      hasAttribute(k) {
+        return this.attributes.has(k);
+      },
+      appendChild(c) {
+        return c;
+      },
+      remove() {},
+      addEventListener() {},
+      removeEventListener() {},
+      querySelector() {
+        return null;
+      },
+      querySelectorAll() {
+        return [];
+      },
+      getContext() {
+        return null;
+      },
+      blur() {},
+      focus() {},
+    };
+  };
+  const elementos = new Map<string, FakeElUi>();
+  for (const sel of seletores) elementos.set(sel, criarEl("div"));
+  const shadowListeners: Record<string, (e: Event) => void> = {};
+  const docListeners: Record<string, (e: Event) => void> = {};
+  const shadow = {
+    activeElement: null as FakeElUi | null,
+    appendChild(): void {},
+    addEventListener(tipo: string, cb: (e: Event) => void): void {
+      shadowListeners[tipo] = cb;
+    },
+    removeEventListener(tipo: string): void {
+      delete shadowListeners[tipo];
+    },
+    querySelector(sel: string): FakeElUi | null {
+      return elementos.get(sel) ?? null;
+    },
+    querySelectorAll(): never[] {
+      return [];
+    },
+  };
+  const doc = {
+    body: { appendChild(): void {} },
+    documentElement: {},
+    createElement: (tag: string): FakeElUi => {
+      const el = criarEl(tag);
+      if (tag === "div") el.attachShadow = () => shadow;
+      return el;
+    },
+    addEventListener(tipo: string, cb: (e: Event) => void): void {
+      docListeners[tipo] = cb;
+    },
+    removeEventListener(tipo: string): void {
+      delete docListeners[tipo];
+    },
+    defaultView: null,
+  };
+  const acoes: AcoesUi = {
+    setConfig(): void {},
+    exportarLog(): void {},
+    inspecionarSeletores(): void {},
+    mostrarVersao(): void {},
+    resetarConfig(): void {},
+    fecharPainel(): void {},
+    kill(): void {},
+    capturarHotkey(): void {},
+    aplicarPreset(): void {},
+    alternarPausa(): void {},
+    copiarDiagnostico(): void {},
+    dicaExibida(): void {},
+  };
+  return {
+    doc,
+    elementos,
+    shadowListeners,
+    docListeners,
+    acoes,
+    criar: () => criarUi(doc as unknown as Document, acoes, CONFIG_PADRAO),
+  };
+}
+
+function alvoFake(mapa: Record<string, string>) {
+  return {
+    closest(sel: string): { getAttribute(k: string): string | null } | null {
+      const m = /^\[([a-z0-9-]+)\]$/.exec(sel);
+      if (!m) return null;
+      const attr = m[1]!;
+      if (!(attr in mapa)) return null;
+      const valor = mapa[attr]!;
+      return { getAttribute: (k: string) => (k === attr ? valor : null) };
+    },
+  };
+}
+
+test("ui: card do pais segue pais resolvido, cfg.card, kill e streamer", () => {
+  const fake = montarFakeUi([
+    "[data-hud]",
+    "[data-hud-l1]",
+    "[data-hud-l2]",
+    "[data-dica]",
+    "[data-hud-evento]",
+    "[data-pais-card]",
+  ]);
+  const timers: Array<{ limpo: boolean }> = [];
+  const setTimeoutOriginal = globalThis.setTimeout;
+  const clearTimeoutOriginal = globalThis.clearTimeout;
+  globalThis.setTimeout = ((cb: () => void, ms?: number) => {
+    const t = { cb, ms: typeof ms === "number" ? ms : 0, limpo: false };
+    timers.push(t);
+    return t as unknown as ReturnType<typeof setTimeout>;
+  }) as typeof setTimeout;
+  globalThis.clearTimeout = ((t: { limpo?: boolean } | undefined) => {
+    if (t) t.limpo = true;
+  }) as typeof clearTimeout;
+  try {
+    const ui = fake.criar();
+    const card = fake.elementos.get("[data-pais-card]")!;
+    const estado = estadoComRespostaOk();
+    assert.equal(estado.resposta?.pais, "BR");
+    ui.atualizar(estado, CONFIG_PADRAO);
+    assert.equal(card.style.display, "flex");
+    assert.match(card.innerHTML, /Brasil/);
+    assert.match(card.innerHTML, /data-tier="S"/);
+    assert.match(card.innerHTML, /Mercosul/);
+    assert.match(card.innerHTML, /Dica de ouro/);
+
+    const semCard = aplicarPatch(CONFIG_PADRAO, { "cfg.card": false });
+    ui.atualizar(estado, semCard);
+    assert.equal(card.style.display, "none");
+    assert.equal(card.innerHTML, "");
+
+    ui.atualizar(estado, CONFIG_PADRAO);
+    assert.equal(card.style.display, "flex");
+
+    const morto = aplicarKill(estado);
+    ui.atualizar(morto, CONFIG_PADRAO);
+    assert.equal(card.style.display, "none");
+    assert.equal(card.innerHTML, "");
+
+    const en = aplicarPatch(CONFIG_PADRAO, { cfg: { lang: "en" } });
+    ui.atualizar(estado, en);
+    assert.equal(card.style.display, "flex");
+    assert.match(card.innerHTML, /Brazil/);
+    assert.match(card.innerHTML, /South America/);
+    assert.match(card.innerHTML, /Key clue/);
+
+    const streamer = aplicarPatch(CONFIG_PADRAO, { "cfg.streamer": true });
+    ui.atualizar(estado, streamer);
+    assert.equal(card.style.display, "none");
+    assert.equal(card.innerHTML, "");
+
+    let desconhecido = criarEstado(T0);
+    const pano = sanitizarPano({ panoId: PANO, rodada: 1, total: 5, modo: "move" }, T0);
+    assert.ok(pano);
+    desconhecido = reduzirPano(desconhecido, pano, true);
+    desconhecido = reduzirResposta(
+      desconhecido,
+      sanitizarResposta({ ok: true, lat: 1, lng: 2, fonte: "keyless-rpc", pais: "ZZ" }, T0),
+    );
+    ui.atualizar(desconhecido, CONFIG_PADRAO);
+    assert.equal(card.style.display, "none");
+    assert.equal(card.innerHTML, "");
+    ui.remover();
+  } finally {
+    globalThis.setTimeout = setTimeoutOriginal;
+    globalThis.clearTimeout = clearTimeoutOriginal;
+  }
+});
+
+test("ui: quiz offline na aba META sorteia, responde, pontua, revela flashcard e traduz", () => {
+  const fake = montarFakeUi([
+    "[data-hud]",
+    "[data-hud-l1]",
+    "[data-hud-l2]",
+    "[data-dica]",
+    "[data-hud-evento]",
+    "[data-pais-card]",
+    "[data-quiz-corpo]",
+    "[data-quiz-modo]",
+    "[data-quiz-campo]",
+    "[data-quiz-selo]",
+    "[data-quiz-placar]",
+  ]);
+  const timers: Array<{ limpo: boolean }> = [];
+  const setTimeoutOriginal = globalThis.setTimeout;
+  const clearTimeoutOriginal = globalThis.clearTimeout;
+  globalThis.setTimeout = ((cb: () => void, ms?: number) => {
+    const t = { cb, ms: typeof ms === "number" ? ms : 0, limpo: false };
+    timers.push(t);
+    return t as unknown as ReturnType<typeof setTimeout>;
+  }) as typeof setTimeout;
+  globalThis.clearTimeout = ((t: { limpo?: boolean } | undefined) => {
+    if (t) t.limpo = true;
+  }) as typeof clearTimeout;
+  try {
+    const ui = fake.criar();
+    const corpo = fake.elementos.get("[data-quiz-corpo]")!;
+    const modoEl = fake.elementos.get("[data-quiz-modo]")!;
+    const campoEl = fake.elementos.get("[data-quiz-campo]")!;
+    const selo = fake.elementos.get("[data-quiz-selo]")!;
+    const placar = fake.elementos.get("[data-quiz-placar]")!;
+    const clicar = fake.shadowListeners.click!;
+    const mudar = fake.shadowListeners.change!;
+    const teclar = fake.docListeners.keydown!;
+    const evento = (key: string) => ({ key, code: "", preventDefault() {}, stopPropagation() {} }) as unknown as Event;
+
+    assert.match(corpo.innerHTML, /Novo desafio/);
+    assert.equal(selo.textContent, "Múltipla escolha");
+    assert.match(placar.textContent, /0\/0 acertos/);
+
+    ui.atualizar(criarEstado(T0), CONFIG_PADRAO);
+    ui.abrir();
+    ui.abrirAba("meta");
+    clicar({ target: alvoFake({ "data-quiz-acao": "iniciar" }) } as unknown as Event);
+    assert.equal((corpo.innerHTML.match(/data-quiz-opcao=/g) ?? []).length, 4);
+    assert.match(corpo.innerHTML, /Qual país combina com esta pista\?/);
+    assert.match(placar.textContent, /0\/0 acertos/);
+
+    teclar(evento("1"));
+    const acertou = corpo.innerHTML.includes('data-tom="ok"');
+    assert.match(corpo.innerHTML, /data-quiz-feedback/);
+    assert.match(placar.textContent, acertou ? /^1\/1 acertos/ : /^0\/1 acertos/);
+    const placarDepois = placar.textContent;
+    teclar(evento("3"));
+    assert.equal(placar.textContent, placarDepois, "segunda resposta e ignorada");
+    clicar({ target: alvoFake({ "data-quiz-opcao": "0" }) } as unknown as Event);
+    assert.equal(placar.textContent, placarDepois, "clique repetido e ignorado");
+    teclar(evento("Enter"));
+    assert.equal(corpo.innerHTML.includes("data-quiz-feedback"), false, "Enter avanca");
+    assert.equal((corpo.innerHTML.match(/data-quiz-opcao=/g) ?? []).length, 4);
+    assert.match(placar.textContent, /\/1 acertos/);
+
+    modoEl.value = "flashcard";
+    campoEl.value = "aleatoria";
+    mudar({
+      target: {
+        hasAttribute: (a: string) => a === "data-quiz-modo",
+        value: "flashcard",
+      },
+    } as unknown as Event);
+    assert.equal(selo.textContent, "Flashcard");
+    assert.match(corpo.innerHTML, /Qual é a dica de ouro deste país\?/);
+    assert.match(corpo.innerHTML, /Revelar resposta/);
+    assert.equal(corpo.innerHTML.includes("data-quiz-opcao="), false);
+
+    teclar(evento(" "));
+    assert.match(corpo.innerHTML, /Acertei/);
+    assert.match(corpo.innerHTML, /Errei/);
+    const totalAntes = Number(/(\d+)\/1 acertos/.exec(placar.textContent)?.[1] ?? "0");
+    teclar(evento("1"));
+    assert.match(corpo.innerHTML, /Próxima/);
+    const totalDepois = Number(/(\d+)\/\d+ acertos/.exec(placar.textContent)?.[1] ?? "0");
+    assert.equal(totalDepois, totalAntes + 1);
+    assert.match(placar.textContent, /\/2 acertos/);
+    teclar(evento("Enter"));
+    assert.match(corpo.innerHTML, /Revelar resposta/);
+
+    ui.atualizar(criarEstado(T0), aplicarPatch(CONFIG_PADRAO, { cfg: { lang: "en" } }));
+    assert.equal(selo.textContent, "Flashcard");
+    assert.match(corpo.innerHTML, /What is the key clue for this country\?/);
+    assert.match(corpo.innerHTML, /Reveal answer/);
     ui.remover();
   } finally {
     globalThis.setTimeout = setTimeoutOriginal;
