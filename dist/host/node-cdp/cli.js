@@ -8,6 +8,7 @@ import { iniciarHost } from "./host.js";
 import { FETCH_HOLD_TIMEOUT_MAX_MS, FETCH_HOLD_TIMEOUT_MIN_MS, FETCH_HOLD_TIMEOUT_PADRAO_MS, padraoBloqueioValido, urlPermitidaFetch, } from "./fetch-intercept.js";
 import { ONDE_CHROME_PADRAO, ONDE_PORTA_PADRAO, ONDE_TIMEOUT_PADRAO_MS } from "./onde.js";
 import { URL_CONFIG_REMOTA_PADRAO } from "./remote-config.js";
+import { normalizarConfigScreencast } from "./screencast.js";
 export const USO_HOST = `Uso: node dist/host/node-cdp/cli.js [opcoes]
   --port <n>                 porta CDP (default 9222)
   --core <path>              bundle do Core (default dist/core/core.js)
@@ -86,6 +87,12 @@ export const USO_HOST = `Uso: node dist/host/node-cdp/cli.js [opcoes]
   --ia / --no-ia             modelo local GeoCLIP no pano; exige pacote instalado (default: desligado)
   --ia-timeout-ms <n>        timeout da inferencia IA por pano em ms, 1000..300000 (default 120000)
   --geoclip-dir <dir>        diretorio do pacote GeoCLIP (default <data-dir>/pacotes/geoclip)
+  --screencast / --no-screencast  screencast opcional do CDP como fonte de frames OCR/IA (default: desligado)
+  --screencast-every-nth <n> envia 1 a cada N frames do screencast, 1..60 (default 10)
+  --screencast-quality <n>   qualidade JPEG do screencast, 1..100 (default 70)
+  --screencast-max-width <n> largura maxima do screencast, 320..1920 (default 1280)
+  --screencast-max-height <n> altura maxima do screencast, 240..1080 (default 720)
+  --screencast-max-idade-ms <n> idade maxima do frame para reutilizar, 150..5000 (default 1000)
   --help                     mostra esta ajuda`;
 function inteiro(texto, minimo, maximo) {
     if (!/^\d+$/.test(texto))
@@ -174,6 +181,8 @@ export function parseArgsHost(argv) {
         ocrTimeoutMs: 20_000,
         iaTimeoutMs: 120_000,
         geoclipDir: null,
+        screencast: false,
+        screencastConfig: normalizarConfigScreencast(),
         help: false,
     };
     let i = 0;
@@ -394,6 +403,14 @@ export function parseArgsHost(argv) {
         }
         if (arg === "--no-ia") {
             args.ia = false;
+            continue;
+        }
+        if (arg === "--screencast") {
+            args.screencast = true;
+            continue;
+        }
+        if (arg === "--no-screencast") {
+            args.screencast = false;
             continue;
         }
         const valor = i < argv.length ? (argv[i] ?? "") : null;
@@ -769,6 +786,56 @@ export function parseArgsHost(argv) {
                 args.geoclipDir = v.trim();
                 break;
             }
+            case "--screencast-every-nth": {
+                const v = pegar();
+                if (v === null)
+                    return { ok: false, erro: "faltou valor para --screencast-every-nth" };
+                const n = inteiro(v, 1, 60);
+                if (n === null)
+                    return { ok: false, erro: `--screencast-every-nth invalido: ${v}` };
+                args.screencastConfig = normalizarConfigScreencast({ ...args.screencastConfig, everyNthFrame: n });
+                break;
+            }
+            case "--screencast-quality": {
+                const v = pegar();
+                if (v === null)
+                    return { ok: false, erro: "faltou valor para --screencast-quality" };
+                const n = inteiro(v, 1, 100);
+                if (n === null)
+                    return { ok: false, erro: `--screencast-quality invalido: ${v}` };
+                args.screencastConfig = normalizarConfigScreencast({ ...args.screencastConfig, qualidade: n });
+                break;
+            }
+            case "--screencast-max-width": {
+                const v = pegar();
+                if (v === null)
+                    return { ok: false, erro: "faltou valor para --screencast-max-width" };
+                const n = inteiro(v, 320, 1920);
+                if (n === null)
+                    return { ok: false, erro: `--screencast-max-width invalido: ${v}` };
+                args.screencastConfig = normalizarConfigScreencast({ ...args.screencastConfig, maxWidth: n });
+                break;
+            }
+            case "--screencast-max-height": {
+                const v = pegar();
+                if (v === null)
+                    return { ok: false, erro: "faltou valor para --screencast-max-height" };
+                const n = inteiro(v, 240, 1080);
+                if (n === null)
+                    return { ok: false, erro: `--screencast-max-height invalido: ${v}` };
+                args.screencastConfig = normalizarConfigScreencast({ ...args.screencastConfig, maxHeight: n });
+                break;
+            }
+            case "--screencast-max-idade-ms": {
+                const v = pegar();
+                if (v === null)
+                    return { ok: false, erro: "faltou valor para --screencast-max-idade-ms" };
+                const n = inteiro(v, 150, 5000);
+                if (n === null)
+                    return { ok: false, erro: `--screencast-max-idade-ms invalido: ${v}` };
+                args.screencastConfig = normalizarConfigScreencast({ ...args.screencastConfig, maxIdadeMs: n });
+                break;
+            }
             case "--data-dir": {
                 const v = pegar();
                 if (v === null)
@@ -924,6 +991,8 @@ async function main() {
         ocrTimeoutMs: args.ocrTimeoutMs,
         iaTimeoutMs: args.iaTimeoutMs,
         geoclipDir: args.geoclipDir ?? undefined,
+        screencast: args.screencast,
+        screencastConfig: args.screencastConfig,
         raizPacote: fileURLToPath(new URL("../../../", import.meta.url)),
         sinal: ctrl.signal,
     });

@@ -576,3 +576,223 @@ test("extension/dist/main-hook: ws-send valida frame, envia pela ultima WS abert
   }
   assert.equal(acks().length, antes);
 });
+
+test("extension/dist: paridade dos clones (main-hook + bridge) em URL, DOM, recurso, WS, fetch e ws-send", async () => {
+  const CANAL = "gg-ext-v1";
+  const hosts = [
+    { hostname: "openguessr.com", href: "https://openguessr.com/game/123" },
+    { hostname: "www.worldguessr.com", href: "https://www.worldguessr.com/" },
+    { hostname: "freeguessr.com", href: "https://freeguessr.com/play" },
+    { hostname: "guesswhereyouare.com", href: "https://guesswhereyouare.com/game" },
+    { hostname: "guesswhereyouare.info", href: "https://guesswhereyouare.info/game" },
+    { hostname: "geotastic.net", href: "https://geotastic.net/" },
+  ];
+  const panoId = (s: string): string => s.padEnd(22, "A").slice(0, 22);
+
+  for (const [indice, alvo] of hosts.entries()) {
+    const idUrl = panoId(`clone${indice}url`);
+    const idDom = panoId(`clone${indice}dom`);
+    const idRes = panoId(`clone${indice}res`);
+    const idDom2 = panoId(`clone${indice}dom2`);
+    const idWs = panoId(`clone${indice}ws`);
+    const idFetch = panoId(`clone${indice}fetch`);
+
+    const handlers = new Map<string, Array<(ev: unknown) => void>>();
+    const mensagens: Array<Record<string, unknown>> = [];
+    const panos: Array<Record<string, unknown>> = [];
+    const resolvidos: unknown[] = [];
+    const gameStates: string[] = [];
+    const hud: Array<{ texto: string; tom: string }> = [];
+    const timers = new Map<number, () => void>();
+    let seqTimer = 1;
+
+    class FakeWS {
+      static CONNECTING = 0;
+      static OPEN = 1;
+      static CLOSING = 2;
+      static CLOSED = 3;
+      readonly url: string;
+      readonly listeners = new Map<string, Array<(ev: unknown) => void>>();
+      readonly enviados: unknown[] = [];
+      readyState: number | undefined = undefined;
+      constructor(url: string | URL) {
+        this.url = String(url);
+      }
+      addEventListener(tipo: string, cb: (ev: unknown) => void): void {
+        const arr = this.listeners.get(tipo) ?? [];
+        arr.push(cb);
+        this.listeners.set(tipo, arr);
+      }
+      send(dados: unknown): void {
+        this.enviados.push(dados);
+      }
+      close(): void {}
+      emitir(tipo: string, ev: unknown): void {
+        for (const cb of this.listeners.get(tipo) ?? []) cb(ev);
+      }
+    }
+
+    const elemento = (url: string): Record<string, unknown> => ({
+      nodeType: 1,
+      tagName: "IFRAME",
+      getAttribute: (nome: string): string | null => (nome === "src" ? url : null),
+    });
+    const elDom = elemento(`https://cdn.${alvo.hostname}/streetview?panoid=${idDom}`);
+    const elDom2 = elemento(`https://cdn.${alvo.hostname}/streetview?panoid=${idDom2}`);
+    const elDom3 = elemento(`https://cdn.${alvo.hostname}/streetview?panoid=${idDom2}`);
+    let moCallback: ((mutacoes: unknown[]) => void) | null = null;
+    class FakeMO {
+      constructor(cb: (mutacoes: unknown[]) => void) {
+        moCallback = cb;
+      }
+      observe(): void {}
+      disconnect(): void {}
+    }
+
+    const href = `${alvo.href}${alvo.href.includes("?") ? "&" : "?"}panoid=${idUrl}`;
+    const win: Record<string, unknown> = {
+      location: { hostname: alvo.hostname, href },
+      document: {
+        documentElement: { dataset: {} as Record<string, string> },
+        querySelectorAll: (): unknown[] => [elDom],
+        addEventListener(): void {},
+      },
+      performance: {
+        getEntriesByType: (): Array<{ name: string }> => [
+          { name: `https://cdn.${alvo.hostname}/streetview?panoid=${idRes}` },
+        ],
+      },
+      setInterval: (): number => 0,
+      URL,
+      URLSearchParams,
+      TextEncoder,
+      WebSocket: FakeWS,
+      MutationObserver: FakeMO,
+      fetch: async (): Promise<Response> =>
+        new Response(JSON.stringify({ game: { panorama: { panoId: idFetch } } }), {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        }),
+      addEventListener(tipo: string, cb: (ev: unknown) => void): void {
+        const lista = handlers.get(tipo) ?? [];
+        lista.push(cb);
+        handlers.set(tipo, lista);
+      },
+      postMessage(msg: Record<string, unknown>): void {
+        if (msg !== null && typeof msg === "object") mensagens.push(msg);
+        for (const cb of handlers.get("message") ?? []) cb({ source: win, data: msg });
+      },
+    };
+
+    const estadoCore: Record<string, unknown> = {
+      ativo: true,
+      morto: false,
+      pano: null,
+      resposta: null,
+      contadores: {},
+    };
+    const sandbox: Record<string, unknown> = {
+      window: win,
+      location: win.location,
+      document: win.document,
+      URL,
+      URLSearchParams,
+      TextEncoder,
+      chrome: {
+        runtime: {
+          connect: () => ({
+            onMessage: { addListener(): void {} },
+            onDisconnect: { addListener(): void {} },
+            postMessage(msg: unknown): void {
+              resolvidos.push(msg);
+            },
+          }),
+        },
+      },
+      __GG_CORE__: {
+        versao: "teste",
+        entregarPano(entrada: Record<string, unknown>): void {
+          panos.push(entrada);
+          estadoCore.pano = { panoId: entrada.panoId };
+        },
+        entregarResposta(): void {},
+        entregarGameState(frame: unknown): void {
+          if (typeof frame === "string") gameStates.push(frame);
+        },
+        entregarEventoHud(entrada: { texto: string; tom: string }): void {
+          hud.push(entrada);
+        },
+        estado: () => estadoCore,
+      },
+      setTimeout: (cb: () => void, ms?: number): number => {
+        const id = seqTimer++;
+        timers.set(id, cb);
+        void ms;
+        return id;
+      },
+      clearTimeout: (id: number): void => {
+        timers.delete(id);
+      },
+      console,
+    };
+    sandbox.globalThis = sandbox;
+    // Listener do teste antes dos scripts para capturar tambem o "pronto".
+    (win.addEventListener as (tipo: string, cb: (ev: unknown) => void) => void)("message", (ev: unknown) => {
+      const dados = (ev as { data?: Record<string, unknown> }).data;
+      if (dados !== null && typeof dados === "object" && dados.__ggExt === CANAL) {
+        mensagens.push(dados);
+      }
+    });
+
+    runInNewContext(ler("extension/dist/main-hook.js"), sandbox, { timeout: 2000 });
+    runInNewContext(ler("extension/dist/bridge.js"), sandbox, { timeout: 2000 });
+
+    const pronto = mensagens.find((m) => m.tipo === "pronto");
+    assert.ok(pronto !== undefined, `${alvo.hostname}: main-hook anunciou pronto`);
+    assert.equal((pronto.recursos as Record<string, unknown>)?.clones, true, `${alvo.hostname}: clones ativos`);
+
+    // Replay do hello deve ter entregue os panos de URL, DOM inicial e resource.
+    for (const id of [idUrl, idDom, idRes]) {
+      assert.ok(panos.some((p) => p.panoId === id), `${alvo.hostname}: pano ${id} veio no replay`);
+    }
+    // Mutacao DOM adiciona um pano novo.
+    assert.equal(typeof moCallback, "function", `${alvo.hostname}: MutationObserver instalado`);
+    moCallback!([{ type: "attributes", target: elDom2 }]);
+    // Mutacao duplicada nao duplica entrega.
+    moCallback!([{ type: "attributes", target: elDom3 }]);
+    assert.ok(panos.some((p) => p.panoId === idDom2), `${alvo.hostname}: pano de mutacao DOM`);
+
+    // WebSocket: mensagem recebida com pano e envio sintetico da extensao.
+    const WSHook = win.WebSocket as { new (url: string): FakeWS };
+    const ws = new WSHook(`wss://game-server.${alvo.hostname}/ws`);
+    ws.emitir("open", {});
+    ws.emitir("message", { data: JSON.stringify({ type: "round", panorama: { panoId: idWs } }) });
+    assert.ok(panos.some((p) => p.panoId === idWs), `${alvo.hostname}: pano via WS`);
+
+    const solicitar = sandbox.__GG_EXT_ENVIAR_WS__ as (frame: unknown) => Promise<{ ok: boolean; motivo: string }>;
+    assert.equal(typeof solicitar, "function");
+    const ack = await solicitar(FRAME_EMOTE_WS);
+    assert.deepEqual({ ...ack }, {
+      ok: true,
+      motivo: "enviado",
+      enviados: 1,
+      conexoes: 1,
+      bytes: FRAME_EMOTE_WS.length,
+    });
+    assert.deepEqual(ws.enviados, [FRAME_EMOTE_WS]);
+    assert.ok(hud.some((h) => h.tom === "ok" && h.texto === "Emote enviado via WS"));
+
+    // Fetch de API do clone alimenta GameState e pano.
+    await (win.fetch as (url: string) => Promise<Response>)(`https://${alvo.hostname}/api/game/round`);
+    for (let i = 0; i < 4; i++) await new Promise<void>((resolve) => setImmediate(resolve));
+    assert.ok(panos.some((p) => p.panoId === idFetch), `${alvo.hostname}: pano via fetch`);
+    assert.ok(gameStates.length >= 1, `${alvo.hostname}: hook api chegou ao Core`);
+    assert.equal(resolvidos.length, panos.length, `${alvo.hostname}: resolve pedido por pano entregue`);
+
+    // Todos os panos entregues ao Core carregam a URL do clone.
+    for (const p of panos) {
+      assert.equal(p.url, href, `${alvo.hostname}: url de origem preservada`);
+    }
+    assert.equal(mensagens.some((m) => m.proxy !== undefined), false);
+  }
+});

@@ -66,6 +66,7 @@ import type {
   SetaPanoDom,
 } from "./dom.js";
 import { decodificarPngBase64 } from "./png.js";
+import { ScreencastLocal, type ConfigScreencast } from "./screencast.js";
 import { OcrLocal, type ResultadoOcr } from "./ocr.js";
 import {
   GeoClipLocal,
@@ -461,6 +462,10 @@ export interface OpcoesHost {
   versaoAtual?: string;
   /** OCR local embutido (tesseract.js WASM) no screenshot de cada pano (default false). */
   ocr?: boolean;
+  /** Screencast opcional (`Page.startScreencast`) como fonte de frames do OCR/IA (default false). */
+  screencast?: boolean;
+  /** Ajustes limitados do screencast (formato/fps/qualidade/dimensoes/idade). */
+  screencastConfig?: Partial<ConfigScreencast> | null;
   /** Modelo local opcional GeoCLIP (pacote ~210 MB) no screenshot do pano (default false). */
   ia?: boolean;
   /** Timeout do OCR por pano em ms, 500..120000 (default 20000). */
@@ -713,6 +718,7 @@ class HostSteam {
   readonly #geoclipDir: string;
   readonly #ocr: OcrLocal;
   readonly #ia: GeoClipLocal;
+  readonly #screencast: ScreencastLocal | null;
   readonly #extrasEmAndamento = new Set<string>();
   #geoclipInstalando = false;
 
@@ -966,6 +972,7 @@ class HostSteam {
     this.#geoclipDir = gcd !== "" ? gcd : dirGeoClipPadrao(this.#dataDir);
     this.#ocr = opcoes.ocrLocal ?? new OcrLocal();
     this.#ia = opcoes.geoclipLocal ?? new GeoClipLocal({ dir: this.#geoclipDir });
+    this.#screencast = opcoes.screencast === true ? new ScreencastLocal(opcoes.screencastConfig ?? null) : null;
     if (this.#humanAtivo || this.#autoplayConfig.on) {
       this.#sessaoHumana = new SessaoHumanizada(regrasDaSessaoHumana(this.#humanConfig));
     }
@@ -1146,10 +1153,17 @@ class HostSteam {
    * janela (fora do HUD/painel) quando o layout esta disponivel; qualquer
    * falha/timeout vira `{ok:false}` e nunca derruba o host.
    */
-  async #capturarPngPano(): Promise<{ ok: true; png: Uint8Array } | { ok: false; motivo: string }> {
+  async #capturarPngPano(): Promise<
+    | { ok: true; png: Uint8Array; origem: "screencast" | "screenshot"; idadeMs?: number }
+    | { ok: false; motivo: string }
+  > {
     const cdp = this.#cdp;
     const page = this.#sessaoPagina();
     if (cdp === null || page === null) return { ok: false, motivo: "sem sessao de pagina" };
+    if (this.#screencast !== null && this.#screencast.ativa && this.#screencast.sessao === page.sessionId) {
+      const quadro = this.#screencast.quadroFresco(Date.now());
+      if (quadro !== null) return { ok: true, png: quadro.png, origem: "screencast", idadeMs: quadro.idadeMs };
+    }
     let clip: { x: number; y: number; width: number; height: number; scale: number } | undefined;
     try {
       const m = await cdp.enviarBruto("Page.getLayoutMetrics", {}, page.sessionId, 2500);
@@ -1193,14 +1207,14 @@ class HostSteam {
             6000,
           );
           if (resp2.error === undefined && typeof resp2.result?.data === "string" && resp2.result.data !== "") {
-            return { ok: true, png: Buffer.from(resp2.result.data, "base64") };
+            return { ok: true, png: Buffer.from(resp2.result.data, "base64"), origem: "screenshot" };
           }
         }
         return { ok: false, motivo: resp.error.message ?? "erro CDP" };
       }
       const data = resp.result?.data;
       if (typeof data !== "string" || data.length === 0) return { ok: false, motivo: "sem dados" };
-      return { ok: true, png: Buffer.from(data, "base64") };
+      return { ok: true, png: Buffer.from(data, "base64"), origem: "screenshot" };
     } catch (erro) {
       return { ok: false, motivo: mensagem(erro) };
     }
@@ -1229,11 +1243,22 @@ class HostSteam {
   }
 
   async #processarExtrasPano(panoId: string, rodada: number | null): Promise<void> {
+    const inicioMs = Date.now();
     const cap = await this.#capturarPngPano();
+    const capturaMs = Date.now() - inicioMs;
     if (!cap.ok) {
-      this.#log("extras-captura", { panoId, rodada, ok: false, motivo: cap.motivo });
+      this.#log("extras-captura", { panoId, rodada, ok: false, motivo: cap.motivo, capturaMs });
       return;
     }
+    this.#log("extras-captura", {
+      panoId,
+      rodada,
+      ok: true,
+      origem: cap.origem,
+      bytes: cap.png.length,
+      capturaMs,
+      ...(cap.idadeMs !== undefined ? { idadeMs: cap.idadeMs } : {}),
+    });
     const tarefas: Array<Promise<void>> = [];
     if (this.#ocrAtivo) tarefas.push(this.#executarOcrPano(panoId, rodada, cap.png));
     if (this.#iaAtivo) tarefas.push(this.#executarIaPano(panoId, rodada, cap.png));
@@ -2471,6 +2496,9 @@ class HostSteam {
         await this.#instalarHooksWorkerSessao(sid, aguardando, cdp);
       }
     }
+    if (alvo.type === "page" && this.#screencast !== null) {
+      await this.#garantirScreencast();
+    }
   }
 
   /**
@@ -3564,6 +3592,14 @@ class HostSteam {
   #aoEvento(ev: EventoCDP): void {
     const { method, params, sessionId } = ev;
     try {
+      if (method === "Page.screencastFrame") {
+        const sc = this.#screencast;
+        const cdp = this.#cdp;
+        if (sc !== null && cdp !== null) {
+          void sc.aoFrame(cdp, sessionId ?? undefined, params).catch(() => undefined);
+        }
+        return;
+      }
       if (method === "Target.attachedToTarget") {
         const info = (params.targetInfo ?? {}) as Record<string, unknown>;
         const sid = typeof params.sessionId === "string" ? params.sessionId : null;
@@ -3649,6 +3685,7 @@ class HostSteam {
           this.#hookBootScripts.delete(sid);
           this.#hookInstalando.delete(sid);
           this.#limparFetchSessao(sid);
+          this.#screencast?.aoDessanexar(sid);
           if (this.#sessaoCtx === sid) this.#invalidarContexto();
         }
         return;
@@ -3999,6 +4036,46 @@ class HostSteam {
     if (paginas.length === 0) return null;
     const geo = paginas.find((s) => s.url.toLowerCase().includes("geoguessr"));
     return geo ?? paginas[0] ?? null;
+  }
+
+  /** Inicia (ou realinha) o screencast na sessao de pagina atual; best-effort. */
+  async #garantirScreencast(): Promise<void> {
+    const sc = this.#screencast;
+    const cdp = this.#cdp;
+    if (sc === null || cdp === null) return;
+    const page = this.#sessaoPagina();
+    if (page === null) return;
+    if (sc.ativa && sc.sessao === page.sessionId) return;
+    if (sc.ativa) await sc.parar(cdp);
+    const ok = await sc.iniciar(cdp, page.sessionId);
+    this.#log("screencast-inicio", { ok, sessao: page.sessionId.slice(0, 8), config: sc.config });
+  }
+
+  /** Encerra o screencast e limpa o frame em memoria (shutdown/reconexao). */
+  async #pararScreencast(motivo: string): Promise<void> {
+    const sc = this.#screencast;
+    if (sc === null || !sc.ativa) return;
+    const cdp = this.#cdp;
+    if (cdp !== null) await sc.parar(cdp);
+    else sc.limpar();
+    this.#log("screencast-fim", { motivo, ...sc.resumo(Date.now()) });
+  }
+
+  /**
+   * Fecha o screencast sem esperar resposta (usado antes de fechar o CDP em
+   * `#encerrarCom`): `Page.stopScreencast` e enviado de forma sincrona pelo
+   * cliente antes do socket fechar; o estado local e limpo na hora.
+   */
+  #solicitarFimScreencast(motivo: string): void {
+    const sc = this.#screencast;
+    const cdp = this.#cdp;
+    if (sc === null || cdp === null || !sc.ativa) return;
+    try {
+      void sc.parar(cdp);
+      this.#log("screencast-fim", { motivo, ...sc.resumo(Date.now()) });
+    } catch {
+      sc.limpar();
+    }
   }
 
   /** Avalia no mundo principal do iframe (para a instancia Google Maps). */
@@ -6206,6 +6283,7 @@ class HostSteam {
       extras: {
         ocr: { ativo: this.#ocrAtivo, status: this.#ocr.status(), timeout_ms: this.#ocrTimeoutMs },
         ia: { ativo: this.#iaAtivo, timeout_ms: this.#iaTimeoutMs, ...this.#statusGeoClipHub() },
+        screencast: this.#screencast === null ? null : this.#screencast.resumo(Date.now()),
       },
       logs: this.#logsRecentes.slice(-20),
     };
@@ -6653,6 +6731,7 @@ class HostSteam {
     }
     this.#emojiPendente = null;
     this.#pararPolling();
+    this.#solicitarFimScreencast(motivo);
     try {
       this.#cdp?.fechar();
     } catch {
@@ -6685,6 +6764,11 @@ class HostSteam {
     }
     this.#emojiPendente = null;
     this.#limparFetchPausas();
+    try {
+      await this.#pararScreencast(motivo);
+    } catch {
+      /* cleanup do screencast nunca bloqueia o shutdown */
+    }
     try {
       this.#cdp?.fechar();
     } catch {
@@ -6803,6 +6887,8 @@ class HostSteam {
       bridgePort: this.#bridgePorta,
       ocr: this.#ocrAtivo,
       ia: this.#iaAtivo,
+      screencast: this.#screencast !== null,
+      screencastConfig: this.#screencast?.config ?? null,
     });
     await this.#iniciarServidores();
     const aoAbortar = (): void => this.#encerrarCom("sinal");
@@ -6829,6 +6915,8 @@ class HostSteam {
         this.#pararPolling();
         this.#invalidarContexto();
         if (this.#encerrar) break;
+        await this.#pararScreencast("reconexao");
+        this.#sessaoCtx = null;
         this.#sessoes.clear();
         this.#healthReq.clear();
         this.#bindingSessoes.clear();

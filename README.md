@@ -12,7 +12,7 @@
 
 > **100% keyless** · sem API key · sem injeção · sem telemetria · zero admin · **PT/EN** · [English README](README.en.md)
 
-| `395` testes unitários | `Node 24.15.0` portátil embutido | `Steam` app 3478870 | `Chrome/Edge` ≥ 116 |
+| `402` testes unitários | `Node 24.15.0` portátil embutido | `Steam` app 3478870 | `Chrome/Edge` ≥ 116 |
 |---|---|---|---|
 | `node:test`, 0 fail | `node\node.exe` verificado por SHA-256 | host CDP + Core | extensão MV3 |
 
@@ -85,11 +85,12 @@ Em qualquer opção, a dica de primeira sessão aparece no HUD por ~10 s (`RShif
 - **Observabilidade e hub local**: dashboard web sem dependências externas (KPIs, heatmap, países, autoplay, cliques e rodadas) com **central de controle** em `POST /api/hub` (iniciar/parar autoplay, pausar/retomar, preset/modo/legit/emoji/idioma, logs recentes, token/rate limit), telemetria JSONL por rodada, snapshots PNG+JSON, webhook e ponte HTTP local (status/pausar/retomar/emoji).
 - **5 idiomas + Meta**: dicionário central (`src/core/i18n.ts` + catálogos ES/FR/DE), seletor de idioma no cabeçalho do painel (`cfg.lang`, padrão `pt`) e `--lang pt|en|es|fr|de` no host, HUD/presets/diagnóstico/onboarding traduzidos e aba **META** com 42 países (tiers S/A/B/C, placas, direção, paisagem, bollards, linhas e dica) e busca local.
 - **Onboarding e launcher (Etapa 5)**: wizard de primeira execução em 3 cartões (boas-vindas/atalhos, detecção de Steam/jogo, atualização + helper da extensão) persistido em `gg_core_onboarding_v1`; o iniciador detecta Steam/jogo via registry + `libraryfolders.vdf`, abre o Steam se estiver fechado, mostra aviso de atualização (cache local + GitHub, `-SemUpdate` desliga), roda ícone de bandeja com menu (painel, logs, helper da extensão, encerrar; `-SemTray` desliga) e o helper `extensao.bat` valida hashes, abre a pasta, copia o caminho e abre `edge://extensions`/`chrome://extensions`.
-- **Extensão também nos clones open-source**: o main hook detecta `panoId` em OpenGuessr, WorldGuessr, FreeGuessr e Geotastic (URLs de tile/embed/wrapper, JSON de WS/API, DOM e recursos, sem rede e sem copiar API key de URL); bridge e service worker continuam keyless e origin-agnósticos.
+- **Extensão também nos clones open-source**: o main hook detecta `panoId` em OpenGuessr, WorldGuessr, FreeGuessr, GuessWhereYouAre (`.com`/`.info`) e Geotastic (URLs de tile/embed/wrapper, JSON de WS/API, DOM e recursos, sem rede e sem copiar API key de URL); bridge e service worker continuam keyless e origin-agnósticos. A paridade dos clones (URL/DOM/recurso/WS/fetch/`ws-send`) é exercitada contra os bundles reais `extension/dist/main-hook.js` e `bridge.js` em sandbox.
 - **Hooks de main world e injeção profunda opcional (S-tier)**: boot script em todas as frames/workers (`--hooks`), `Fetch.enable` com allowlist explícita e fail-safe (`--fetch-intercept`), instrumentação `google.maps` com modo direto opt-in (`--maps-hook`, `--maps-direct`), envio sintético pelo WS do jogo (`--ws-send`, ações `ChatMessage`/`Emote` validadas por allowlist observada, com feedback transitório no HUD) e `ws-send` também no hub/ponte/extensão. O controle **Injeção profunda** (`cfg.injecao`, padrão ligado) na aba CFG, o checkbox do hub, `--injecao/--no-injecao` e `-SemInjecao` no iniciador desligam em runtime (ou já no boot) hooks/Fetch/ws-send sem parar overlay, auto-pin, resolução keyless, onboarding nem o fallback DOM; religar reinstala hooks/Fetch nas sessões ativas.
+- **Screencast CDP opcional e paridade da extensão (S-tier, Fase 5)**: `--screencast` (default desligado) liga `Page.startScreencast` no host e usa o último frame PNG recente (recorte central memoizado, limite de idade e de bytes em memória, `Page.screencastFrameAck` em todo frame) como fonte de OCR/IA, caindo para `Page.captureScreenshot` com clip central quando não há frame fresco ou o formato é JPEG; `Page.stopScreencast` é enviado no detach, reconexão e encerramento. A extensão MV3 mantém `permissions: ["storage"]` e o main hook compartilhado nos clones; a viabilidade de `chrome.debugger`/`declarativeNetRequest` está registrada em [docs/SPIKE-EXTENSAO.md](docs/SPIKE-EXTENSAO.md) (sem permissões extras).
 - **Modo streamer e kill switch**: `--streamer` esconde HUD/painel/dica; `F9` derruba o overlay e para a operação na hora.
 - **Distribuição verificável**: ZIP determinístico com `ARQUIVOS.sha256` e instalador `.exe` com payload cifrado em **AES-256-CBC + HMAC-SHA256** (PBKDF2-HMAC-SHA256, 100 mil iterações), decifrado só em memória após validar o HMAC; os hashes do ZIP e do `.exe` acompanham os anexos da release.
-- **Qualidade**: 395 testes unitários (`node:test`, 394 pass + 1 opcional skipped), builds TypeScript/esbuild, CI no GitHub Actions (testes, builds, paridade `core.js`, guarda keyless/browser-safe), validação do menu e verificação ao vivo registrada em [docs/TESTES.md](docs/TESTES.md).
+- **Qualidade**: 402 testes unitários (`node:test`, 401 pass + 1 opcional skipped), builds TypeScript/esbuild, CI no GitHub Actions (testes, builds, paridade `core.js`, guarda keyless/browser-safe), validação do menu e verificação ao vivo registrada em [docs/TESTES.md](docs/TESTES.md).
 
 ---
 
@@ -524,6 +525,12 @@ Estados e decisões aparecem em `data/logs/autoplay-*.jsonl`.
 | `--maps-hook` / `--no-maps-hook` | ligado | Instrumenta `google.maps`/StreetView no boot e expõe `__GG_MAPS__` (projeção latLng↔pixel, yaw/pitch/zoom, links do pano, setas); eventos `mapa` (pano/links/pov/centro) alimentam o host |
 | `--maps-direct` / `--no-maps-direct` | desligado | Opt-in: usa `__GG_MAPS__` no preparo AUTO (projeção direta, gestos de câmera/mini-mapa e setas); sem API ou com resposta inválida cai silenciosamente para o caminho DOM/calibração (log `maps-direto` só na transição) |
 | `--ws-send` / `--no-ws-send` | ligado | Permite envio sintético pelo WebSocket do jogo (`ChatMessage`/`Emote` com allowlist derivada dos frames observados, limite de tamanho e feedback transitório no HUD; exposto no hub, na ponte e na extensão) |
+| `--screencast` / `--no-screencast` | desligado | Screencast opcional `Page.startScreencast` como fonte de frames PNG para OCR/IA (último frame fresco em memória com recorte central; sem frame fresco cai para `Page.captureScreenshot` com clip central; independente de `--injecao`) |
+| `--screencast-every-nth <n>` | `10` | Envia 1 a cada N frames do screencast (1–60) |
+| `--screencast-quality <n>` | `70` | Qualidade JPEG do screencast (1–100; ignorada em PNG) |
+| `--screencast-max-width <n>` | `1280` | Largura máxima do screencast (320–1920) |
+| `--screencast-max-height <n>` | `720` | Altura máxima do screencast (240–1080) |
+| `--screencast-max-idade-ms <n>` | `1000` | Idade máxima (ms) do frame para reutilizar no OCR/IA (150–5000) |
 | `--onde` / `--no-onde` | `--no-onde` nos iniciadores | Rótulo do Google Maps no HUD (o `--onde` usa um Chrome auxiliar; o iniciador padrão usa `--no-onde`) |
 | `--chrome <exe>` / `--maps-port <n>` / `--onde-timeout-ms <n>` | — | Opções do modo `--onde` |
 | `--auto-pin` / `--no-auto-pin` | desligado | Arma o AUTO-PIN no Core |
@@ -568,7 +575,7 @@ Códigos de saída do host: `0` encerramento gracioso (inclui flag de parada/`--
 
 Resumo (detalhes, horários, contagens e limitações em [docs/TESTES.md](docs/TESTES.md)):
 
-- **Testes unitários**: `npm test` → **395 testes, 394 pass, 0 fail, 1 opcional** (o teste de inferência real do GeoCLIP roda com `GG_GEOCLIP_DIR` apontando para o pacote; sem a variável fica skipped). Inclui `tests/core.test.mts`, `tests/features.test.mts`, `tests/i18n-meta.test.mts`, `tests/host-cdp.test.mts`, `tests/host-modulos.test.mts`, `tests/resolver.test.mts`, `tests/etapa2.test.mts`, `tests/ocr.test.mts`, `tests/geoclip.test.mts`, `tests/pistas.test.mts`, `tests/extension-adapters.test.mts`, `tests/hooks.test.mts`, `tests/hooks-host.test.mts`, `tests/fetch-intercept.test.mts` e `tests/launchers.test.mts`; o OCR real também roda contra `dist/ocr/` + fixture `tests/fixtures/ocr-sample.png`. A validação ao vivo da Etapa 5 fica em [docs/TESTES.md](docs/TESTES.md) §15 e a das Fases S-tier em §18–§21.
+- **Testes unitários**: `npm test` → **402 testes, 401 pass, 0 fail, 1 opcional** (o teste de inferência real do GeoCLIP roda com `GG_GEOCLIP_DIR` apontando para o pacote; sem a variável fica skipped). Inclui `tests/core.test.mts`, `tests/features.test.mts`, `tests/i18n-meta.test.mts`, `tests/host-cdp.test.mts`, `tests/host-modulos.test.mts`, `tests/resolver.test.mts`, `tests/etapa2.test.mts`, `tests/ocr.test.mts`, `tests/geoclip.test.mts`, `tests/pistas.test.mts`, `tests/extension-adapters.test.mts`, `tests/hooks.test.mts`, `tests/hooks-host.test.mts`, `tests/fetch-intercept.test.mts`, `tests/screencast.test.mts` e `tests/launchers.test.mts`; o OCR real também roda contra `dist/ocr/` + fixture `tests/fixtures/ocr-sample.png`. A validação ao vivo da Etapa 5 fica em [docs/TESTES.md](docs/TESTES.md) §15 e a das Fases S-tier em §18–§22.
 - **i18n PT/EN, aba META, hub local e single-flight do Resolver (v1.2.0)**: cobertos por testes unitários e HTTP (validação de token/rate limit/corpo, allow-list, patch estrito, endpoints do dashboard e HTML da central), além dos 288 testes no total.
 - **Modo legit e perfis Team/No Move/NMPZ (2026-12-24)**: implementados e cobertos por testes unitários e `-DryRun` do iniciador; a verificação ao vivo ficou bloqueada pela restrição da conta em Multiplayer até 31/12/2026 (Quickplay/Competitive exigem conta liberada/assinatura), então o ciclo real desses modos ainda não foi observado em partida.
 - **Validação do menu**: `npm run validate:menu` → OK (artefatos de auditoria do plano de desenvolvimento; fora do pacote).
@@ -657,6 +664,7 @@ Não exercitado ao vivo: **Team Duels 2v2**, **No Move/NMPZ**, **modo legit** e 
 ├─ .github/workflows/ci.yml  CI: testes, builds, paridade core.js, guardas keyless/browser-safe
 ├─ docs/
 │  ├─ TESTES.md              registro de verificação (testes, playtest, smoke, release)
+│  ├─ SPIKE-EXTENSAO.md      avaliação debugger/DNR na extensão MV3 (Fase 5)
 │  ├─ MELHORIAS.md           histórico de melhorias e decisões
 │  └─ img/                   screenshots curados do README
 ├─ instalar.bat / .ps1       instalador/verificador (usa node\node.exe embutido; -Atalhos cria os atalhos)
@@ -700,7 +708,7 @@ npm ci                                # instala devDependencies (esbuild, typesc
 npm run build                         # tsc -> dist/host, dist/resolver, dist/core (modulos)
 npm run build:core                    # esbuild -> dist/core/core.js (bundle IIFE)
 npm run build:ext                     # esbuild -> extension/dist/* + build-manifest.json (copia core.js)
-npm test                              # build:test + node --test (395 testes)
+npm test                              # build:test + node --test (402 testes)
 npm run empacotar                     # baixa/verifica Node portatil + staging limpo + release/geoguessr-menu-v<versao>.zip deterministico
 npm run build:installer               # empacota de novo + gera release/geoguessr-menu-v<versao>-setup.exe (payload AES-256 + HMAC-SHA256)
 ```
