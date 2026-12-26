@@ -308,7 +308,8 @@
   var MAX_LINKS = 12;
   var MIN_EMISSAO_MS = 250;
   var INTERVALO_POLL_MS = 200;
-  var MAX_TENTATIVAS_POLL = 150;
+  var INTERVALO_POLL_LENTO_MS = 1e3;
+  var TENTATIVAS_POLL_RAPIDO = 150;
   var MAX_ESTADO_LINKS = 4;
   function finito(v) {
     return typeof v === "number" && Number.isFinite(v);
@@ -901,7 +902,7 @@
       try {
         if (win.document === null || win.document === void 0) return;
         if (typeof win.setTimeout !== "function") return;
-        if (tentativasPoll >= MAX_TENTATIVAS_POLL) return;
+        const intervalo = tentativasPoll < TENTATIVAS_POLL_RAPIDO ? INTERVALO_POLL_MS : INTERVALO_POLL_LENTO_MS;
         tentativasPoll++;
         timerPoll = win.setTimeout(() => {
           timerPoll = null;
@@ -910,7 +911,7 @@
             if (!embrulhouTudo()) agendarPoll();
           } catch {
           }
-        }, INTERVALO_POLL_MS);
+        }, intervalo);
       } catch {
         timerPoll = null;
       }

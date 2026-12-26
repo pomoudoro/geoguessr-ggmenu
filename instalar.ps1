@@ -76,7 +76,7 @@ if ($Help) {
   Write-Host 'Uso: instalar.ps1 [-Verificar] [-Atalhos] [-Extensao] [-SemPausa]'
   Write-Host '  -Verificar  valida ambiente e arquivos sem pausa e sem abrir nada'
   Write-Host '  -Atalhos    cria atalhos na Area de Trabalho (Legit, Auto-pin, Autoplay, Autoplay legit e Extensao)'
-  Write-Host '  -Extensao   helper da extensao: valida hashes, abre extension\dist, copia o caminho e abre a pagina de extensoes'
+  Write-Host '  -Extensao   helper da extensao: valida hashes, abre extension\dist, copia o caminho e abre o navegador (digite a pagina de extensoes)'
   Write-Host '  -SemPausa   nao aguarda Enter ao final'
   exit 0
 }
@@ -273,15 +273,19 @@ if ($Extensao) {
   $edge = Join-Path ${env:ProgramFiles(x86)} 'Microsoft\Edge\Application\msedge.exe'
   $chrome = Join-Path $env:ProgramFiles 'Google\Chrome\Application\chrome.exe'
   if (Test-Path $edge) {
-    try { Start-Process $edge 'edge://extensions' } catch {}
+    # Edge/Chrome bloqueiam abrir paginas internas (edge://, chrome://) por linha
+    # de comando; abre o navegador e orienta digitar a URL na barra de enderecos.
+    try { Start-Process $edge | Out-Null } catch {}
     Write-Host ""
-    Write-Host "No Edge: ative 'Modo desenvolvedor' e clique em 'Carregar sem compactacao' apontando para:"
+    Write-Host "No Edge: digite edge://extensions na barra de enderecos (paginas internas nao abrem por linha de comando),"
+    Write-Host "ative 'Modo desenvolvedor' e clique em 'Carregar sem compactacao' apontando para:"
     Write-Host "  $pastaExt"
     Write-Host '  (caminho copiado para a area de transferencia)'
   } elseif (Test-Path $chrome) {
-    try { Start-Process $chrome 'chrome://extensions' } catch {}
+    try { Start-Process $chrome | Out-Null } catch {}
     Write-Host ""
-    Write-Host "No Chrome: ative 'Modo do desenvolvedor' e clique em 'Carregar sem compactacao' apontando para:"
+    Write-Host "No Chrome: digite chrome://extensions na barra de enderecos (paginas internas nao abrem por linha de comando),"
+    Write-Host "ative 'Modo do desenvolvedor' e clique em 'Carregar sem compactacao' apontando para:"
     Write-Host "  $pastaExt"
     Write-Host '  (caminho copiado para a area de transferencia)'
   } else {
@@ -312,7 +316,7 @@ if ($falhas.Count -eq 0) {
   $codigo = 1
 }
 
-if (-not $SemPausa -and -not $Verificar -and -not $Extensao) {
+if (-not $SemPausa -and -not $Verificar) {
   Write-Host ''
   Read-Host 'Pressione Enter para sair' | Out-Null
 }

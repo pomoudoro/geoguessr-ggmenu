@@ -75,7 +75,22 @@ if ($TrayWorker) {
     $itemSair.Add_Click({
       try {
         if ($script:notify) { $script:notify.Visible = $false }
-        Start-Process -FilePath (Join-Path $env:SystemRoot 'System32\taskkill.exe') -ArgumentList @('/PID', "$script:paiId", '/T', '/F') -WindowStyle Hidden | Out-Null
+        # Encerra so o host Node e o iniciador; sem /T no iniciador para nao
+        # derrubar o jogo (filho do iniciador, nao do host) que deve continuar aberto.
+        $filhos = @()
+        try {
+          $filhos = @(Get-CimInstance Win32_Process -Filter "ParentProcessId=$script:paiId" -ErrorAction SilentlyContinue)
+        } catch {}
+        foreach ($f in $filhos) {
+          if ([string]$f.Name -ieq 'node.exe') {
+            try {
+              Start-Process -FilePath (Join-Path $env:SystemRoot 'System32\taskkill.exe') -ArgumentList @('/PID', "$($f.ProcessId)", '/T', '/F') -WindowStyle Hidden | Out-Null
+            } catch {}
+          }
+        }
+        try {
+          Start-Process -FilePath (Join-Path $env:SystemRoot 'System32\taskkill.exe') -ArgumentList @('/PID', "$script:paiId", '/F') -WindowStyle Hidden | Out-Null
+        } catch {}
       } catch {}
     })
     [void]$menu.Items.Add($itemSair)

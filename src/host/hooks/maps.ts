@@ -11,9 +11,10 @@
  *    `setasPano` (setas projetadas na viewport), `irParaLink`, `zoomPanorama`.
  *
  * Chega tarde (API carregada depois do document_start) via getter/setter em
- * `google`/`google.maps`, wrapper de `importLibrary` e polling limitado quando
- * existe `document`. Tudo em try/catch: nunca lanca nem muda o retorno das
- * APIs do jogo. Browser-safe: nao importa `node:*`, nao usa `process`.
+ * `google`/`google.maps`, wrapper de `importLibrary` e polling continuo
+ * (rapido nos primeiros 30 s, depois lento) quando existe `document`. Tudo em
+ * try/catch: nunca lanca nem muda o retorno das APIs do jogo. Browser-safe:
+ * nao importa `node:*`, nao usa `process`.
  */
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -28,7 +29,9 @@ const MAX_INSTANCIAS = 8;
 const MAX_LINKS = 12;
 const MIN_EMISSAO_MS = 250;
 const INTERVALO_POLL_MS = 200;
-const MAX_TENTATIVAS_POLL = 150;
+const INTERVALO_POLL_LENTO_MS = 1000;
+/** Janela inicial rapida (30 s); depois o polling segue lento ate a pagina descarregar. */
+const TENTATIVAS_POLL_RAPIDO = 150;
 const MAX_ESTADO_LINKS = 4;
 
 interface Ret {
@@ -749,7 +752,7 @@ export function instalarMapsHook(opcoes: OpcoesInstalarMaps): boolean {
     try {
       if (win.document === null || win.document === undefined) return;
       if (typeof win.setTimeout !== "function") return;
-      if (tentativasPoll >= MAX_TENTATIVAS_POLL) return;
+      const intervalo = tentativasPoll < TENTATIVAS_POLL_RAPIDO ? INTERVALO_POLL_MS : INTERVALO_POLL_LENTO_MS;
       tentativasPoll++;
       timerPoll = win.setTimeout(() => {
         timerPoll = null;
@@ -759,7 +762,7 @@ export function instalarMapsHook(opcoes: OpcoesInstalarMaps): boolean {
         } catch {
           // segue
         }
-      }, INTERVALO_POLL_MS);
+      }, intervalo);
     } catch {
       timerPoll = null;
     }

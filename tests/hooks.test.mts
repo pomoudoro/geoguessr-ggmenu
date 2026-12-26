@@ -1288,6 +1288,30 @@ test("hooks bundle: maps projecao Mercator sem getProjection e google tardio + i
   assert.equal(eventos(caixaOff).some((e) => e.tipo === "mapa"), false);
 });
 
+test("hooks bundle: maps continua polling depois de 30s e instrumenta google.maps tardio", () => {
+  const google = criarGoogleFalso();
+  const maps: Record<string, any> = {};
+  const caixa = criarCaixa({ documento: true, google: { maps } });
+  caixa.instalarBinding();
+  avaliar(caixa.sandbox, montarFonteBootHooks(HOOKS_BUNDLE, configHooksHost(), HOOK_BINDING, "host"));
+  const api = caixa.sandbox.__GG_MAPS__;
+  assert.equal(api?.instalado, true);
+  assert.deepEqual(api?.recursos, { map: false, panorama: false, importLibrary: false });
+  assert.ok(caixa.timers.size >= 1, "agenda polling quando google.maps existe sem construtores");
+  // > 150 tentativas rapidas (30 s) + centenas lentas: o polling nao pode sumir.
+  for (let i = 0; i < 500; i++) caixa.dispararTimers();
+  assert.ok(caixa.timers.size >= 1, "polling continua depois da janela inicial");
+  // google.maps recebe os construtores no mesmo objeto (sem trocar win.google/maps).
+  maps.Map = google.maps.Map;
+  maps.StreetViewPanorama = google.maps.StreetViewPanorama;
+  maps.importLibrary = google.maps.importLibrary;
+  caixa.dispararTimers();
+  assert.deepEqual(api.recursos, { map: true, panorama: true, importLibrary: true });
+  const instalados = eventos(caixa).filter((e) => e.tipo === "mapa" && e.evento === "instalado");
+  assert.deepEqual(instalados.map((e) => e.tipoMapa).sort(), ["map", "panorama"]);
+  assert.equal(caixa.timers.size, 0, "para o polling quando tudo foi instrumentado");
+});
+
 test("parseArgsHost: flags dos hooks (default ligado, --no-* desliga, ajuda cita)", () => {
   const padrao = parseArgsHost([]);
   assert.equal(padrao.ok, true);
